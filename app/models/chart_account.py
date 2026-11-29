@@ -53,7 +53,9 @@ class ChartAccount(Base):
         PGUUID(as_uuid=True), ForeignKey("chart_accounts.id", ondelete="RESTRICT")
     )
     level: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    is_posting: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    is_posting: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
 
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     # The number accountants know the account by ("1000 Cash and Bank"), in
