@@ -9,8 +9,8 @@ from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillStatus
-from app.models.ledger import LedgerEntry
 from app.models.chart_account import AccountType, ChartAccount
+from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import JournalEntryLineCreate
 from app.services.general_ledger import post_manual_journal_entry
 from app.services.inventory_accounting import billable_receipt
