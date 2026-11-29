@@ -162,3 +162,27 @@ def resolve_default_posting_code(db: Session, *, org_id: uuid.UUID, default_code
     return resolve_posting_account_code(
         db, org_id=org_id, role=role, fallback_code=default_code
     )
+
+def ensure_default_mappings(db: Session, *, org_id: uuid.UUID) -> None:
+    """Create missing mappings after a chart template is seeded; never overwrite custom choices."""
+    for role, code in DEFAULT_ROLE_CODES.items():
+        account = db.scalar(
+            select(ChartAccount).where(
+                ChartAccount.org_id == org_id,
+                ChartAccount.code == code,
+                ChartAccount.is_active.is_(True),
+                ChartAccount.is_posting.is_(True),
+            )
+        )
+        if account is None:
+            continue
+        mapping = db.get(PostingAccountMapping, (org_id, role))
+        if mapping is None:
+            db.add(
+                PostingAccountMapping(
+                    org_id=org_id,
+                    role=role,
+                    chart_account_id=account.id,
+                )
+            )
+    db.flush()
