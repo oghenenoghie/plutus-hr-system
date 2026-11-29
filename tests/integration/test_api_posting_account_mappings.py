@@ -11,7 +11,7 @@ from tests.integration.api_helpers import (
 
 
 def _headers(org_id: uuid.UUID, role: Role, email: str) -> dict[str, str]:
-    account_id = create_account_with_membership(org_id, role, email=email)
+    create_account_with_membership(org_id, role, email=email)
     return auth_headers(login(email)["access_token"])
 
 
