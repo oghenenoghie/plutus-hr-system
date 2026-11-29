@@ -25,6 +25,10 @@ def test_seed_defaults_creates_default_accounts_and_is_idempotent() -> None:
     codes = {account["code"] for account in seeded.json()}
     assert "cash" in codes
     assert "paye_payable" in codes
+    assert "benefit_deductions_recovered" in codes
+    assert "union_dues_payable" in codes
+    assert "itf_payable" in codes
+    assert "payroll_expense_itf" in codes
     assert all(account["is_system"] for account in seeded.json())
 
     listed = client.get("/api/v1/chart-of-accounts", headers=headers)
