@@ -4,8 +4,11 @@ import pytest
 
 from app.compliance.multicountry import TaxConfigurationError
 from app.compliance.transaction_tax import (
-    IndirectTaxComponent, IndirectTaxRulePack, IndirectTaxRuleStatus,
-    TaxTreatment, calculate_indirect_tax,
+    IndirectTaxComponent,
+    IndirectTaxRulePack,
+    IndirectTaxRuleStatus,
+    TaxTreatment,
+    calculate_indirect_tax,
 )
 
 START = date(2026, 1, 1)
