@@ -159,9 +159,7 @@ def resolve_default_posting_code(db: Session, *, org_id: uuid.UUID, default_code
     role = _DEFAULT_ROLE_BY_CODE.get(default_code)
     if role is None:
         return default_code
-    return resolve_posting_account_code(
-        db, org_id=org_id, role=role, fallback_code=default_code
-    )
+    return resolve_posting_account_code(db, org_id=org_id, role=role, fallback_code=default_code)
 
 def ensure_default_mappings(db: Session, *, org_id: uuid.UUID) -> None:
     """Create missing mappings after a chart template is seeded; never overwrite custom choices."""
