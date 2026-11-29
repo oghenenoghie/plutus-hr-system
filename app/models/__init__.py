@@ -117,7 +117,6 @@ from app.models.notification import Notification
 from app.models.org_tax_setting import OrgTaxSetting
 from app.models.organisation import Organisation
 from app.models.overtime import Overtime, OvertimeStatus
-from app.models.posting_account_mapping import PostingAccountMapping
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.pay_run_variance_flag import PayRunVarianceFlag, VarianceFlagType
 from app.models.payslip import Payslip
@@ -126,6 +125,7 @@ from app.models.payslip_disbursement_record import DisbursementStatus, PayslipDi
 from app.models.payslip_statutory_line import PayslipStatutoryLine
 from app.models.performance_review import PerformanceReview, PerformanceReviewStatus
 from app.models.policy import Policy
+from app.models.posting_account_mapping import PostingAccountMapping
 from app.models.probation_period import ProbationPeriod, ProbationStatus
 from app.models.public_holiday import PublicHoliday
 from app.models.quiz_attempt import QuizAttempt
@@ -270,7 +270,6 @@ __all__ = [
     "Organisation",
     "Overtime",
     "OvertimeStatus",
-    "PostingAccountMapping",
     "PayRun",
     "PayRunStatus",
     "PayRunVarianceFlag",
@@ -282,6 +281,7 @@ __all__ = [
     "PerformanceReview",
     "PerformanceReviewStatus",
     "Policy",
+    "PostingAccountMapping",
     "ProbationPeriod",
     "ProbationStatus",
     "PublicHoliday",
