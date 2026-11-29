@@ -35,6 +35,7 @@ from app.models.payslip import Payslip
 from app.models.statutory_liability import StatutoryLiability
 from app.models.union_membership import UnionMembership, UnionMembershipStatus
 from app.services import engine_payroll
+from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.employee_history import earliest_compensation_change_in_period
 from app.services.jurisdiction import organisation_country, rules_for_organisation, uses_engine
 from app.services.posting import post_journal
@@ -778,7 +779,13 @@ def generate_pay_run_liabilities(
     employees_by_id: dict[uuid.UUID, Employee],
 ) -> list[StatutoryLiability]:
     """The run's statutory liabilities: Nigeria's schemes, or an engine
-    country's lines and payroll levies."""
+    country's lines and payroll levies.
+
+    Seed here as well as at normal pay-run entry: off-cycle paths such as
+    final settlement call this function directly and need the statutory
+    payable accounts before posting their accruals.
+    """
+    seed_default_chart_of_accounts(db, org_id=org_id)
     country = organisation_country(db, org_id)
     if uses_engine(country):
         rule_set = engine_payroll.rule_set_for(
