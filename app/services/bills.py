@@ -203,14 +203,14 @@ def reverse_bill_payment(
 ) -> Bill:
     if payment.bill_id != bill.id or payment.reversal_of_id is not None:
         raise ValueError("the selected payment does not belong to this bill")
-    if bill.status == BillStatus.VOID:
-        raise ValueError("payments on a void bill cannot be reversed")
-    if db.scalar(select(BillPayment.id).where(BillPayment.reversal_of_id == payment.id)):
-        raise ValueError("this bill payment has already been reversed")
     locked_bill = db.scalar(select(Bill).where(Bill.id == bill.id).with_for_update())
     if locked_bill is None or payment.amount_minor > locked_bill.paid_minor:
         raise ValueError("payment reversal exceeds the bill's recorded paid balance")
     bill = locked_bill
+    if bill.status == BillStatus.VOID:
+        raise ValueError("payments on a void bill cannot be reversed")
+    if db.scalar(select(BillPayment.id).where(BillPayment.reversal_of_id == payment.id)):
+        raise ValueError("this bill payment has already been reversed")
     reversal = reverse_journal(
         db,
         org_id=bill.org_id,
