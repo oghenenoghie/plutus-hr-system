@@ -5,11 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
 from app.domain.accounting.numbering import CATEGORY_RANGES, AccountCategory
 from app.models.chart_account import ChartAccount
-from app.models.membership import Role
+from app.domain.permissions import Permission
 from app.schemas.chart_accounts import (
     ChartAccountCreate,
     ChartAccountOut,
@@ -25,7 +25,7 @@ from app.services.chart_accounts import (
 
 router = APIRouter(prefix="/chart-of-accounts", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
 
 
 def _get_account_or_404(db: Session, account_id: uuid.UUID) -> ChartAccount:
