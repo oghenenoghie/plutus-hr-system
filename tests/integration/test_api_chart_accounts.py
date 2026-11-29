@@ -1,4 +1,13 @@
+import uuid
+from datetime import date
+
+import pytest
+
+from app.core.db import tenant_session
+from app.domain.accounting.posting_rules import PostingLine
 from app.models import Role
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal
 from tests.integration.api_helpers import (
     auth_headers,
     client,
@@ -178,3 +187,80 @@ def test_accounts_are_numbered_in_their_category_ranges() -> None:
     )
     assert taken.status_code == 400
     assert "already in use" in taken.json()["detail"]
+
+
+def test_chart_accounts_support_parent_child_and_block_header_posting() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email=f"coa-hierarchy-{uuid.uuid4()}@example.com")
+
+    header_response = client.post(
+        "/api/v1/chart-of-accounts",
+        headers=headers,
+        json={
+            "code": "hdr_current_assets",
+            "name": "Current Assets",
+            "type": "asset",
+            "is_posting": False,
+        },
+    )
+    assert header_response.status_code == 201, header_response.text
+    header = header_response.json()
+    assert header["level"] == 1
+    assert header["is_posting"] is False
+
+    child_response = client.post(
+        "/api/v1/chart-of-accounts",
+        headers=headers,
+        json={
+            "code": "cash",
+            "name": "Cash",
+            "type": "asset",
+            "parent_id": header["id"],
+        },
+    )
+    assert child_response.status_code == 201, child_response.text
+    child = child_response.json()
+    assert child["parent_id"] == header["id"]
+    assert child["level"] == 2
+    assert child["is_posting"] is True
+
+    with tenant_session(org_id, uuid.uuid4(), "admin") as db:
+        with pytest.raises(ValueError, match="header account"):
+            post_journal(
+                db,
+                org_id=org_id,
+                entry_date=date(2026, 11, 29),
+                source_type=JournalSourceType.MANUAL_JOURNAL,
+                source_event="header-account-regression",
+                description="Header accounts cannot be posted to",
+                lines=[
+                    PostingLine(account="hdr_current_assets", debit_minor=100),
+                    PostingLine(account="cash", credit_minor=100),
+                ],
+            )
+
+    invalid_child = client.post(
+        "/api/v1/chart-of-accounts",
+        headers=headers,
+        json={
+            "code": "cash_child",
+            "name": "Cash Child",
+            "type": "asset",
+            "parent_id": child["id"],
+        },
+    )
+    assert invalid_child.status_code == 400
+    assert "posting account cannot have child accounts" in invalid_child.json()["detail"]
+
+    wrong_type = client.post(
+        "/api/v1/chart-of-accounts",
+        headers=headers,
+        json={
+            "code": "wrong_type_child",
+            "name": "Wrong Type Child",
+            "type": "revenue",
+            "parent_id": header["id"],
+        },
+    )
+    assert wrong_type.status_code == 400
+    assert "same type" in wrong_type.json()["detail"]
