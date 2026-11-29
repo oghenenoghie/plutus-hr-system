@@ -165,6 +165,9 @@ def pay_bill(
     if amount > outstanding:
         raise ValueError(f"payment exceeds the outstanding balance of {outstanding} minor units")
 
+    resolved_cash_account_code = resolve_default_posting_code(
+        db, org_id=bill.org_id, default_code=cash_account_code
+    )
     lines = post_manual_journal_entry(
         db,
         org_id=bill.org_id,
@@ -177,9 +180,7 @@ def pay_bill(
                 debit_minor=amount,
             ),
             JournalEntryLineCreate(
-                account_code=resolve_default_posting_code(
-                    db, org_id=bill.org_id, default_code=cash_account_code
-                ),
+                account_code=resolved_cash_account_code,
                 credit_minor=amount,
             ),
         ],
@@ -190,7 +191,7 @@ def pay_bill(
             bill_id=bill.id,
             amount_minor=amount,
             payment_date=payment_date or today_lagos(),
-            cash_account_code=cash_account_code,
+            cash_account_code=resolved_cash_account_code,
             journal_entry_id=lines[0].journal_entry_id,
         )
     )
