@@ -64,6 +64,7 @@ from app.api.v1.payroll_reports import router as payroll_reports_router
 from app.api.v1.performance_reviews import router as performance_reviews_router
 from app.api.v1.permissions import router as permissions_router
 from app.api.v1.policies import router as policies_router
+from app.api.v1.posting_account_mappings import router as posting_account_mappings_router
 from app.api.v1.probation import router as probation_router
 from app.api.v1.public_holidays import router as public_holidays_router
 from app.api.v1.quizzes import router as quizzes_router
@@ -214,6 +215,7 @@ def create_app() -> FastAPI:
     app.include_router(union_memberships_router, prefix="/api/v1")
     app.include_router(api_keys_router, prefix="/api/v1")
     app.include_router(accounting_settings_router, prefix="/api/v1")
+    app.include_router(posting_account_mappings_router, prefix="/api/v1")
     app.include_router(chart_accounts_router, prefix="/api/v1")
     app.include_router(general_ledger_router, prefix="/api/v1")
     app.include_router(vendors_router, prefix="/api/v1")

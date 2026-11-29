@@ -16,6 +16,7 @@ from app.services.general_ledger import post_manual_journal_entry
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
 from app.services.posting import reverse_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 def _expense_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
@@ -121,7 +122,9 @@ def approve_bill(db: Session, bill: Bill, *, rules: RuleVersion | None = None) -
         )
     lines = [
         JournalEntryLineCreate(
-            account_code=leg.account,
+            account_code=resolve_default_posting_code(
+                db, org_id=bill.org_id, default_code=leg.account
+            ),
             debit_minor=max(0, leg.amount_minor),
             credit_minor=max(0, -leg.amount_minor),
         )
@@ -164,13 +167,24 @@ def pay_bill(
     if amount > outstanding:
         raise ValueError(f"payment exceeds the outstanding balance of {outstanding} minor units")
 
+    resolved_cash_account_code = resolve_default_posting_code(
+        db, org_id=bill.org_id, default_code=cash_account_code
+    )
     lines = post_manual_journal_entry(
         db,
         org_id=bill.org_id,
         description=f"Bill {bill.bill_number} payment",
         lines=[
-            JournalEntryLineCreate(account_code="accounts_payable", debit_minor=amount),
-            JournalEntryLineCreate(account_code=cash_account_code, credit_minor=amount),
+            JournalEntryLineCreate(
+                account_code=resolve_default_posting_code(
+                    db, org_id=bill.org_id, default_code="accounts_payable"
+                ),
+                debit_minor=amount,
+            ),
+            JournalEntryLineCreate(
+                account_code=resolved_cash_account_code,
+                credit_minor=amount,
+            ),
         ],
     )
     db.add(
@@ -179,7 +193,7 @@ def pay_bill(
             bill_id=bill.id,
             amount_minor=amount,
             payment_date=payment_date or today_lagos(),
-            cash_account_code=cash_account_code,
+            cash_account_code=resolved_cash_account_code,
             journal_entry_id=lines[0].journal_entry_id,
         )
     )
