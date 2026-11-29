@@ -114,14 +114,31 @@ class Shop:
 
 
 def stock_by_warehouse(shop: Shop, item: str | None = None) -> dict[str, Decimal]:
+    item_id = uuid.UUID(item or shop.item)
     rows = ok(
         client.get(
             f"{API}/stock",
             headers=shop.admin,
-            params={"item_id": item or shop.item, "include_zero": True},
+            params={"item_id": str(item_id), "include_zero": True},
         )
     )
-    return {row["warehouse_code"]: Decimal(row["quantity"]) for row in rows}
+    # The All Stocks read model includes every active item/warehouse pair at
+    # zero. For movement assertions, retain zero rows only for warehouses that
+    # have actually had a movement for this item; omit untouched empty pairs.
+    with tenant_session(shop.org_id, uuid.uuid4(), "admin") as db:
+        moved_warehouses = {
+            str(warehouse_id)
+            for warehouse_id in db.scalars(
+                select(InventoryStockMovement.warehouse_id)
+                .where(InventoryStockMovement.item_id == item_id)
+                .distinct()
+            )
+        }
+    return {
+        row["warehouse_code"]: Decimal(row["quantity"])
+        for row in rows
+        if Decimal(row["quantity"]) != 0 or str(row["warehouse_id"]) in moved_warehouses
+    }
 
 
 def assert_projections_match_ledger(org_id: uuid.UUID) -> None:
