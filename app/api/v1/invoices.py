@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.customer import Customer
 from app.models.invoice import Invoice
-from app.domain.permissions import Permission
 from app.models.organisation import Organisation
 from app.schemas.invoices import (
     EmailInvoiceRequest,
