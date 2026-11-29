@@ -185,7 +185,7 @@ def void(
 ) -> Bill:
     bill = _get_bill_or_404(db, bill_id)
     try:
-        voided = void_bill(db, bill)
+        voided = void_bill(db, bill, actor_account_id=claims.account_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
