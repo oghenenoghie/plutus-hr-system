@@ -216,3 +216,76 @@ def test_bill_rejects_unknown_expense_account() -> None:
         },
     )
     assert response.status_code == 400
+
+
+
+def test_bill_supports_partial_payments_and_full_payment_reversal() -> None:
+    headers, vendor_id = _setup("bill-partial-payments@example.com")
+    bill = _create_bill(headers, vendor_id, "PARTIAL-001")
+    approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    assert approved.status_code == 200, approved.text
+
+    first = client.post(
+        f"/api/v1/bills/{bill['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 200_000_00},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "partially_paid"
+    assert first.json()["paid_minor"] == 200_000_00
+    assert first.json()["outstanding_minor"] == 300_000_00
+    payment = client.get(f"/api/v1/bills/{bill['id']}/payments", headers=headers)
+    assert payment.status_code == 200, payment.text
+    payment_id = payment.json()[0]["id"]
+
+    overpay = client.post(
+        f"/api/v1/bills/{bill['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 300_000_01},
+    )
+    assert overpay.status_code == 400
+
+    second = client.post(
+        f"/api/v1/bills/{bill['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 300_000_00},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["status"] == "paid"
+    assert second.json()["outstanding_minor"] == 0
+
+    reversed_payment = client.post(
+        f"/api/v1/bills/{bill['id']}/payments/{payment_id}/reverse",
+        headers=headers,
+        json={"reason": "Bank transfer returned"},
+    )
+    assert reversed_payment.status_code == 200, reversed_payment.text
+    assert reversed_payment.json()["status"] == "partially_paid"
+    assert reversed_payment.json()["paid_minor"] == 300_000_00
+    assert reversed_payment.json()["outstanding_minor"] == 200_000_00
+
+    duplicate = client.post(
+        f"/api/v1/bills/{bill['id']}/payments/{payment_id}/reverse",
+        headers=headers,
+        json={"reason": "Duplicate reversal must be blocked"},
+    )
+    assert duplicate.status_code == 400
+
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line for line in trial_balance.json()}
+    assert by_account["accounts_payable"]["balance_minor"] == -200_000_00
+    assert by_account["cash"]["balance_minor"] == -300_000_00
+
+
+def test_partially_paid_bill_cannot_be_voided_until_payments_are_reversed() -> None:
+    headers, vendor_id = _setup("bill-partial-void@example.com")
+    bill = _create_bill(headers, vendor_id, "PARTIAL-VOID-001")
+    client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    payment = client.post(
+        f"/api/v1/bills/{bill['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 100_000_00},
+    )
+    assert payment.status_code == 200
+    voided = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
+    assert voided.status_code == 400
