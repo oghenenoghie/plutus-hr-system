@@ -21,6 +21,12 @@ def test_admin_can_map_cash_role_to_active_asset_account() -> None:
     seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
     assert seeded.status_code == 200, seeded.text
     cash = next(row for row in seeded.json() if row["code"] == "cash")
+    defaults = client.get("/api/v1/posting-account-mappings", headers=headers)
+    assert defaults.status_code == 200, defaults.text
+    assert any(
+        row["role"] == "CASH_DEFAULT" and row["account_code"] == "cash"
+        for row in defaults.json()
+    )
 
     updated = client.put(
         "/api/v1/posting-account-mappings/CASH_DEFAULT",
