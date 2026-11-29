@@ -63,8 +63,8 @@ from app.api.v1.pay_runs import router as pay_runs_router
 from app.api.v1.payroll_reports import router as payroll_reports_router
 from app.api.v1.performance_reviews import router as performance_reviews_router
 from app.api.v1.permissions import router as permissions_router
-from app.api.v1.posting_account_mappings import router as posting_account_mappings_router
 from app.api.v1.policies import router as policies_router
+from app.api.v1.posting_account_mappings import router as posting_account_mappings_router
 from app.api.v1.probation import router as probation_router
 from app.api.v1.public_holidays import router as public_holidays_router
 from app.api.v1.quizzes import router as quizzes_router
