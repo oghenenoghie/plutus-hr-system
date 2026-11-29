@@ -595,9 +595,8 @@ def process_employee_payslip(
             )
             for posting in build_payslip_postings(computation)
         ],
-        # Payroll has always posted without consulting the chart, and an org
-        # that never seeded one must still be able to lock a run (audit P3);
-        # the chart also lacks two accounts payroll posts to (audit P1).
+        # Retain compatibility for organisations created before chart seeding
+        # was added; new organisations seed the complete default chart at signup.
         validate_chart=False,
     )
 
