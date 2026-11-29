@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,6 +29,7 @@ class ChartAccount(Base):
     __table_args__ = (
         UniqueConstraint("org_id", "code", name="uq_chart_account_org_code"),
         UniqueConstraint("org_id", "account_number", name="uq_chart_account_org_number"),
+        CheckConstraint("level >= 1", name="ck_chart_accounts_level_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -37,6 +38,12 @@ class ChartAccount(Base):
     org_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
+
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("chart_accounts.id", ondelete="RESTRICT")
+    )
+    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    is_posting: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
 
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     # The number accountants know the account by ("1000 Cash and Bank"), in
