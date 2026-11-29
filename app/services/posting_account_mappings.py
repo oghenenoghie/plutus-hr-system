@@ -151,3 +151,14 @@ def resolve_posting_account_code(
     if account.type not in ROLE_ACCOUNT_TYPES[role]:
         raise ValueError(f"posting role {role} has an invalid account type")
     return account.code
+
+_DEFAULT_ROLE_BY_CODE = {code: role for role, code in DEFAULT_ROLE_CODES.items()}
+
+
+def resolve_default_posting_code(db: Session, *, org_id: uuid.UUID, default_code: str) -> str:
+    role = _DEFAULT_ROLE_BY_CODE.get(default_code)
+    if role is None:
+        return default_code
+    return resolve_posting_account_code(
+        db, org_id=org_id, role=role, fallback_code=default_code
+    )
