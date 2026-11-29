@@ -21,6 +21,10 @@ def upgrade() -> None:
         "bills",
         sa.Column("paid_minor", sa.BigInteger(), nullable=False, server_default="0"),
     )
+    op.execute(
+        "UPDATE bills SET paid_minor = amount_minor + vat_minor - wht_amount_minor "
+        "WHERE status = 'paid'"
+    )
     op.create_table(
         "bill_payments",
         sa.Column("id", sa.UUID(), nullable=False),
