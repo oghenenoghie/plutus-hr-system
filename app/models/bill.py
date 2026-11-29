@@ -25,6 +25,7 @@ from app.models.base import Base
 class BillStatus(str, enum.Enum):
     DRAFT = "draft"
     APPROVED = "approved"
+    PARTIALLY_PAID = "partially_paid"
     PAID = "paid"
     VOID = "void"
 
@@ -109,6 +110,9 @@ class Bill(Base):
         nullable=False,
         default=BillStatus.DRAFT,
     )
+    paid_minor: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -119,8 +123,47 @@ class Bill(Base):
         return self.amount_minor + self.vat_minor
 
     @property
+    def outstanding_minor(self) -> int:
+        return max(0, self.net_payable_minor - self.paid_minor)
+
+    @property
     def net_payable_minor(self) -> int:
         """What's actually owed to the vendor: the bill amount plus VAT
         charged, less any tax withheld at source (paid to the NRS
         instead, see approve_bill)."""
         return self.amount_minor + self.vat_minor - self.wht_amount_minor
+
+
+class BillPayment(Base):
+    """Immutable vendor-payment event or its full compensating reversal."""
+
+    __tablename__ = "bill_payments"
+    __table_args__ = (
+        CheckConstraint("amount_minor > 0", name="ck_bill_payment_amount_positive"),
+        Index("ix_bill_payments_bill_date", "bill_id", "payment_date"),
+        Index(
+            "uq_bill_payment_reversal",
+            "reversal_of_id",
+            unique=True,
+            postgresql_where=text("reversal_of_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("bills.id", ondelete="CASCADE"), nullable=False
+    )
+    amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    payment_date: Mapped[date] = mapped_column(Date, nullable=False)
+    cash_account_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    journal_entry_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    reversal_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("bill_payments.id", ondelete="RESTRICT")
+    )
+    reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

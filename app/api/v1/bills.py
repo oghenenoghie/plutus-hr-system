@@ -10,15 +10,28 @@ from app.core.deps import get_current_claims, get_tenant_db, require_permission
 from app.core.security import TokenClaims
 from app.domain.permissions import Permission
 from app.models.approval import ApprovalRequestType
-from app.models.bill import Bill
+from app.models.bill import Bill, BillPayment
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
-from app.schemas.bills import BillCreate, BillOut, EmailBillRequest
+from app.schemas.bills import (
+    BillCreate,
+    BillOut,
+    BillPaymentCreate,
+    BillPaymentOut,
+    BillPaymentReverse,
+    EmailBillRequest,
+)
 from app.schemas.invoices import VatOptionsOut
 from app.services import approvals
 from app.services.audit import record_audit_event
 from app.services.bill_pdf import render_bill_pdf
-from app.services.bills import approve_bill, pay_bill, register_bill, void_bill
+from app.services.bills import (
+    approve_bill,
+    pay_bill,
+    register_bill,
+    reverse_bill_payment,
+    void_bill,
+)
 from app.services.document_email import email_bill_pdf
 from app.services.jurisdiction import rules_for_organisation
 from app.services.vat_options import vat_options
@@ -156,12 +169,19 @@ def approve(
 @router.post("/{bill_id}/pay", response_model=BillOut)
 def pay(
     bill_id: uuid.UUID,
+    body: BillPaymentCreate | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Bill:
     bill = _get_bill_or_404(db, bill_id)
+    payment_amount = body.amount_minor if body else bill.outstanding_minor
     try:
-        paid = pay_bill(db, bill)
+        paid = pay_bill(
+            db,
+            bill,
+            amount_minor=payment_amount,
+            cash_account_code=body.cash_account_code if body else "cash",
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
@@ -172,9 +192,62 @@ def pay(
         action="bill.pay",
         entity_type="bill",
         entity_id=paid.id,
-        metadata={"amount_minor": paid.amount_minor},
+        metadata={"amount_minor": payment_amount},
     )
     return paid
+
+
+@router.get("/{bill_id}/payments", response_model=list[BillPaymentOut])
+def list_bill_payments(
+    bill_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_MANAGE),
+) -> list[BillPayment]:
+    bill = _get_bill_or_404(db, bill_id)
+    return list(
+        db.scalars(
+            select(BillPayment)
+            .where(BillPayment.bill_id == bill.id)
+            .order_by(BillPayment.created_at, BillPayment.id)
+        )
+    )
+
+
+@router.post("/{bill_id}/payments/{payment_id}/reverse", response_model=BillOut)
+def reverse_payment(
+    bill_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    body: BillPaymentReverse,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> Bill:
+    bill = _get_bill_or_404(db, bill_id)
+    payment = db.scalar(
+        select(BillPayment).where(
+            BillPayment.id == payment_id,
+            BillPayment.bill_id == bill.id,
+            BillPayment.org_id == claims.org_id,
+        )
+    )
+    if payment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="bill payment not found")
+    try:
+        updated = reverse_bill_payment(
+            db, bill, payment, reason=body.reason, actor_account_id=claims.account_id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bill.payment.reverse",
+        entity_type="bill",
+        entity_id=bill.id,
+        metadata={"payment_id": str(payment.id), "amount_minor": payment.amount_minor},
+    )
+    return updated
 
 
 @router.post("/{bill_id}/void", response_model=BillOut)

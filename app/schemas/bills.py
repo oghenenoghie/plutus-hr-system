@@ -47,6 +47,8 @@ class BillOut(BaseModel):
     description: str | None
     goods_receipt_id: uuid.UUID | None
     status: BillStatus
+    paid_minor: int
+    outstanding_minor: int
     paid_at: datetime | None
     created_at: datetime
 
@@ -56,3 +58,26 @@ class BillOut(BaseModel):
 class EmailBillRequest(BaseModel):
     # Overrides the vendor's contact_email on file; required if none is set.
     to: EmailStr | None = None
+
+
+class BillPaymentCreate(BaseModel):
+    amount_minor: int = Field(gt=0)
+    cash_account_code: str = Field(default="cash", min_length=1, max_length=64)
+
+
+class BillPaymentReverse(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class BillPaymentOut(BaseModel):
+    id: uuid.UUID
+    bill_id: uuid.UUID
+    amount_minor: int
+    payment_date: date
+    cash_account_code: str
+    journal_entry_id: uuid.UUID
+    reversal_of_id: uuid.UUID | None
+    reason: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
