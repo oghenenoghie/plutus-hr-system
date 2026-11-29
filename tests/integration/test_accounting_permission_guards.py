@@ -1,3 +1,5 @@
+import uuid
+
 from app.models import Role
 from tests.integration.api_helpers import (
     auth_headers,
@@ -11,9 +13,9 @@ from tests.integration.api_helpers import (
 
 def test_accounting_access_honours_permission_overrides() -> None:
     org_id = create_org()
-    admin_email = "accounting-permission-admin@example.com"
-    manager_email = "accounting-permission-manager@example.com"
-    admin_id = create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    admin_email = f"accounting-permission-admin-{uuid.uuid4()}@example.com"
+    manager_email = f"accounting-permission-manager-{uuid.uuid4()}@example.com"
+    create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
     manager_id = create_account_with_membership(org_id, Role.MANAGER, email=manager_email)
     admin_headers = auth_headers(login(admin_email)["access_token"])
     manager_headers = auth_headers(login(manager_email)["access_token"])
