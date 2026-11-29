@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
 from app.domain.accounting.numbering import CATEGORY_RANGES, AccountCategory
-from app.models.chart_account import ChartAccount
 from app.domain.permissions import Permission
+from app.models.chart_account import ChartAccount
 from app.schemas.chart_accounts import (
     ChartAccountCreate,
     ChartAccountOut,
