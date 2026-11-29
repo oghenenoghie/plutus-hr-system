@@ -9,11 +9,13 @@ from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillStatus
+from app.models.ledger import LedgerEntry
 from app.models.chart_account import AccountType, ChartAccount
 from app.schemas.general_ledger import JournalEntryLineCreate
 from app.services.general_ledger import post_manual_journal_entry
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
+from app.services.posting import reverse_journal, today_lagos
 
 
 def _expense_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
@@ -165,9 +167,37 @@ def pay_bill(db: Session, bill: Bill, *, cash_account_code: str = "cash") -> Bil
     return bill
 
 
-def void_bill(db: Session, bill: Bill) -> Bill:
-    if bill.status != BillStatus.DRAFT:
-        raise ValueError(f"only a draft bill can be voided (this bill is {bill.status.value})")
+def void_bill(
+    db: Session, bill: Bill, *, actor_account_id: uuid.UUID | None = None
+) -> Bill:
+    if bill.status == BillStatus.DRAFT:
+        bill.status = BillStatus.VOID
+        db.add(bill)
+        db.flush()
+        return bill
+    if bill.status != BillStatus.APPROVED:
+        raise ValueError(
+            f"only a draft or approved bill can be voided (this bill is {bill.status.value})"
+        )
+    approval_description = f"Bill {bill.bill_number} approved"
+    journal_ids = set(
+        db.scalars(
+            select(LedgerEntry.journal_entry_id).where(
+                LedgerEntry.org_id == bill.org_id,
+                LedgerEntry.description == approval_description,
+            )
+        )
+    )
+    if len(journal_ids) != 1:
+        raise ValueError("the approved bill's original journal could not be identified uniquely")
+    reverse_journal(
+        db,
+        org_id=bill.org_id,
+        journal_id=next(iter(journal_ids)),
+        reversal_date=today_lagos(),
+        reason=f"Approved vendor bill {bill.bill_number} cancelled",
+        actor_account_id=actor_account_id,
+    )
     bill.status = BillStatus.VOID
     db.add(bill)
     db.flush()
