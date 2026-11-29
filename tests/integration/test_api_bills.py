@@ -218,7 +218,6 @@ def test_bill_rejects_unknown_expense_account() -> None:
     assert response.status_code == 400
 
 
-
 def test_bill_supports_partial_payments_and_full_payment_reversal() -> None:
     headers, vendor_id = _setup("bill-partial-payments@example.com")
     bill = _create_bill(headers, vendor_id, "PARTIAL-001")
