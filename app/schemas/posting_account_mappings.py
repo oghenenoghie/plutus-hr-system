@@ -16,4 +16,3 @@ class PostingAccountMappingOut(BaseModel):
     account_name: str
     account_type: str
     updated_at: datetime
-
