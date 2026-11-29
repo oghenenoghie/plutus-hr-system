@@ -153,9 +153,6 @@ def generate_liabilities_for_pay_run(
                     pay_run_id=pay_run.id,
                 ),
             ],
-            # Same reason as the payslip postings: this has always posted
-            # without consulting the chart (audit P3).
-            validate_chart=False,
         )
 
     for liability in liabilities:
