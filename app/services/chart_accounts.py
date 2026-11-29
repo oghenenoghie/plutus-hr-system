@@ -21,6 +21,7 @@ from app.domain.inventory.accounting import (
 )
 from app.models.chart_account import AccountType, ChartAccount
 from app.services.jurisdiction import organisation_country
+from app.services.posting_account_mappings import ensure_default_mappings
 
 # The account codes payroll and WHT already write into ledger_entries.account
 # (app/domain/payroll/postings.py, app/services/wht.py) — seeded so General
@@ -139,7 +140,9 @@ def seed_default_chart_of_accounts(db: Session, *, org_id: uuid.UUID) -> list[Ch
     accounts = DEFAULT_ACCOUNTS
     if organisation_country(db, org_id) != "NG":
         accounts = tuple(a for a in DEFAULT_ACCOUNTS if a[0] not in _NIGERIA_ONLY_ACCOUNTS)
-    return _seed(db, org_id=org_id, accounts=accounts)
+    seeded = _seed(db, org_id=org_id, accounts=accounts)
+    ensure_default_mappings(db, org_id=org_id)
+    return seeded
 
 
 # Accounts an engine payslip credits for what comes off the statutory net pay
