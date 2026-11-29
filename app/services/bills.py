@@ -232,9 +232,7 @@ def reverse_bill_payment(
         )
     )
     bill.paid_minor -= payment.amount_minor
-    bill.status = (
-        BillStatus.APPROVED if bill.paid_minor == 0 else BillStatus.PARTIALLY_PAID
-    )
+    bill.status = BillStatus.APPROVED if bill.paid_minor == 0 else BillStatus.PARTIALLY_PAID
     bill.paid_at = None
     db.add(bill)
     db.flush()
