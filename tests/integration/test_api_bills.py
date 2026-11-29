@@ -81,17 +81,35 @@ def test_bill_cannot_be_approved_twice() -> None:
     assert second.status_code == 400
 
 
-def test_approved_bill_cannot_be_voided_but_draft_bill_can() -> None:
+def test_approved_bill_void_posts_a_reversal_and_cannot_be_reversed_twice() -> None:
     headers, vendor_id = _setup("bill-admin4@example.com")
     bill = _create_bill(headers, vendor_id)
+    approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    assert approved.status_code == 200, approved.text
+    voided = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
+    assert voided.status_code == 200, voided.text
+    assert voided.json()["status"] == "void"
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line for line in trial_balance.json()}
+    assert by_account["contractor_expense"]["balance_minor"] == 0
+    assert by_account["accounts_payable"]["balance_minor"] == 0
+    duplicate = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
+    assert duplicate.status_code == 400
+    draft_bill = _create_bill(headers, vendor_id, bill_number="INV-002")
+    draft_voided = client.post(f"/api/v1/bills/{draft_bill['id']}/void", headers=headers)
+    assert draft_voided.status_code == 200
+    assert draft_voided.json()["status"] == "void"
 
-    client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+
+def test_paid_bill_cannot_be_voided_without_a_payment_reversal_flow() -> None:
+    headers, vendor_id = _setup("bill-admin-paid-void@example.com")
+    bill = _create_bill(headers, vendor_id)
+    approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    assert approved.status_code == 200, approved.text
+    paid = client.post(f"/api/v1/bills/{bill['id']}/pay", headers=headers)
+    assert paid.status_code == 200, paid.text
     denied = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
     assert denied.status_code == 400
-
-    draft_bill = _create_bill(headers, vendor_id, bill_number="INV-002")
-    voided = client.post(f"/api/v1/bills/{draft_bill['id']}/void", headers=headers)
-    assert voided.status_code == 200
 
 
 def test_bill_with_vat_posts_input_vat_and_inflates_the_payable() -> None:
