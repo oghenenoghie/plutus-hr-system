@@ -56,7 +56,7 @@ def test_remittance_rejects_a_non_positive_amount(amount: int) -> None:
 
 def test_every_account_a_remittance_can_touch_is_in_the_default_chart() -> None:
     """The audit's D7: a posting builder must never emit a code the default
-    chart lacks, including the benefit and union-deduction accounts.
+    chart lacks, including the benefit and union-deduction accounts.)"""
     default_codes = {code for code, _name, _type in DEFAULT_ACCOUNTS}
 
     assert {CASH_ACCOUNT, *SCHEME_PAYABLE_ACCOUNT.values()} <= default_codes
