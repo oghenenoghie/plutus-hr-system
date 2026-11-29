@@ -21,6 +21,8 @@ class ApprovalRequestType(str, enum.Enum):
     STOCK_ISSUE = "stock_issue"
     STOCK_TRANSFER = "stock_transfer"
     STOCKTAKE = "stocktake"
+    LOAN = "loan"
+    BENEFIT_APPLICATION = "benefit_application"
 
 
 class ApprovalStepEligibilityType(str, enum.Enum):

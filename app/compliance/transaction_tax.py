@@ -3,6 +3,7 @@ Rates use parts per million (1_000_000 = 100%); money uses integer minor units.
 This module does not post to the ledger or replace the existing Nigeria payroll path.
 Only ACTIVE, effective-dated rule packs may calculate. Country packs remain release-gated.
 """
+
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -71,9 +72,7 @@ class IndirectTaxRulePack:
         object.__setattr__(self, "tax_type", self.tax_type.lower())
 
     def applies_on(self, on: date) -> bool:
-        return self.effective_from <= on and (
-            self.effective_to is None or on < self.effective_to
-        )
+        return self.effective_from <= on and (self.effective_to is None or on < self.effective_to)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,8 +143,18 @@ def calculate_indirect_tax(
             for c in rule_pack.components
         )
         return IndirectTaxResult(
-            profile.code, profile.currency, tax_type.lower(), treatment, inclusive,
-            amount_minor, lines, 0, amount_minor, rule_pack.id, rule_pack.source_reference, on,
+            profile.code,
+            profile.currency,
+            tax_type.lower(),
+            treatment,
+            inclusive,
+            amount_minor,
+            lines,
+            0,
+            amount_minor,
+            rule_pack.id,
+            rule_pack.source_reference,
+            on,
         )
 
     if inclusive:
@@ -170,9 +179,16 @@ def calculate_indirect_tax(
         total_tax, total = accumulated_tax, net + accumulated_tax
 
     return IndirectTaxResult(
-        country=profile.code, currency=profile.currency, tax_type=tax_type.lower(),
-        treatment=treatment, inclusive=inclusive, net_base_minor=net,
-        component_lines=lines, total_tax_minor=total_tax, total_minor=total,
-        rule_pack_id=rule_pack.id, source_reference=rule_pack.source_reference,
+        country=profile.code,
+        currency=profile.currency,
+        tax_type=tax_type.lower(),
+        treatment=treatment,
+        inclusive=inclusive,
+        net_base_minor=net,
+        component_lines=lines,
+        total_tax_minor=total_tax,
+        total_minor=total,
+        rule_pack_id=rule_pack.id,
+        source_reference=rule_pack.source_reference,
         effective_date=on,
     )

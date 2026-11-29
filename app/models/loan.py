@@ -10,22 +10,15 @@ from app.models.base import Base
 
 
 class LoanStatus(str, enum.Enum):
+    PENDING = "pending"
     ACTIVE = "active"
     PAID_OFF = "paid_off"
     CANCELLED = "cancelled"
+    REJECTED = "rejected"
 
 
 class Loan(Base):
-    """An employee advance repaid via payroll deduction. Interest-free by
-    default (interest_rate_bps=0): a rate is always an employer policy
-    choice the caller supplies, never a figure this codebase invents or
-    defaults to a nonzero value — nothing in the compliance reference
-    specifies one. total_repayable_minor is principal plus flat interest
-    (see app.domain.payroll.loans.apply_flat_interest_minor), computed
-    once at request time and never recomputed — outstanding balance is
-    this minus repayments, the same append-only-sum pattern as principal
-    was before interest existed.
-    """
+    """An employee advance repaid via payroll deduction."""
 
     __tablename__ = "loans"
 
@@ -55,9 +48,7 @@ class Loan(Base):
 
 
 class LoanRepayment(Base):
-    """One deduction against a loan, tied to the payslip it came from.
-    Append-only — the outstanding balance is derived by summing these,
-    never stored redundantly."""
+    """One deduction against a loan, tied to the payslip it came from."""
 
     __tablename__ = "loan_repayments"
 
