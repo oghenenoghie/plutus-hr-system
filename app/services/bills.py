@@ -8,7 +8,7 @@ from app.compliance.models import RuleVersion
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
-from app.models.bill import Bill, BillStatus
+from app.models.bill import Bill, BillPayment, BillStatus
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import JournalEntryLineCreate
@@ -143,25 +143,93 @@ def approve_bill(db: Session, bill: Bill, *, rules: RuleVersion | None = None) -
     return bill
 
 
-def pay_bill(db: Session, bill: Bill, *, cash_account_code: str = "cash") -> Bill:
-    if bill.status != BillStatus.APPROVED:
-        raise ValueError(f"only an approved bill can be paid (this bill is {bill.status.value})")
+def pay_bill(
+    db: Session,
+    bill: Bill,
+    *,
+    amount_minor: int | None = None,
+    cash_account_code: str = "cash",
+    payment_date: date | None = None,
+) -> Bill:
+    if bill.status not in (BillStatus.APPROVED, BillStatus.PARTIALLY_PAID):
+        raise ValueError("only an approved or partially paid bill can receive a payment")
+    outstanding = bill.outstanding_minor
+    amount = outstanding if amount_minor is None else amount_minor
+    if amount <= 0:
+        raise ValueError("payment amount must be greater than zero")
+    if amount > outstanding:
+        raise ValueError(f"payment exceeds the outstanding balance of {outstanding} minor units")
 
-    post_manual_journal_entry(
+    lines = post_manual_journal_entry(
         db,
         org_id=bill.org_id,
-        description=f"Bill {bill.bill_number} paid",
+        description=f"Bill {bill.bill_number} payment",
         lines=[
-            JournalEntryLineCreate(
-                account_code="accounts_payable", debit_minor=bill.net_payable_minor
-            ),
-            JournalEntryLineCreate(
-                account_code=cash_account_code, credit_minor=bill.net_payable_minor
-            ),
+            JournalEntryLineCreate(account_code="accounts_payable", debit_minor=amount),
+            JournalEntryLineCreate(account_code=cash_account_code, credit_minor=amount),
         ],
     )
-    bill.status = BillStatus.PAID
-    bill.paid_at = datetime.now(UTC)
+    db.add(
+        BillPayment(
+            org_id=bill.org_id,
+            bill_id=bill.id,
+            amount_minor=amount,
+            payment_date=payment_date or today_lagos(),
+            cash_account_code=cash_account_code,
+            journal_entry_id=lines[0].journal_entry_id,
+        )
+    )
+    bill.paid_minor += amount
+    bill.status = (
+        BillStatus.PAID if bill.paid_minor == bill.net_payable_minor else BillStatus.PARTIALLY_PAID
+    )
+    bill.paid_at = datetime.now(UTC) if bill.status == BillStatus.PAID else None
+    db.add(bill)
+    db.flush()
+    return bill
+
+
+def reverse_bill_payment(
+    db: Session,
+    bill: Bill,
+    payment: BillPayment,
+    *,
+    reason: str,
+    actor_account_id: uuid.UUID | None = None,
+) -> Bill:
+    if payment.bill_id != bill.id or payment.reversal_of_id is not None:
+        raise ValueError("the selected payment does not belong to this bill")
+    if bill.status == BillStatus.VOID:
+        raise ValueError("payments on a void bill cannot be reversed")
+    if db.scalar(select(BillPayment.id).where(BillPayment.reversal_of_id == payment.id)):
+        raise ValueError("this bill payment has already been reversed")
+    reversal = reverse_journal(
+        db,
+        org_id=bill.org_id,
+        journal_id=payment.journal_entry_id,
+        reversal_date=today_lagos(),
+        reason=reason,
+        actor_account_id=actor_account_id,
+    )
+    db.add(
+        BillPayment(
+            org_id=bill.org_id,
+            bill_id=bill.id,
+            amount_minor=payment.amount_minor,
+            payment_date=today_lagos(),
+            cash_account_code=payment.cash_account_code,
+            journal_entry_id=reversal.id,
+            reversal_of_id=payment.id,
+            reason=reason.strip(),
+        )
+    )
+    bill.paid_minor -= payment.amount_minor
+    if bill.paid_minor < 0:
+        raise ValueError("reversal would make the bill's paid balance negative")
+    bill.status = (
+        BillStatus.APPROVED if bill.paid_minor == 0 else BillStatus.PARTIALLY_PAID
+    )
+    bill.paid_at = None
     db.add(bill)
     db.flush()
     return bill
