@@ -46,16 +46,19 @@ def _truncate(text: str) -> str:
 def _require_active_accounts(db: Session, *, org_id: uuid.UUID, codes: Iterable[str]) -> None:
     wanted = set(codes)
     rows = db.execute(
-        select(ChartAccount.code, ChartAccount.is_active).where(
+        select(ChartAccount.code, ChartAccount.is_active, ChartAccount.is_posting).where(
             ChartAccount.org_id == org_id, ChartAccount.code.in_(wanted)
         )
     ).all()
-    active_by_code = {code: is_active for code, is_active in rows}
+    active_by_code = {code: (is_active, is_posting) for code, is_active, is_posting in rows}
     for code in sorted(wanted):
         if code not in active_by_code:
             raise ValueError(f"unknown account code: {code}")
-        if not active_by_code[code]:
+        is_active, is_posting = active_by_code[code]
+        if not is_active:
             raise ValueError(f"account {code} is inactive and cannot be posted to")
+        if not is_posting:
+            raise ValueError(f"account {code} is a header account and cannot receive journal lines")
 
 
 def _write_lines(

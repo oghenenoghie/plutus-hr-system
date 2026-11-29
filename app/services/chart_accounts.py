@@ -249,6 +249,8 @@ def register_chart_account(
     code: str | None = None,
     account_number: str | None = None,
     category: AccountCategory | None = None,
+    parent_id: uuid.UUID | None = None,
+    is_posting: bool = True,
 ) -> ChartAccount:
     """A user's own account. With no number, the next free one in the
     category's range; with no category, the default for its type; with no
@@ -272,8 +274,27 @@ def register_chart_account(
         select(ChartAccount.id).where(ChartAccount.org_id == org_id, ChartAccount.code == code)
     ):
         raise ChartAccountError(f"an account with the code {code!r} already exists")
+    level = 1
+    if parent_id is not None:
+        parent = db.scalar(
+            select(ChartAccount).where(
+                ChartAccount.id == parent_id,
+                ChartAccount.org_id == org_id,
+            )
+        )
+        if parent is None:
+            raise ChartAccountError("parent account not found in this organisation")
+        if parent.type != type:
+            raise ChartAccountError("a child account must have the same type as its parent")
+        if parent.is_posting:
+            raise ChartAccountError("a posting account cannot have child accounts")
+        level = parent.level + 1
+
     account = ChartAccount(
         org_id=org_id,
+        parent_id=parent_id,
+        level=level,
+        is_posting=is_posting,
         code=code,
         account_number=account_number,
         category=category.value,

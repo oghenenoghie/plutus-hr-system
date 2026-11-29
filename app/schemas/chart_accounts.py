@@ -17,6 +17,8 @@ class ChartAccountCreate(BaseModel):
     account_number: str | None = Field(default=None, max_length=20)
     # The key ledger lines post to; made from the number when left out.
     code: str | None = Field(default=None, max_length=64)
+    parent_id: uuid.UUID | None = None
+    is_posting: bool = True
 
 
 class ChartAccountUpdate(BaseModel):
@@ -27,6 +29,9 @@ class ChartAccountUpdate(BaseModel):
 class ChartAccountOut(BaseModel):
     id: uuid.UUID
     org_id: uuid.UUID
+    parent_id: uuid.UUID | None
+    level: int
+    is_posting: bool
     code: str
     account_number: str
     category: AccountCategory
