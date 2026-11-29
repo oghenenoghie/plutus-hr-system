@@ -167,9 +167,7 @@ def pay_bill(db: Session, bill: Bill, *, cash_account_code: str = "cash") -> Bil
     return bill
 
 
-def void_bill(
-    db: Session, bill: Bill, *, actor_account_id: uuid.UUID | None = None
-) -> Bill:
+def void_bill(db: Session, bill: Bill, *, actor_account_id: uuid.UUID | None = None) -> Bill:
     if bill.status == BillStatus.DRAFT:
         bill.status = BillStatus.VOID
         db.add(bill)
