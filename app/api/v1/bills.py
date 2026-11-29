@@ -13,12 +13,25 @@ from app.models.approval import ApprovalRequestType
 from app.models.bill import Bill, BillPayment
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
-from app.schemas.bills import (\n    BillCreate,\n    BillOut,\n    BillPaymentCreate,\n    BillPaymentOut,\n    BillPaymentReverse,\n    EmailBillRequest,\n)
+from app.schemas.bills import (
+    BillCreate,
+    BillOut,
+    BillPaymentCreate,
+    BillPaymentOut,
+    BillPaymentReverse,
+    EmailBillRequest,
+)
 from app.schemas.invoices import VatOptionsOut
 from app.services import approvals
 from app.services.audit import record_audit_event
 from app.services.bill_pdf import render_bill_pdf
-from app.services.bills import (\n    approve_bill,\n    pay_bill,\n    register_bill,\n    reverse_bill_payment,\n    void_bill,\n)
+from app.services.bills import (
+    approve_bill,
+    pay_bill,
+    register_bill,
+    reverse_bill_payment,
+    void_bill,
+)
 from app.services.document_email import email_bill_pdf
 from app.services.jurisdiction import rules_for_organisation
 from app.services.vat_options import vat_options
@@ -161,11 +174,12 @@ def pay(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Bill:
     bill = _get_bill_or_404(db, bill_id)
+    payment_amount = body.amount_minor if body else bill.outstanding_minor
     try:
         paid = pay_bill(
             db,
             bill,
-            amount_minor=body.amount_minor if body else None,
+            amount_minor=payment_amount,
             cash_account_code=body.cash_account_code if body else "cash",
         )
     except ValueError as exc:
@@ -178,7 +192,7 @@ def pay(
         action="bill.pay",
         entity_type="bill",
         entity_id=paid.id,
-        metadata={"amount_minor": body.amount_minor if body else paid.paid_minor},
+        metadata={"amount_minor": payment_amount},
     )
     return paid
 
