@@ -224,20 +224,21 @@ def test_chart_accounts_support_parent_child_and_block_header_posting() -> None:
     assert child["level"] == 2
     assert child["is_posting"] is True
 
-    with tenant_session(org_id, uuid.uuid4(), "admin") as db:
-        with pytest.raises(ValueError, match="header account"):
-            post_journal(
-                db,
-                org_id=org_id,
-                entry_date=date(2026, 11, 29),
-                source_type=JournalSourceType.MANUAL_JOURNAL,
-                source_event="header-account-regression",
-                description="Header accounts cannot be posted to",
-                lines=[
-                    PostingLine(account="hdr_current_assets", debit_minor=100),
-                    PostingLine(account="cash", credit_minor=100),
-                ],
-            )
+    with tenant_session(org_id, uuid.uuid4(), "admin") as db, pytest.raises(
+        ValueError, match="header account"
+    ):
+        post_journal(
+            db,
+            org_id=org_id,
+            entry_date=date(2026, 11, 29),
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_event="header-account-regression",
+            description="Header accounts cannot be posted to",
+            lines=[
+                PostingLine(account="hdr_current_assets", debit_minor=100),
+                PostingLine(account="cash", credit_minor=100),
+            ],
+        )
 
     invalid_child = client.post(
         "/api/v1/chart-of-accounts",
