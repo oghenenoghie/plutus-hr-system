@@ -4,9 +4,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
-from app.models.membership import Role
+from app.domain.permissions import Permission
 from app.schemas.general_ledger import (
     JournalEntryCreate,
     JournalEntryOut,
@@ -23,7 +23,7 @@ from app.services.general_ledger import (
 
 router = APIRouter(prefix="/general-ledger", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
 
 
 @router.get("/entries", response_model=list[LedgerEntryOut])

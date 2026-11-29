@@ -6,11 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_claims, get_tenant_db, require_roles
+from app.core.deps import get_current_claims, get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.approval import ApprovalRequestType
 from app.models.bill import Bill
-from app.models.membership import Role
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
 from app.schemas.bills import BillCreate, BillOut, EmailBillRequest
@@ -25,7 +25,7 @@ from app.services.vat_options import vat_options
 
 router = APIRouter(prefix="/bills", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
 
 
 def _get_bill_or_404(db: Session, bill_id: uuid.UUID) -> Bill:
