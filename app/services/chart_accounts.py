@@ -36,6 +36,10 @@ DEFAULT_ACCOUNTS: tuple[tuple[str, str, AccountType], ...] = (
     ),
     ("payroll_expense_nsitf", "Payroll Expense — NSITF", AccountType.EXPENSE),
     ("contractor_expense", "Contractor Expense", AccountType.EXPENSE),
+    ("benefit_deductions_recovered", "Benefit Deductions Recovered", AccountType.EXPENSE),
+    ("union_dues_payable", "Union Dues Payable", AccountType.LIABILITY),
+    ("itf_payable", "ITF Payable", AccountType.LIABILITY),
+    ("payroll_expense_itf", "Payroll Expense — ITF", AccountType.EXPENSE),
     ("paye_payable", "PAYE Payable", AccountType.LIABILITY),
     ("pension_payable", "Pension Payable", AccountType.LIABILITY),
     ("nhf_payable", "NHF Payable", AccountType.LIABILITY),
@@ -73,7 +77,15 @@ DEFAULT_ACCOUNTS: tuple[tuple[str, str, AccountType], ...] = (
 # Statutory accounts only Nigerian payroll posts to; an organisation in
 # another country doesn't get them, so its chart doesn't name schemes it
 # doesn't have.
-_NIGERIA_ONLY_ACCOUNTS = frozenset({"payroll_expense_nsitf", "nhf_payable", "nsitf_payable"})
+_NIGERIA_ONLY_ACCOUNTS = frozenset(
+    {
+        "payroll_expense_nsitf",
+        "nhf_payable",
+        "nsitf_payable",
+        "itf_payable",
+        "payroll_expense_itf",
+    }
+)
 
 
 # The accounts inventory posts to (docs/architecture/inventory-integration.md
