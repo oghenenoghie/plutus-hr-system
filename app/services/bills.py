@@ -122,7 +122,9 @@ def approve_bill(db: Session, bill: Bill, *, rules: RuleVersion | None = None) -
         )
     lines = [
         JournalEntryLineCreate(
-            account_code=resolve_default_posting_code(db, org_id=bill.org_id, default_code=leg.account),
+            account_code=resolve_default_posting_code(
+                db, org_id=bill.org_id, default_code=leg.account
+            ),
             debit_minor=max(0, leg.amount_minor),
             credit_minor=max(0, -leg.amount_minor),
         )
