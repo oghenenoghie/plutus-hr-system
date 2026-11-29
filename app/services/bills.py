@@ -153,6 +153,10 @@ def pay_bill(
 ) -> Bill:
     if bill.status not in (BillStatus.APPROVED, BillStatus.PARTIALLY_PAID):
         raise ValueError("only an approved or partially paid bill can receive a payment")
+    locked_bill = db.scalar(select(Bill).where(Bill.id == bill.id).with_for_update())
+    if locked_bill is None:
+        raise ValueError("bill not found")
+    bill = locked_bill
     outstanding = bill.outstanding_minor
     amount = outstanding if amount_minor is None else amount_minor
     if amount <= 0:
@@ -203,6 +207,10 @@ def reverse_bill_payment(
         raise ValueError("payments on a void bill cannot be reversed")
     if db.scalar(select(BillPayment.id).where(BillPayment.reversal_of_id == payment.id)):
         raise ValueError("this bill payment has already been reversed")
+    locked_bill = db.scalar(select(Bill).where(Bill.id == bill.id).with_for_update())
+    if locked_bill is None or payment.amount_minor > locked_bill.paid_minor:
+        raise ValueError("payment reversal exceeds the bill's recorded paid balance")
+    bill = locked_bill
     reversal = reverse_journal(
         db,
         org_id=bill.org_id,
@@ -224,8 +232,6 @@ def reverse_bill_payment(
         )
     )
     bill.paid_minor -= payment.amount_minor
-    if bill.paid_minor < 0:
-        raise ValueError("reversal would make the bill's paid balance negative")
     bill.status = (
         BillStatus.APPROVED if bill.paid_minor == 0 else BillStatus.PARTIALLY_PAID
     )
