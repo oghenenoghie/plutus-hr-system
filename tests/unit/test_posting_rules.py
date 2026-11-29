@@ -56,22 +56,14 @@ def test_remittance_rejects_a_non_positive_amount(amount: int) -> None:
 
 def test_every_account_a_remittance_can_touch_is_in_the_default_chart() -> None:
     """The audit's D7: a posting builder must never emit a code the default
-    chart lacks. (The payroll builder does — see the xfail below.)"""
+    chart lacks, including the benefit and union-deduction accounts.
     default_codes = {code for code, _name, _type in DEFAULT_ACCOUNTS}
 
     assert {CASH_ACCOUNT, *SCHEME_PAYABLE_ACCOUNT.values()} <= default_codes
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "audit P1: build_payslip_postings emits benefit_deductions_recovered and "
-        "union_dues_payable, which DEFAULT_ACCOUNTS does not seed. This is why the "
-        "payroll posting sites still pass validate_chart=False. Remove this marker "
-        "(and those flags) when the chart is completed."
-    ),
-)
 def test_every_account_payroll_posts_to_is_in_the_default_chart() -> None:
+    """Every account emitted by the legacy payroll builder is seeded by default."""
     default_codes = {code for code, _name, _type in DEFAULT_ACCOUNTS}
     computation = PayslipComputation(
         gross_minor=500_000_00,
