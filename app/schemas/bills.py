@@ -60,7 +60,6 @@ class EmailBillRequest(BaseModel):
     to: EmailStr | None = None
 
 
-
 class BillPaymentCreate(BaseModel):
     amount_minor: int = Field(gt=0)
     cash_account_code: str = Field(default="cash", min_length=1, max_length=64)
