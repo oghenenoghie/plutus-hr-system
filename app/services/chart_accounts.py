@@ -77,7 +77,15 @@ DEFAULT_ACCOUNTS: tuple[tuple[str, str, AccountType], ...] = (
 # Statutory accounts only Nigerian payroll posts to; an organisation in
 # another country doesn't get them, so its chart doesn't name schemes it
 # doesn't have.
-_NIGERIA_ONLY_ACCOUNTS = frozenset(\n    {\n        "payroll_expense_nsitf",\n        "nhf_payable",\n        "nsitf_payable",\n        "itf_payable",\n        "payroll_expense_itf",\n    }\n)
+_NIGERIA_ONLY_ACCOUNTS = frozenset(
+    {
+        "payroll_expense_nsitf",
+        "nhf_payable",
+        "nsitf_payable",
+        "itf_payable",
+        "payroll_expense_itf",
+    }
+)
 
 
 # The accounts inventory posts to (docs/architecture/inventory-integration.md
