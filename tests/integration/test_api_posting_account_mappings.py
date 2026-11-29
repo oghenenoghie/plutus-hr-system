@@ -24,8 +24,7 @@ def test_admin_can_map_cash_role_to_active_asset_account() -> None:
     defaults = client.get("/api/v1/posting-account-mappings", headers=headers)
     assert defaults.status_code == 200, defaults.text
     assert any(
-        row["role"] == "CASH_DEFAULT" and row["account_code"] == "cash"
-        for row in defaults.json()
+        row["role"] == "CASH_DEFAULT" and row["account_code"] == "cash" for row in defaults.json()
     )
 
     updated = client.put(
