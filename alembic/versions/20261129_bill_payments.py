@@ -51,9 +51,22 @@ def upgrade() -> None:
         unique=True,
         postgresql_where=sa.text("reversal_of_id IS NOT NULL"),
     )
+    op.execute("ALTER TABLE bill_payments ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE bill_payments FORCE ROW LEVEL SECURITY")
+    op.execute(
+        "CREATE POLICY bill_payments_tenant_isolation ON bill_payments "
+        "USING (org_id = NULLIF(current_setting('app.current_org', true), '')::uuid)"
+    )
+    op.execute(
+        "CREATE TRIGGER bill_payments_append_only "
+        "BEFORE UPDATE OR DELETE ON bill_payments "
+        "FOR EACH ROW EXECUTE FUNCTION forbid_update_delete()"
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS bill_payments_append_only ON bill_payments")
+    op.execute("DROP POLICY IF EXISTS bill_payments_tenant_isolation ON bill_payments")
     op.drop_index("uq_bill_payment_reversal", table_name="bill_payments")
     op.drop_index("ix_bill_payments_bill_date", table_name="bill_payments")
     op.drop_table("bill_payments")
