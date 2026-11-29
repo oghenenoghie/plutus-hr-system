@@ -224,8 +224,9 @@ def test_chart_accounts_support_parent_child_and_block_header_posting() -> None:
     assert child["level"] == 2
     assert child["is_posting"] is True
 
-    with tenant_session(org_id, uuid.uuid4(), "admin") as db, pytest.raises(
-        ValueError, match="header account"
+    with (
+        tenant_session(org_id, uuid.uuid4(), "admin") as db,
+        pytest.raises(ValueError, match="header account"),
     ):
         post_journal(
             db,
