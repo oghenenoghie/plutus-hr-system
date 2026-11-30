@@ -23,6 +23,7 @@ class ApprovalRequestType(str, enum.Enum):
     STOCKTAKE = "stocktake"
     LOAN = "loan"
     BENEFIT_APPLICATION = "benefit_application"
+    MANUAL_JOURNAL = "manual_journal"
 
 
 class ApprovalStepEligibilityType(str, enum.Enum):
@@ -142,6 +143,9 @@ class ApprovalInstance(Base):
     request_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     requester_employee_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("employees.id", ondelete="SET NULL")
+    )
+    requester_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="SET NULL")
     )
     current_step: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     status: Mapped[ApprovalInstanceStatus] = mapped_column(
