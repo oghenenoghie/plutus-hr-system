@@ -93,7 +93,7 @@ def record_contractor_payment(
         )
         lines.append(PostingLine(wht_code, credit_minor=wht_amount_minor))
 
-    journal = post_journal(
+    post_journal(
         db,
         org_id=org_id,
         entry_date=payment_date,
