@@ -17,7 +17,12 @@ from app.models.inventory import InventorySettings, InventoryStockMovement
 from app.models.inventory_documents import InventoryGoodsReceipt
 from app.models.ledger import LedgerEntry
 from app.services.posting import today_lagos
-from tests.integration.api_helpers import client
+from tests.integration.api_helpers import (
+    auth_headers,
+    client,
+    create_account_with_membership,
+    login_with_mfa,
+)
 from tests.integration.inventory_helpers import (
     API,
     TODAY,
@@ -401,18 +406,36 @@ def test_nothing_posts_into_a_locked_period() -> None:
     # journal too, and clearing the lock lets it through.
     ok(client.patch("/api/v1/accounting-settings", headers=store.admin, json={"lock_date": TODAY}))
     manual = {
+        "entry_date": TODAY,
         "description": "reclass",
         "lines": [
             {"account_code": "inventory_adjustment", "debit_minor": 100},
             {"account_code": "inventory_opening_balance", "credit_minor": 100},
         ],
     }
+    draft = ok(
+        client.post("/api/v1/general-ledger/journal-drafts", headers=store.admin, json=manual),
+        201,
+    )
+    approver_email = "inventory-lock-approver@example.com"
+    approver_id = create_account_with_membership(store.org_id, Role.ADMIN, email=approver_email)
+    approver_headers = auth_headers(
+        login_with_mfa(approver_id, approver_email, Role.ADMIN)["access_token"]
+    )
     blocked = client.post(
-        "/api/v1/general-ledger/journal-entries", headers=store.admin, json=manual
+        f"/api/v1/general-ledger/journal-drafts/{draft['id']}/approve",
+        headers=approver_headers,
+        json={},
     )
     assert blocked.status_code == 400 and "locked period" in blocked.json()["detail"]
     ok(client.patch("/api/v1/accounting-settings", headers=store.admin, json={"lock_date": None}))
-    ok(client.post("/api/v1/general-ledger/journal-entries", headers=store.admin, json=manual), 201)
+    posted = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft['id']}/approve",
+        headers=approver_headers,
+        json={},
+    )
+    assert posted.status_code == 200, posted.text
+    assert posted.json()["status"] == "posted"
     ok(client.post(f"{API}/adjustments/{backdated['id']}/post", headers=store.admin))
     assert_projections_match_ledger(store.org_id)
 

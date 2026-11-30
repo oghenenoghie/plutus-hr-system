@@ -7,6 +7,7 @@ from tests.integration.api_helpers import (
     create_org,
     login,
     login_with_mfa,
+    post_manual_journal_for_test,
 )
 
 
@@ -44,20 +45,19 @@ def _post_journal_entry(
 ) -> str:
     other_side = "credit_minor" if cash_debit else "debit_minor"
     amount = cash_debit or cash_credit
-    posted = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "Test posting",
-            "lines": [
-                {"account_code": "cash", "debit_minor": cash_debit, "credit_minor": cash_credit},
-                {"account_code": "revenue", other_side: amount},
-            ],
-        },
+    journal_id = post_manual_journal_for_test(
+        headers,
+        description="Test posting",
+        lines=[
+            {"account_code": "cash", "debit_minor": cash_debit, "credit_minor": cash_credit},
+            {"account_code": "revenue", other_side: amount},
+        ],
     )
-    assert posted.status_code == 201, posted.text
-    entries = posted.json()
-    return next(entry["id"] for entry in entries if entry["account"] == "cash")
+    journal = client.get(
+        f"/api/v1/general-ledger/journals/{journal_id}",
+        headers=headers,
+    ).json()
+    return next(line["id"] for line in journal["lines"] if line["account"] == "cash")
 
 
 def test_register_bank_account_requires_asset_account() -> None:
@@ -150,19 +150,20 @@ def test_match_rejects_amount_mismatch() -> None:
 def test_match_rejects_wrong_account() -> None:
     headers = _setup("bankrecon-admin5@example.com")
     bank_account = _create_bank_account(headers)
-    posted = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "Not a cash entry",
-            "lines": [
-                {"account_code": "accounts_receivable", "debit_minor": 500_000_00},
-                {"account_code": "revenue", "credit_minor": 500_000_00},
-            ],
-        },
+    journal_id = post_manual_journal_for_test(
+        headers,
+        description="Not a cash entry",
+        lines=[
+            {"account_code": "accounts_receivable", "debit_minor": 500_000_00},
+            {"account_code": "revenue", "credit_minor": 500_000_00},
+        ],
     )
+    journal = client.get(
+        f"/api/v1/general-ledger/journals/{journal_id}",
+        headers=headers,
+    ).json()
     receivable_entry_id = next(
-        entry["id"] for entry in posted.json() if entry["account"] == "accounts_receivable"
+        line["id"] for line in journal["lines"] if line["account"] == "accounts_receivable"
     )
 
     line = client.post(

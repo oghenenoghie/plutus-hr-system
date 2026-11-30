@@ -7,6 +7,7 @@ from tests.integration.api_helpers import (
     create_org,
     login,
     login_with_mfa,
+    post_manual_journal_for_test,
 )
 
 
@@ -100,18 +101,14 @@ def test_budget_actuals_reflects_ledger_activity_within_period() -> None:
     )
 
     # Inside the budget period: counts toward actuals.
-    posted = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "February contractor invoice",
-            "lines": [
-                {"account_code": "contractor_expense", "debit_minor": 60_000_00},
-                {"account_code": "cash", "credit_minor": 60_000_00},
-            ],
-        },
+    post_manual_journal_for_test(
+        headers,
+        description="February contractor invoice",
+        lines=[
+            {"account_code": "contractor_expense", "debit_minor": 60_000_00},
+            {"account_code": "cash", "credit_minor": 60_000_00},
+        ],
     )
-    assert posted.status_code == 201, posted.text
 
     actuals = client.get(f"/api/v1/budgets/{budget['id']}/actuals", headers=headers)
     assert actuals.status_code == 200, actuals.text

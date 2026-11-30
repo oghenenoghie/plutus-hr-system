@@ -32,6 +32,7 @@ REQUESTERLESS_REQUEST_TYPES = frozenset(
         ApprovalRequestType.STOCK_ADJUSTMENT,
         ApprovalRequestType.STOCK_TRANSFER,
         ApprovalRequestType.STOCKTAKE,
+        ApprovalRequestType.MANUAL_JOURNAL,
     }
 )
 
@@ -118,6 +119,7 @@ def get_or_create_instance(
     request_type: ApprovalRequestType,
     request_id: uuid.UUID,
     requester_employee_id: uuid.UUID | None,
+    requester_account_id: uuid.UUID | None = None,
 ) -> ApprovalInstance:
     """Idempotent. Called eagerly at submission time so a request's approval
     state is visible from the moment it exists, and defensively inside
@@ -136,6 +138,7 @@ def get_or_create_instance(
         request_type=request_type,
         request_id=request_id,
         requester_employee_id=requester_employee_id,
+        requester_account_id=requester_account_id,
     )
     db.add(instance)
     db.flush()
@@ -151,6 +154,7 @@ def decide(
     requester_employee_id: uuid.UUID | None,
     approve: bool,
     comment: str | None = None,
+    requester_account_id: uuid.UUID | None = None,
 ) -> tuple[ApprovalInstance, bool]:
     """Records one decision at the instance's current step. Returns
     (instance, is_final): is_final tells the caller whether to now flip the
@@ -171,7 +175,14 @@ def decide(
         request_type=request_type,
         request_id=request_id,
         requester_employee_id=requester_employee_id,
+        requester_account_id=requester_account_id,
     )
+    if (
+        request_type == ApprovalRequestType.MANUAL_JOURNAL
+        and instance.requester_account_id is not None
+        and instance.requester_account_id == claims.account_id
+    ):
+        raise PermissionError("the journal maker cannot approve or reject their own journal")
     if instance.status != ApprovalInstanceStatus.PENDING:
         raise ValueError(f"approval instance is {instance.status.value}, not pending")
 

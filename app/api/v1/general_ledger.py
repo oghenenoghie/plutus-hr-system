@@ -1,28 +1,26 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_permission
+from app.core.deps import get_current_claims, get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.permissions import Permission
-from app.schemas.general_ledger import (
-    JournalEntryCreate,
-    JournalEntryOut,
-    LedgerEntryOut,
-    TrialBalanceLine,
-)
+from app.models.approval import ApprovalRequestType
+from app.models.journal_entry import JournalSourceType
+from app.models.manual_journal_draft import ManualJournalDraft
+from app.schemas.approvals import DecisionBody
+from app.schemas.general_ledger import JournalEntryOut, LedgerEntryOut, TrialBalanceLine
+from app.schemas.manual_journals import ManualJournalDraftOut, ManualJournalSubmit
+from app.services import approvals
 from app.services.audit import record_audit_event
-from app.services.general_ledger import (
-    get_journal,
-    list_ledger_entries,
-    post_manual_journal_entry,
-    trial_balance,
-)
+from app.services.general_ledger import get_journal, list_ledger_entries, trial_balance
+from app.services.posting import post_journal
 
 router = APIRouter(prefix="/general-ledger", tags=["accounting"])
-
 _MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
 
 
@@ -49,7 +47,8 @@ def get_ledger_entries(
 
 @router.get("/trial-balance", response_model=list[TrialBalanceLine])
 def get_trial_balance(
-    db: Session = Depends(get_tenant_db), claims: TokenClaims = Depends(_MANAGE)
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
 ) -> list[TrialBalanceLine]:
     return trial_balance(db, org_id=claims.org_id)
 
@@ -67,27 +66,185 @@ def read_journal(
 
 
 @router.post(
-    "/journal-entries", response_model=list[LedgerEntryOut], status_code=status.HTTP_201_CREATED
+    "/journal-drafts",
+    response_model=ManualJournalDraftOut,
+    status_code=status.HTTP_201_CREATED,
 )
-def create_journal_entry(
-    body: JournalEntryCreate,
+def submit_manual_journal(
+    body: ManualJournalSubmit,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> list[LedgerEntryOut]:
-    try:
-        entries = post_manual_journal_entry(
-            db, org_id=claims.org_id, description=body.description, lines=body.lines
+) -> ManualJournalDraft:
+    if len(body.lines) < 2:
+        raise HTTPException(status_code=400, detail="a journal entry needs at least two lines")
+    debit = sum(line.debit_minor for line in body.lines)
+    credit = sum(line.credit_minor for line in body.lines)
+    if debit <= 0 or debit != credit:
+        raise HTTPException(
+            status_code=400,
+            detail="journal debits and credits must be equal and greater than zero",
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    for line in body.lines:
+        if (
+            line.debit_minor < 0
+            or line.credit_minor < 0
+            or ((line.debit_minor > 0) == (line.credit_minor > 0))
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="each line must contain exactly one positive debit or credit",
+            )
+    draft = ManualJournalDraft(
+        org_id=claims.org_id,
+        created_by_account_id=claims.account_id,
+        entry_date=body.entry_date,
+        description=body.description.strip(),
+        lines=[line.model_dump() for line in body.lines],
+        status="pending",
+    )
+    db.add(draft)
+    db.flush()
+    approvals.get_or_create_instance(
+        db,
+        org_id=claims.org_id,
+        request_type=ApprovalRequestType.MANUAL_JOURNAL,
+        request_id=draft.id,
+        requester_employee_id=None,
+        requester_account_id=claims.account_id,
+    )
     record_audit_event(
         db,
         org_id=claims.org_id,
         account_id=claims.account_id,
         role=claims.role,
-        action="ledger_entry.create",
-        entity_type="ledger_entry",
-        entity_id=entries[0].journal_entry_id if entries else None,
-        metadata={"description": body.description, "line_count": len(body.lines)},
+        action="manual_journal.submit",
+        entity_type="manual_journal_draft",
+        entity_id=draft.id,
+        metadata={"line_count": len(body.lines), "entry_date": body.entry_date.isoformat()},
     )
-    return entries
+    return draft
+
+
+@router.get("/journal-drafts", response_model=list[ManualJournalDraftOut])
+def list_manual_journal_drafts(
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> list[ManualJournalDraft]:
+    return list(
+        db.scalars(
+            select(ManualJournalDraft)
+            .where(ManualJournalDraft.org_id == claims.org_id)
+            .order_by(ManualJournalDraft.created_at.desc())
+        )
+    )
+
+
+def _decide_manual_journal(
+    draft_id: uuid.UUID,
+    approve: bool,
+    body: DecisionBody,
+    db: Session,
+    claims: TokenClaims,
+) -> ManualJournalDraft:
+    draft = db.scalar(
+        select(ManualJournalDraft)
+        .where(
+            ManualJournalDraft.id == draft_id,
+            ManualJournalDraft.org_id == claims.org_id,
+        )
+        .with_for_update()
+    )
+    if draft is None:
+        raise HTTPException(status_code=404, detail="manual journal not found")
+    if draft.status != "pending":
+        raise HTTPException(
+            status_code=409,
+            detail=f"manual journal is {draft.status}, not pending",
+        )
+    try:
+        instance, is_final = approvals.decide(
+            db,
+            claims=claims,
+            request_type=ApprovalRequestType.MANUAL_JOURNAL,
+            request_id=draft.id,
+            requester_employee_id=None,
+            requester_account_id=draft.created_by_account_id,
+            approve=approve,
+            comment=body.comment,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    if is_final and not approve:
+        draft.status = "rejected"
+        draft.decided_at = datetime.now(UTC)
+    elif is_final:
+        try:
+            lines = [
+                PostingLine(
+                    account=line["account_code"],
+                    debit_minor=line["debit_minor"],
+                    credit_minor=line["credit_minor"],
+                    description=line.get("description"),
+                )
+                for line in draft.lines
+            ]
+            journal = post_journal(
+                db,
+                org_id=claims.org_id,
+                entry_date=draft.entry_date,
+                source_type=JournalSourceType.MANUAL_JOURNAL,
+                source_id=draft.id,
+                source_event="manual_journal.approved",
+                description=draft.description,
+                lines=lines,
+                actor_account_id=claims.account_id,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        draft.status = "posted"
+        draft.posted_journal_entry_id = journal.id
+        draft.decided_at = datetime.now(UTC)
+
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="manual_journal.approve" if approve else "manual_journal.reject",
+        entity_type="manual_journal_draft",
+        entity_id=draft.id,
+        metadata={"final_step": is_final, "approval_instance_id": str(instance.id)},
+    )
+    db.flush()
+    return draft
+
+
+@router.post("/journal-drafts/{draft_id}/approve", response_model=ManualJournalDraftOut)
+def approve_manual_journal(
+    draft_id: uuid.UUID,
+    body: DecisionBody | None = None,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(get_current_claims),
+) -> ManualJournalDraft:
+    return _decide_manual_journal(draft_id, True, body or DecisionBody(), db, claims)
+
+
+@router.post("/journal-drafts/{draft_id}/reject", response_model=ManualJournalDraftOut)
+def reject_manual_journal(
+    draft_id: uuid.UUID,
+    body: DecisionBody | None = None,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(get_current_claims),
+) -> ManualJournalDraft:
+    return _decide_manual_journal(draft_id, False, body or DecisionBody(), db, claims)
+
+
+@router.post("/journal-entries", status_code=status.HTTP_409_CONFLICT)
+def create_journal_entry_legacy() -> None:
+    raise HTTPException(
+        status_code=409,
+        detail="direct journal posting is disabled; submit to /general-ledger/journal-drafts for approval",
+    )
