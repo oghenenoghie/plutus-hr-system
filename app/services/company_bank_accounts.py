@@ -14,11 +14,6 @@ from app.services.chart_accounts import (
 )
 from app.services.posting import post_journal
 from app.services.posting_account_mappings import resolve_posting_account_code
-    OPENING_BALANCE_EQUITY_ACCOUNT,
-    seed_opening_balance_equity_account,
-)
-from app.services.posting import post_journal
-from app.services.posting_account_mappings import resolve_posting_account_code
 
 
 def _asset_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
