@@ -3,11 +3,11 @@ from collections import defaultdict
 from datetime import UTC, date, datetime
 from typing import cast
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
 from app.domain.accounting.posting_rules import (
-    CASH_ACCOUNT,
     PostingLine,
     build_statutory_remittance_postings,
 )
@@ -20,7 +20,6 @@ from app.domain.payroll.deadlines import (
 )
 from app.domain.payroll.itf import compute_itf
 from app.domain.payroll.nsitf import compute_nsitf
-from app.models.company_bank_account import CompanyBankAccount
 from app.models.employee import Employee
 from app.models.journal_entry import JournalSourceType
 from app.models.pay_run import PayRun
