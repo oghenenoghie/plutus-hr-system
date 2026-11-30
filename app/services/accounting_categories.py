@@ -129,7 +129,10 @@ def update_category(
         )
         category.chart_account_id = account.id
     if "name" in values and values["name"] is not None:
-        category.name = values["name"].strip()
+        name = values["name"].strip()
+        if not name:
+            raise ValueError("category name cannot be empty")
+        category.name = name
     if "description" in values:
         category.description = values["description"].strip() if values["description"] else None
     if "is_active" in values and values["is_active"] is not None:
