@@ -19,9 +19,28 @@ def upgrade() -> None:
         "fk_approval_instances_requester_account_id_accounts",
         "approval_instances", "accounts", ["requester_account_id"], ["id"], ondelete="SET NULL"
     )
+    op.create_table(
+        "manual_journal_drafts",
+        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("org_id", sa.UUID(), nullable=False),
+        sa.Column("created_by_account_id", sa.UUID(), nullable=False),
+        sa.Column("entry_date", sa.Date(), nullable=False),
+        sa.Column("description", sa.String(length=500), nullable=False),
+        sa.Column("lines", sa.JSON(), nullable=False),
+        sa.Column("status", sa.String(length=16), nullable=False),
+        sa.Column("posted_journal_entry_id", sa.UUID(), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("decided_at", sa.DateTime(timezone=True), nullable=True),
+        sa.ForeignKeyConstraint(["org_id"], ["organisations.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["created_by_account_id"], ["accounts.id"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index("ix_manual_journal_drafts_org_status", "manual_journal_drafts", ["org_id", "status"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_manual_journal_drafts_org_status", table_name="manual_journal_drafts")
+    op.drop_table("manual_journal_drafts")
     op.drop_constraint(
         "fk_approval_instances_requester_account_id_accounts",
         "approval_instances", type_="foreignkey"
