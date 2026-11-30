@@ -70,6 +70,9 @@ class Bill(Base):
     vendor_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False
     )
+    accounting_category_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounting_categories.id", ondelete="RESTRICT")
+    )
 
     bill_number: Mapped[str] = mapped_column(String(64), nullable=False)
     bill_date: Mapped[date] = mapped_column(Date, nullable=False)

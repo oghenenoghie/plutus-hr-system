@@ -12,6 +12,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy.exc import OperationalError
 
 from app.api.v1.accounting_categories import router as accounting_categories_router
+from app.api.v1.accounting_periods import router as accounting_periods_router
 from app.api.v1.accounting_settings import router as accounting_settings_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.api_keys import router as api_keys_router
@@ -216,7 +217,8 @@ def create_app() -> FastAPI:
     app.include_router(union_memberships_router, prefix="/api/v1")
     app.include_router(api_keys_router, prefix="/api/v1")
     app.include_router(accounting_categories_router, prefix="/api/v1")
-    app.include_router(accounting_settings_router, prefix="/api/v1")
+    app.include_router(accounting_periods_router, prefix="/api/v1")
+app.include_router(accounting_settings_router, prefix="/api/v1")
     app.include_router(posting_account_mappings_router, prefix="/api/v1")
     app.include_router(chart_accounts_router, prefix="/api/v1")
     app.include_router(general_ledger_router, prefix="/api/v1")

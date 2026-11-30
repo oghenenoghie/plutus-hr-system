@@ -140,3 +140,36 @@ def update_category(
     db.add(category)
     db.flush()
     return _to_out(category, account)
+
+
+def validate_category_for_document(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    category_id: uuid.UUID,
+    category_type: str,
+    account_code: str,
+) -> AccountingCategory:
+    category = db.scalar(
+        select(AccountingCategory).where(
+            AccountingCategory.id == category_id,
+            AccountingCategory.org_id == org_id,
+            AccountingCategory.category_type == category_type,
+            AccountingCategory.is_active.is_(True),
+        )
+    )
+    if category is None:
+        raise ValueError(f"an active {category_type} category from this organisation is required")
+    account = db.scalar(
+        select(ChartAccount).where(
+            ChartAccount.id == category.chart_account_id,
+            ChartAccount.org_id == org_id,
+            ChartAccount.is_active.is_(True),
+            ChartAccount.is_posting.is_(True),
+        )
+    )
+    if account is None:
+        raise ValueError("the category's mapped chart account is unavailable")
+    if account.code != account_code:
+        raise ValueError("the document account must match the selected category mapping")
+    return category
