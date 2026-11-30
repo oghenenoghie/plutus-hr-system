@@ -51,7 +51,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE OR REPLACE FUNCTION enforce_open_accounting_period()
-        RETURNS trigger LANGUAGE plpgsql AS $
+        RETURNS trigger LANGUAGE plpgsql AS $$
         DECLARE journal_day date;
         BEGIN
             SELECT entry_date INTO journal_day
@@ -72,7 +72,7 @@ def upgrade() -> None:
             END IF;
             RETURN NEW;
         END;
-        $;
+        $$;
         CREATE TRIGGER trg_ledger_entries_open_accounting_period
         BEFORE INSERT ON ledger_entries
         FOR EACH ROW EXECUTE FUNCTION enforce_open_accounting_period();
