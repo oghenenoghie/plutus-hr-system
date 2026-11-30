@@ -20,12 +20,15 @@ from app.domain.payroll.deadlines import (
 )
 from app.domain.payroll.itf import compute_itf
 from app.domain.payroll.nsitf import compute_nsitf
+from app.models.company_bank_account import CompanyBankAccount
 from app.models.employee import Employee
 from app.models.journal_entry import JournalSourceType
 from app.models.pay_run import PayRun
 from app.models.payslip import Payslip
 from app.models.statutory_liability import LiabilityScheme, LiabilityStatus, StatutoryLiability
 from app.services.accounting_settings import remittance_posting_enabled
+from app.services.chart_accounts import seed_default_chart_of_accounts
+from app.services.posting_account_mappings import resolve_default_posting_code
 from app.services.posting import lagos_date, post_journal
 
 
@@ -168,6 +171,7 @@ def generate_annual_itf_liability(
     annual_payroll_minor: int,
     rule: RuleVersion,
     qualifies: bool,
+    actor_account_id: uuid.UUID | None = None,
 ) -> StatutoryLiability | None:
     """ITF is annual, not tied to any single pay run — the caller supplies
     the qualification decision (§7's headcount/turnover test is unconfirmed
@@ -176,6 +180,18 @@ def generate_annual_itf_liability(
     amount = compute_itf(annual_payroll_minor, rule.itf, qualifies=qualifies)
     if amount <= 0:
         return None
+    period_start = date(year, 1, 1)
+    period_end = date(year, 12, 31)
+    existing = db.scalar(
+        select(StatutoryLiability.id).where(
+            StatutoryLiability.org_id == org_id,
+            StatutoryLiability.scheme == LiabilityScheme.ITF,
+            StatutoryLiability.period_start == period_start,
+            StatutoryLiability.period_end == period_end,
+        )
+    )
+    if existing is not None:
+        raise ValueError(f"an ITF liability for {year} already exists")
     liability = StatutoryLiability(
         org_id=org_id,
         pay_run_id=None,
@@ -183,11 +199,34 @@ def generate_annual_itf_liability(
         authority=rule.itf.authority,
         base_minor=annual_payroll_minor,
         amount_minor=amount,
-        period_start=date(year, 1, 1),
-        period_end=date(year, 12, 31),
+        period_start=period_start,
+        period_end=period_end,
         due_date=itf_deadline(year, rule.itf),
     )
     db.add(liability)
+    db.flush()
+    seed_default_chart_of_accounts(db, org_id=org_id)
+    expense_code = resolve_default_posting_code(
+        db, org_id=org_id, default_code="payroll_expense_itf"
+    )
+    payable_code = resolve_default_posting_code(
+        db, org_id=org_id, default_code="itf_payable"
+    )
+    description = f"Annual ITF accrual for {year}"
+    post_journal(
+        db,
+        org_id=org_id,
+        entry_date=period_end,
+        source_type=JournalSourceType.STATUTORY_ACCRUAL,
+        source_id=liability.id,
+        source_event="itf.accrued",
+        description=description,
+        actor_account_id=actor_account_id,
+        lines=[
+            PostingLine(expense_code, debit_minor=amount, description=description),
+            PostingLine(payable_code, credit_minor=amount, description=description),
+        ],
+    )
     return liability
 
 
@@ -216,7 +255,9 @@ def _remittance_description(liability: StatutoryLiability) -> str:
 
 
 def _remittance_lines(
-    liability: StatutoryLiability, description: str
+    liability: StatutoryLiability,
+    description: str,
+    cash_account_code: str,
 ) -> tuple[PostingLine, ...] | None:
     if liability.scheme is LiabilityScheme.COUNTRY:
         if not liability.liability_account:
@@ -227,10 +268,13 @@ def _remittance_lines(
                 debit_minor=liability.amount_minor,
                 description=description,
             ),
-            PostingLine(CASH_ACCOUNT, credit_minor=liability.amount_minor, description=description),
+            PostingLine(cash_account_code, credit_minor=liability.amount_minor, description=description),
         )
     return build_statutory_remittance_postings(
-        liability.scheme.value, liability.amount_minor, description=description
+        liability.scheme.value,
+        liability.amount_minor,
+        description=description,
+        cash_account_code=cash_account_code,
     )
 
 
@@ -240,6 +284,7 @@ def mark_liability_remitted(
     *,
     reference: str | None = None,
     actor_account_id: uuid.UUID | None = None,
+    cash_account_code: str | None = None,
 ) -> StatutoryLiability:
     """Records that the money has gone to the authority. When the org has
     switched remittance posting on (AccountingSettings), also posts the
@@ -256,8 +301,14 @@ def mark_liability_remitted(
     remitted_at = datetime.now(UTC)
     remittance_journal_id: uuid.UUID | None = None
     if remittance_posting_enabled(db, org_id=liability.org_id):
+        seed_default_chart_of_accounts(db, org_id=liability.org_id)
+        resolved_cash_code = (
+            resolve_default_posting_code(db, org_id=liability.org_id, default_code="cash")
+            if cash_account_code is None
+            else cash_account_code
+        )
         description = _remittance_description(liability)
-        lines = _remittance_lines(liability, description)
+        lines = _remittance_lines(liability, description, resolved_cash_code)
         if lines is not None:
             journal = post_journal(
                 db,
