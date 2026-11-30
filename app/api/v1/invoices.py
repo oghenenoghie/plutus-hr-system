@@ -128,7 +128,7 @@ def send(
 ) -> Invoice:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
-        sent = send_invoice(db, invoice, actor_account_id=claims.account_id)
+        sent = send_invoice(db, invoice)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
@@ -151,7 +151,7 @@ def pay(
 ) -> Invoice:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
-        paid = record_invoice_payment(db, invoice, actor_account_id=claims.account_id)
+        paid = record_invoice_payment(db, invoice)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
@@ -175,7 +175,7 @@ def void(
 ) -> Invoice:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
-        voided = void_invoice(db, invoice, actor_account_id=claims.account_id)
+        voided = void_invoice(db, invoice)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(

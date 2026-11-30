@@ -108,7 +108,7 @@ def reopen_period(
     if period.status != "closed":
         raise ValueError("only a closed accounting period can be reopened")
     period.status = "open"
-    period.reopened_at = datetime.now(timezone.utc)
+    period.reopened_at = datetime.now(UTC)
     period.reopened_by = actor_account_id
     period.reopen_reason = clean_reason
     db.add(period)

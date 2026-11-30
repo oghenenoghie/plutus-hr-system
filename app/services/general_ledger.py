@@ -2,15 +2,13 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.chart_account import ChartAccount
 from app.models.journal_entry import JournalEntry
 from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import (
-    AccountLedgerLine,
-    AccountLedgerOut,
     JournalEntryLineCreate,
     JournalEntryOut,
     LedgerEntryOut,
@@ -231,109 +229,4 @@ def get_journal(db: Session, *, org_id: uuid.UUID, journal_entry_id: uuid.UUID) 
         created_by=header.created_by,
         created_at=header.created_at,
         lines=line_out,
-    )
-
-
-def account_ledger(
-    db: Session,
-    *,
-    org_id: uuid.UUID,
-    account_code: str,
-    from_date: date | None = None,
-    to_date: date | None = None,
-    limit: int = 500,
-) -> AccountLedgerOut:
-    """Return a chronological account ledger with a brought-forward balance."""
-    if limit < 1 or limit > 1000:
-        raise ValueError("limit must be between 1 and 1000")
-    account = db.scalar(
-        select(ChartAccount).where(
-            ChartAccount.org_id == org_id,
-            ChartAccount.code == account_code,
-        )
-    )
-    if account is None:
-        raise ValueError("account not found")
-
-    effective_date = func.coalesce(
-        JournalEntry.entry_date, cast(func.timezone("Africa/Lagos", LedgerEntry.created_at), Date)
-    )
-    base = (
-        select(
-            LedgerEntry,
-            effective_date.label("entry_date"),
-            JournalEntry.source_type,
-            JournalEntry.source_event,
-            JournalEntry.reference,
-        )
-        .outerjoin(
-            JournalEntry,
-            (JournalEntry.id == LedgerEntry.journal_entry_id)
-            & (JournalEntry.org_id == LedgerEntry.org_id),
-        )
-        .where(LedgerEntry.org_id == org_id, LedgerEntry.account == account_code)
-    )
-    if to_date is not None:
-        base = base.where(effective_date <= to_date)
-
-    opening_balance = 0
-    if from_date is not None:
-        opening_balance = int(
-            db.scalar(
-                select(
-                    func.coalesce(func.sum(LedgerEntry.debit_minor - LedgerEntry.credit_minor), 0)
-                )
-                .select_from(LedgerEntry)
-                .outerjoin(
-                    JournalEntry,
-                    (JournalEntry.id == LedgerEntry.journal_entry_id)
-                    & (JournalEntry.org_id == LedgerEntry.org_id),
-                )
-                .where(
-                    LedgerEntry.org_id == org_id,
-                    LedgerEntry.account == account_code,
-                    effective_date < from_date,
-                )
-            )
-            or 0
-        )
-        base = base.where(effective_date >= from_date)
-
-    rows = list(
-        db.execute(
-            base.order_by(effective_date, LedgerEntry.created_at, LedgerEntry.id).limit(limit + 1)
-        )
-    )
-    truncated = len(rows) > limit
-    rows = rows[:limit]
-    running = opening_balance
-    entries = []
-    for line, entry_day, source_type, source_event, reference in rows:
-        running += line.debit_minor - line.credit_minor
-        entries.append(
-            AccountLedgerLine(
-                id=line.id,
-                journal_entry_id=line.journal_entry_id,
-                entry_date=entry_day,
-                source_type=source_type.value if source_type is not None else "legacy",
-                source_event=source_event or "unheadered",
-                reference=reference,
-                description=line.description,
-                debit_minor=line.debit_minor,
-                credit_minor=line.credit_minor,
-                running_balance_minor=running,
-                created_at=line.created_at,
-            )
-        )
-    return AccountLedgerOut(
-        account=account.code,
-        account_name=account.name,
-        account_number=account.account_number,
-        account_type=account.type,
-        from_date=from_date,
-        to_date=to_date,
-        opening_balance_minor=opening_balance,
-        closing_balance_minor=running,
-        entries=entries,
-        truncated=truncated,
     )

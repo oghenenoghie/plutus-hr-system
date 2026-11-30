@@ -87,25 +87,18 @@ def test_invoice_cannot_be_sent_twice() -> None:
     assert second.status_code == 400
 
 
-def test_sent_invoice_void_posts_a_reversal_and_draft_invoice_can_be_voided() -> None:
+def test_sent_invoice_cannot_be_voided_but_draft_invoice_can() -> None:
     headers, customer_id = _setup("invoice-admin4@example.com")
     invoice = _create_invoice(headers, customer_id)
 
-    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
-    assert sent.status_code == 200, sent.text
-    voided_sent = client.post(f"/api/v1/invoices/{invoice['id']}/void", headers=headers)
-    assert voided_sent.status_code == 200, voided_sent.text
-    assert voided_sent.json()["status"] == "void"
-
-    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
-    by_account = {line["account"]: line for line in trial_balance.json()}
-    assert by_account["revenue"]["balance_minor"] == 0
-    assert by_account["accounts_receivable"]["balance_minor"] == 0
+    client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    denied = client.post(f"/api/v1/invoices/{invoice['id']}/void", headers=headers)
+    assert denied.status_code == 400
 
     draft_invoice = _create_invoice(headers, customer_id, invoice_number="INV-2002")
-    voided_draft = client.post(f"/api/v1/invoices/{draft_invoice['id']}/void", headers=headers)
-    assert voided_draft.status_code == 200
-    assert voided_draft.json()["status"] == "void"
+    voided = client.post(f"/api/v1/invoices/{draft_invoice['id']}/void", headers=headers)
+    assert voided.status_code == 200
+    assert voided.json()["status"] == "void"
 
 
 def test_invoice_rejects_unknown_revenue_account() -> None:
