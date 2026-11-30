@@ -29,6 +29,7 @@ from app.services.statutory_liability import (
     mark_liability_remitted,
 )
 
+
 def _make_org_and_employees(states: list[str]) -> tuple[uuid.UUID, list[uuid.UUID]]:
     org_id = uuid.uuid4()
     employee_ids = []
