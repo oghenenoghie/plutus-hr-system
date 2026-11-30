@@ -13,21 +13,11 @@ from app.models.approval import ApprovalRequestType
 from app.models.journal_entry import JournalSourceType
 from app.models.manual_journal_draft import ManualJournalDraft
 from app.schemas.approvals import DecisionBody
-from app.schemas.general_ledger import (
-    AccountLedgerOut,
-    JournalEntryOut,
-    LedgerEntryOut,
-    TrialBalanceLine,
-)
+from app.schemas.general_ledger import JournalEntryOut, LedgerEntryOut, TrialBalanceLine
 from app.schemas.manual_journals import ManualJournalDraftOut, ManualJournalSubmit
 from app.services import approvals
 from app.services.audit import record_audit_event
-from app.services.general_ledger import (
-    account_ledger,
-    get_journal,
-    list_ledger_entries,
-    trial_balance,
-)
+from app.services.general_ledger import get_journal, list_ledger_entries, trial_balance
 from app.services.posting import post_journal
 
 router = APIRouter(prefix="/general-ledger", tags=["accounting"])
@@ -53,31 +43,6 @@ def get_ledger_entries(
         from_date=from_date,
         to_date=to_date,
     )
-
-
-@router.get("/accounts/{account_code}/ledger", response_model=AccountLedgerOut)
-def get_account_ledger(
-    account_code: str,
-    from_date: date | None = None,
-    to_date: date | None = None,
-    limit: int = 500,
-    db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
-) -> AccountLedgerOut:
-    if from_date is not None and to_date is not None and from_date > to_date:
-        raise HTTPException(status_code=400, detail="from_date cannot be after to_date")
-    try:
-        return account_ledger(
-            db,
-            org_id=claims.org_id,
-            account_code=account_code,
-            from_date=from_date,
-            to_date=to_date,
-            limit=limit,
-        )
-    except ValueError as exc:
-        code = 404 if str(exc) == "account not found" else 400
-        raise HTTPException(status_code=code, detail=str(exc)) from exc
 
 
 @router.get("/trial-balance", response_model=list[TrialBalanceLine])

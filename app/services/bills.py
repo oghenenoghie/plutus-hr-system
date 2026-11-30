@@ -13,6 +13,7 @@ from app.models.bill import Bill, BillPayment, BillStatus
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
+from app.services.accounting_categories import validate_category_for_document
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
 from app.services.posting import post_journal, reverse_journal, today_lagos
@@ -45,6 +46,7 @@ def register_bill(
     wht_category: str | None = None,
     description: str | None = None,
     goods_receipt_id: uuid.UUID | None = None,
+    accounting_category_id: uuid.UUID | None = None,
 ) -> Bill:
     """A draft bill. With a VAT treatment, the VAT is worked out from the
     rate it gives (the country's standard rate on the bill date, exempt,
@@ -72,6 +74,14 @@ def register_bill(
             )
         vat_minor = worked_out
     _expense_account_or_raise(db, org_id=org_id, code=expense_account_code)
+    if accounting_category_id is not None:
+        validate_category_for_document(
+            db,
+            org_id=org_id,
+            category_id=accounting_category_id,
+            category_type="expenditure",
+            account_code=expense_account_code,
+        )
     if goods_receipt_id is not None:
         # D2: checked again at approval, which is when the accrual clears.
         billable_receipt(db, org_id=org_id, receipt_id=goods_receipt_id, vendor_id=vendor_id)
@@ -83,6 +93,7 @@ def register_bill(
         bill_date=bill_date,
         due_date=due_date,
         expense_account_code=expense_account_code,
+        accounting_category_id=accounting_category_id,
         amount_minor=amount_minor,
         vat_treatment=vat_treatment.value if vat_treatment is not None else None,
         vat_rate_name=rate_name,

@@ -4,17 +4,15 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.accounting.posting_rules import PostingLine
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.invoice import Invoice, InvoiceStatus
-from app.models.journal_entry import JournalEntry, JournalSourceType
-from app.models.ledger import LedgerEntry
+from app.schemas.general_ledger import JournalEntryLineCreate
+from app.services.accounting_categories import validate_category_for_document
 from app.services.chart_accounts import seed_vat_accounts
 from app.services.credit_notes import total_credited
+from app.services.general_ledger import post_manual_journal_entry
 from app.services.jurisdiction import organisation_country
-from app.services.posting import ensure_journal_header, post_journal, reverse_journal, today_lagos
-from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 def _revenue_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
@@ -60,6 +58,7 @@ def register_invoice(
     vat_treatment: VatTreatment | None = None,
     vat_rate_name: str | None = None,
     vat_rate_ppm: int | None = None,
+    accounting_category_id: uuid.UUID | None = None,
 ) -> Invoice:
     """amount_minor is the net amount; VAT is worked out on it at the rate
     the treatment gives (app.domain.accounting.vat) and stored with it."""
@@ -68,6 +67,14 @@ def register_invoice(
     if due_date < issue_date:
         raise ValueError("due_date cannot be before issue_date")
     _revenue_account_or_raise(db, org_id=org_id, code=revenue_account_code)
+    if accounting_category_id is not None:
+        validate_category_for_document(
+            db,
+            org_id=org_id,
+            category_id=accounting_category_id,
+            category_type="income",
+            account_code=revenue_account_code,
+        )
     rate_name, rate_ppm = resolve_vat(
         treatment=vat_treatment,
         country_code=organisation_country(db, org_id),
@@ -85,6 +92,7 @@ def register_invoice(
         issue_date=issue_date,
         due_date=due_date,
         revenue_account_code=revenue_account_code,
+        accounting_category_id=accounting_category_id,
         amount_minor=amount_minor,
         vat_treatment=vat_treatment.value if vat_treatment is not None else None,
         vat_rate_name=rate_name,
@@ -98,40 +106,29 @@ def register_invoice(
     return invoice
 
 
-def send_invoice(
-    db: Session,
-    invoice: Invoice,
-    *,
-    actor_account_id: uuid.UUID | None = None,
-) -> Invoice:
+def send_invoice(db: Session, invoice: Invoice) -> Invoice:
     if invoice.status != InvoiceStatus.DRAFT:
         raise ValueError(
             f"only a draft invoice can be sent (this invoice is {invoice.status.value})"
         )
 
-    accounts_receivable = resolve_default_posting_code(
-        db, org_id=invoice.org_id, default_code="accounts_receivable"
-    )
+    # The customer owes the total; the net is income and the VAT is owed
+    # on to the tax authority (output VAT).
     lines = [
-        PostingLine(accounts_receivable, debit_minor=invoice.total_minor),
-        PostingLine(invoice.revenue_account_code, credit_minor=invoice.amount_minor),
+        JournalEntryLineCreate(account_code="accounts_receivable", debit_minor=invoice.total_minor),
+        JournalEntryLineCreate(
+            account_code=invoice.revenue_account_code, credit_minor=invoice.amount_minor
+        ),
     ]
     if invoice.vat_minor:
         seed_vat_accounts(db, org_id=invoice.org_id)
-        vat_payable = resolve_default_posting_code(
-            db, org_id=invoice.org_id, default_code="vat_payable"
+        lines.append(
+            JournalEntryLineCreate(account_code="vat_payable", credit_minor=invoice.vat_minor)
         )
-        lines.append(PostingLine(vat_payable, credit_minor=invoice.vat_minor))
-
-    post_journal(
+    post_manual_journal_entry(
         db,
         org_id=invoice.org_id,
-        entry_date=invoice.issue_date,
-        source_type=JournalSourceType.INVOICE,
-        source_id=invoice.id,
-        source_event="invoice.sent",
         description=f"Invoice {invoice.invoice_number} sent",
-        actor_account_id=actor_account_id,
         lines=lines,
     )
     invoice.status = InvoiceStatus.SENT
@@ -141,11 +138,7 @@ def send_invoice(
 
 
 def record_invoice_payment(
-    db: Session,
-    invoice: Invoice,
-    *,
-    cash_account_code: str = "cash",
-    actor_account_id: uuid.UUID | None = None,
+    db: Session, invoice: Invoice, *, cash_account_code: str = "cash"
 ) -> Invoice:
     if invoice.status != InvoiceStatus.SENT:
         raise ValueError(
@@ -156,26 +149,15 @@ def record_invoice_payment(
     if remaining_minor <= 0:
         raise ValueError("invoice has no remaining balance after credit notes")
 
-    resolved_cash_code = (
-        resolve_default_posting_code(db, org_id=invoice.org_id, default_code="cash")
-        if cash_account_code == "cash"
-        else cash_account_code
-    )
-    accounts_receivable = resolve_default_posting_code(
-        db, org_id=invoice.org_id, default_code="accounts_receivable"
-    )
-    post_journal(
+    post_manual_journal_entry(
         db,
         org_id=invoice.org_id,
-        entry_date=today_lagos(),
-        source_type=JournalSourceType.CUSTOMER_PAYMENT,
-        source_id=invoice.id,
-        source_event="invoice.paid",
         description=f"Invoice {invoice.invoice_number} paid",
-        actor_account_id=actor_account_id,
         lines=[
-            PostingLine(resolved_cash_code, debit_minor=remaining_minor),
-            PostingLine(accounts_receivable, credit_minor=remaining_minor),
+            JournalEntryLineCreate(account_code=cash_account_code, debit_minor=remaining_minor),
+            JournalEntryLineCreate(
+                account_code="accounts_receivable", credit_minor=remaining_minor
+            ),
         ],
     )
     invoice.status = InvoiceStatus.PAID
@@ -185,62 +167,11 @@ def record_invoice_payment(
     return invoice
 
 
-def void_invoice(
-    db: Session,
-    invoice: Invoice,
-    *,
-    actor_account_id: uuid.UUID | None = None,
-) -> Invoice:
-    if invoice.status == InvoiceStatus.DRAFT:
-        invoice.status = InvoiceStatus.VOID
-        db.add(invoice)
-        db.flush()
-        return invoice
-
-    if invoice.status == InvoiceStatus.PAID:
+def void_invoice(db: Session, invoice: Invoice) -> Invoice:
+    if invoice.status != InvoiceStatus.DRAFT:
         raise ValueError(
-            "a paid invoice cannot be voided; issue a credit note and record any refund"
+            f"only a draft invoice can be voided (this invoice is {invoice.status.value})"
         )
-    if invoice.status != InvoiceStatus.SENT:
-        raise ValueError(f"invoice is {invoice.status.value} and cannot be voided")
-
-    if total_credited(db, invoice.id) > 0:
-        raise ValueError(
-            "an invoice with credit notes cannot be voided; reverse the credit-note workflow first"
-        )
-
-    journal_id = db.scalar(
-        select(JournalEntry.id).where(
-            JournalEntry.org_id == invoice.org_id,
-            JournalEntry.source_type == JournalSourceType.INVOICE,
-            JournalEntry.source_id == invoice.id,
-            JournalEntry.source_event == "invoice.sent",
-        )
-    )
-    if journal_id is None:
-        # Adopt a pre-header journal from the legacy posting path. This
-        # preserves cancellation support for invoices sent before migration.
-        journal_id = db.scalar(
-            select(LedgerEntry.journal_entry_id)
-            .where(
-                LedgerEntry.org_id == invoice.org_id,
-                LedgerEntry.description == f"Invoice {invoice.invoice_number} sent",
-            )
-            .limit(1)
-        )
-        if journal_id is None:
-            raise ValueError("the sent invoice has no journal to reverse")
-        ensure_journal_header(db, org_id=invoice.org_id, journal_entry_id=journal_id)
-
-    reverse_journal(
-        db,
-        org_id=invoice.org_id,
-        journal_id=journal_id,
-        reversal_date=today_lagos(),
-        reason=f"invoice {invoice.invoice_number} cancelled",
-        actor_account_id=actor_account_id,
-        line_description=f"reversal of invoice {invoice.invoice_number}",
-    )
     invoice.status = InvoiceStatus.VOID
     db.add(invoice)
     db.flush()
