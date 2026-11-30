@@ -186,21 +186,13 @@ def pay_bill(
         db, org_id=bill.org_id, default_code=cash_account_code
     )
     payment_date = payment_date or today_lagos()
-    payment = BillPayment(
-        org_id=bill.org_id,
-        bill_id=bill.id,
-        amount_minor=amount,
-        payment_date=payment_date,
-        cash_account_code=resolved_cash_account_code,
-    )
-    db.add(payment)
-    db.flush()
+    payment_id = uuid.uuid4()
     journal = post_journal(
         db,
         org_id=bill.org_id,
         entry_date=payment_date,
         source_type=JournalSourceType.VENDOR_PAYMENT,
-        source_id=payment.id,
+        source_id=payment_id,
         source_event="bill.payment",
         description=f"Bill {bill.bill_number} payment",
         actor_account_id=actor_account_id,
@@ -214,7 +206,15 @@ def pay_bill(
             PostingLine(resolved_cash_account_code, credit_minor=amount),
         ],
     )
-    payment.journal_entry_id = journal.id
+    payment = BillPayment(
+        id=payment_id,
+        org_id=bill.org_id,
+        bill_id=bill.id,
+        amount_minor=amount,
+        payment_date=payment_date,
+        cash_account_code=resolved_cash_account_code,
+        journal_entry_id=journal.id,
+    )
     db.add(payment)
     bill.paid_minor += amount
     bill.status = (
