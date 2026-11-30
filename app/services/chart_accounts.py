@@ -50,6 +50,8 @@ DEFAULT_ACCOUNTS: tuple[tuple[str, str, AccountType], ...] = (
     # Output VAT charged on customer invoices, owed on to the tax authority.
     ("vat_payable", "VAT Payable", AccountType.LIABILITY),
     ("net_pay_payable", "Net Pay Payable", AccountType.LIABILITY),
+    ("employee_expense", "Employee Business Expenses", AccountType.EXPENSE),
+    ("employee_reimbursements_payable", "Employee Reimbursements Payable", AccountType.LIABILITY),
     ("accounts_payable", "Accounts Payable", AccountType.LIABILITY),
     ("accounts_receivable", "Accounts Receivable", AccountType.ASSET),
     ("revenue", "Revenue", AccountType.REVENUE),
