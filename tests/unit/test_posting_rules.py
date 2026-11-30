@@ -44,8 +44,13 @@ def test_remittance_postings_carry_no_pay_run_id(scheme: str, amount: int) -> No
     assert all(line.pay_run_id is None for line in lines)
 
 
-def test_itf_has_no_accrued_payable_so_posts_nothing() -> None:
-    assert build_statutory_remittance_postings("itf", 1_000_00) is None
+def test_itf_remittance_clears_the_annual_accrual() -> None:
+    lines = build_statutory_remittance_postings("itf", 1_000_00)
+    assert lines is not None
+    assert lines[0].account == "itf_payable"
+    assert lines[0].debit_minor == 1_000_00
+    assert lines[1].account == CASH_ACCOUNT
+    assert lines[1].credit_minor == 1_000_00
 
 
 @pytest.mark.parametrize("amount", [0, -1])
