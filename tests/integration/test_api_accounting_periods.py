@@ -18,7 +18,7 @@ from tests.integration.api_helpers import (
 
 def _period_admin() -> tuple[uuid.UUID, dict[str, str], uuid.UUID]:
     org_id = create_org()
-    email = "accounting-period-admin@example.com"
+    email = "accounting-period-admin-" + uuid.uuid4().hex + "@example.com"
     account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
     tokens = login_with_mfa(account_id, email, Role.ADMIN)
     return org_id, auth_headers(tokens["access_token"]), account_id
@@ -73,6 +73,8 @@ def test_generate_close_reopen_and_enforce_accounting_period() -> None:
         )
         with pytest.raises(IntegrityError, match="closed accounting period"):
             db.flush()
+        # Roll back the failed flush before the tenant session exits.
+        db.rollback()
 
     reopened = client.post(
         f"/api/v1/accounting-periods/{period_id}/reopen",
