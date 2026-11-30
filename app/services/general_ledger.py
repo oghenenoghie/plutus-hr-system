@@ -2,13 +2,15 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.models.chart_account import ChartAccount
 from app.models.journal_entry import JournalEntry
 from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import (
+    AccountLedgerLine,
+    AccountLedgerOut,
     JournalEntryLineCreate,
     JournalEntryOut,
     LedgerEntryOut,
@@ -242,9 +244,6 @@ def account_ledger(
     limit: int = 500,
 ):
     """Return a chronological account ledger with a brought-forward balance."""
-    from sqlalchemy import Date, cast, func
-    from app.schemas.general_ledger import AccountLedgerLine, AccountLedgerOut
-
     if limit < 1 or limit > 1000:
         raise ValueError("limit must be between 1 and 1000")
     account = db.scalar(
