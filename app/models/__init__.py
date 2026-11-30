@@ -1,5 +1,6 @@
 from app.models.account import Account
 from app.models.accounting_category import AccountingCategory
+from app.models.accounting_period import AccountingPeriod
 from app.models.accounting_settings import AccountingSettings
 from app.models.api_key import ApiKey
 from app.models.approval import (
@@ -151,6 +152,7 @@ __all__ = [
     "Account",
     "AccountType",
     "AccountingCategory",
+    "AccountingPeriod",
     "AccountingSettings",
     "ApiKey",
     "ApprovalDecisionType",
