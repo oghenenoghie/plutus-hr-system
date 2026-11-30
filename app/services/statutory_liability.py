@@ -208,9 +208,7 @@ def generate_annual_itf_liability(
     expense_code = resolve_default_posting_code(
         db, org_id=org_id, default_code="payroll_expense_itf"
     )
-    payable_code = resolve_default_posting_code(
-        db, org_id=org_id, default_code="itf_payable"
-    )
+    payable_code = resolve_default_posting_code(db, org_id=org_id, default_code="itf_payable")
     description = f"Annual ITF accrual for {year}"
     post_journal(
         db,
@@ -267,7 +265,9 @@ def _remittance_lines(
                 debit_minor=liability.amount_minor,
                 description=description,
             ),
-            PostingLine(cash_account_code, credit_minor=liability.amount_minor, description=description),
+            PostingLine(
+                cash_account_code, credit_minor=liability.amount_minor, description=description
+            ),
         )
     return build_statutory_remittance_postings(
         liability.scheme.value,
