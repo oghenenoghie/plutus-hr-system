@@ -60,3 +60,30 @@ class JournalEntryLineCreate(BaseModel):
 class JournalEntryCreate(BaseModel):
     description: str
     lines: list[JournalEntryLineCreate]
+
+
+class AccountLedgerLine(BaseModel):
+    id: uuid.UUID
+    journal_entry_id: uuid.UUID
+    entry_date: date
+    source_type: str
+    source_event: str
+    reference: str | None
+    description: str | None
+    debit_minor: int
+    credit_minor: int
+    running_balance_minor: int
+    created_at: datetime
+
+
+class AccountLedgerOut(BaseModel):
+    account: str
+    account_name: str
+    account_number: str
+    account_type: AccountType
+    from_date: date | None
+    to_date: date | None
+    opening_balance_minor: int
+    closing_balance_minor: int
+    entries: list[AccountLedgerLine]
+    truncated: bool
