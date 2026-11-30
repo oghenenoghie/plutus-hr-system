@@ -14,15 +14,12 @@ import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-# Where cash leaves the business. A single hard-coded account today (audit
-# P11) — bank selection arrives with the bank-account work.
+# Fallback cash account when a payment does not select a registered bank account.
 CASH_ACCOUNT = "cash"
 
 # The liability each statutory scheme's accrual credits, i.e. the account a
-# remittance to the authority must clear. ITF is deliberately absent: its
-# annual liability is tracked in statutory_liabilities but never accrued to
-# the ledger (audit §6.2), so there is no payable to clear — posting a
-# remittance would debit an account that was never credited.
+# remittance to the authority must clear. ITF is included because its annual
+# accrual is now posted by generate_annual_itf_liability.
 SCHEME_PAYABLE_ACCOUNT: Mapping[str, str] = {
     "paye": "paye_payable",
     "pension": "pension_payable",
