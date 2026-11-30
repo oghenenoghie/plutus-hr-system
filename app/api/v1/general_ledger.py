@@ -243,7 +243,7 @@ def reject_manual_journal(
 
 
 @router.post("/journal-entries", status_code=status.HTTP_409_CONFLICT)
-def create_journal_entry_legacy():
+def create_journal_entry_legacy() -> None:
     raise HTTPException(
         status_code=409,
         detail="direct journal posting is disabled; submit to /general-ledger/journal-drafts for approval",
