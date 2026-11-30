@@ -257,9 +257,34 @@ def test_expense_submit_approve_reimburse_workflow() -> None:
     assert approve.status_code == 200
     assert approve.json()["status"] == "approved"
 
+    expense_postings = client.get(
+        "/api/v1/general-ledger/entries?account=employee_expense", headers=admin_headers
+    )
+    assert expense_postings.status_code == 200, expense_postings.text
+    assert sum(row["debit_minor"] for row in expense_postings.json()) == 5000
+    assert sum(row["credit_minor"] for row in expense_postings.json()) == 0
+
+    reimbursement_payable = client.get(
+        "/api/v1/general-ledger/entries?account=employee_reimbursements_payable",
+        headers=admin_headers,
+    )
+    assert reimbursement_payable.status_code == 200, reimbursement_payable.text
+    assert sum(row["credit_minor"] for row in reimbursement_payable.json()) == 5000
+
     reimburse = client.post(f"/api/v1/expenses/{expense_id}/reimburse", headers=admin_headers)
     assert reimburse.status_code == 200
     assert reimburse.json()["status"] == "reimbursed"
+
+    reimbursement_payable = client.get(
+        "/api/v1/general-ledger/entries?account=employee_reimbursements_payable",
+        headers=admin_headers,
+    )
+    assert sum(row["debit_minor"] for row in reimbursement_payable.json()) == 5000
+    cash_postings = client.get(
+        "/api/v1/general-ledger/entries?account=cash", headers=admin_headers
+    )
+    assert cash_postings.status_code == 200, cash_postings.text
+    assert sum(row["credit_minor"] for row in cash_postings.json()) == 5000
 
     my_expenses = client.get("/api/v1/expenses/me", headers=headers)
     assert my_expenses.status_code == 200
