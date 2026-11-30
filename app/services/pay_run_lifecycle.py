@@ -4,8 +4,10 @@ from datetime import UTC, date, datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.payroll.tin import MissingTinError, ensure_tin_present
 from app.models.employee import Employee, LifecycleState
+from app.models.journal_entry import JournalSourceType
 from app.models.leave_encashment import LeaveEncashmentRequest, LeaveEncashmentStatus
 from app.models.ledger import LedgerEntry
 from app.models.loan import Loan, LoanRepayment, LoanStatus
@@ -15,6 +17,7 @@ from app.models.pay_run_variance_flag import PayRunVarianceFlag, VarianceFlagTyp
 from app.models.payslip import Payslip
 from app.models.statutory_liability import LiabilityStatus, StatutoryLiability
 from app.schemas.payroll import PayslipOut
+from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.engine_payroll import require_rules_for_run, simulate_engine_payslip
 from app.services.jurisdiction import organisation_country, require_approved_rules, uses_engine
 from app.services.payroll import (
@@ -22,7 +25,8 @@ from app.services.payroll import (
     process_employee_payslip,
     run_pay_run,
 )
-from app.services.posting import reverse_journal, today_lagos
+from app.services.posting import post_journal, reverse_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 from app.services.simulation import SimulationInput, simulate_payslip
 from app.services.statutory_liability import liability_label
 
@@ -285,6 +289,38 @@ def mark_pay_run_paid(db: Session, *, pay_run: PayRun, account_id: uuid.UUID) ->
     login_code being a projection rather than a state."""
     if pay_run.status != PayRunStatus.LOCKED:
         raise PayRunLifecycleError(f"pay run is {pay_run.status.value}, not locked")
+    if pay_run.disbursed_at is not None:
+        raise PayRunLifecycleError("this pay run has already been marked as disbursed")
+    if pay_run.net_minor <= 0:
+        raise PayRunLifecycleError("a pay run with no positive net pay cannot be disbursed")
+
+    # Mark-paid is the accounting event, not just a status update: clear the
+    # net-pay liability and reduce the configured cash/bank control account.
+    # The source-event key makes retries safe even if a request is replayed.
+    seed_default_chart_of_accounts(db, org_id=pay_run.org_id)
+    cash_code = resolve_default_posting_code(db, org_id=pay_run.org_id, default_code="cash")
+    payable_code = resolve_default_posting_code(
+        db, org_id=pay_run.org_id, default_code="net_pay_payable"
+    )
+    disbursement_date = today_lagos()
+    try:
+        post_journal(
+            db,
+            org_id=pay_run.org_id,
+            entry_date=disbursement_date,
+            source_type=JournalSourceType.PAYROLL_DISBURSEMENT,
+            source_id=pay_run.id,
+            source_event="pay_run.disbursed",
+            description=f"Payroll disbursement for {pay_run.period_start}–{pay_run.period_end}",
+            actor_account_id=account_id,
+            lines=[
+                PostingLine(payable_code, debit_minor=pay_run.net_minor),
+                PostingLine(cash_code, credit_minor=pay_run.net_minor),
+            ],
+        )
+    except ValueError as exc:
+        raise PayRunLifecycleError(str(exc)) from exc
+
     pay_run.disbursed_at = datetime.now(UTC)
     pay_run.disbursed_by = account_id
     db.add(pay_run)

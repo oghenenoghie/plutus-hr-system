@@ -4,7 +4,12 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.domain.accounting.posting_rules import PostingLine
 from app.models.expense import Expense, ExpensePaymentMethod, ExpensePolicyLimit, ExpenseStatus
+from app.models.journal_entry import JournalSourceType
+from app.services.chart_accounts import seed_default_chart_of_accounts
+from app.services.posting import post_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 class ExpensePolicyLimitExceededError(ValueError):
@@ -58,9 +63,39 @@ def submit_expense(
     return expense
 
 
-def decide_expense(db: Session, expense: Expense, *, approve: bool) -> Expense:
+def decide_expense(
+    db: Session,
+    expense: Expense,
+    *,
+    approve: bool,
+    actor_account_id: uuid.UUID | None = None,
+) -> Expense:
     if expense.status != ExpenseStatus.PENDING:
         raise ValueError(f"expense is {expense.status.value}, not pending")
+
+    if approve:
+        seed_default_chart_of_accounts(db, org_id=expense.org_id)
+        expense_code = resolve_default_posting_code(
+            db, org_id=expense.org_id, default_code="employee_expense"
+        )
+        payable_code = resolve_default_posting_code(
+            db, org_id=expense.org_id, default_code="employee_reimbursements_payable"
+        )
+        description = f"Employee expense claim: {expense.category} — {expense.description}"
+        post_journal(
+            db,
+            org_id=expense.org_id,
+            entry_date=expense.expense_date,
+            source_type=JournalSourceType.EXPENSE_CLAIM,
+            source_id=expense.id,
+            source_event="expense.approved",
+            description=description,
+            actor_account_id=actor_account_id,
+            lines=[
+                PostingLine(expense_code, debit_minor=expense.amount_minor),
+                PostingLine(payable_code, credit_minor=expense.amount_minor),
+            ],
+        )
 
     expense.status = ExpenseStatus.APPROVED if approve else ExpenseStatus.REJECTED
     expense.decided_at = datetime.now(UTC)
@@ -68,12 +103,35 @@ def decide_expense(db: Session, expense: Expense, *, approve: bool) -> Expense:
     return expense
 
 
-def mark_expense_reimbursed(db: Session, expense: Expense) -> Expense:
-    """A separate step from approval — approval decides whether the claim is
-    valid, reimbursement records that money actually moved (e.g. via the
-    next pay run or an out-of-cycle transfer), which can lag behind."""
+def mark_expense_reimbursed(
+    db: Session,
+    expense: Expense,
+    *,
+    actor_account_id: uuid.UUID | None = None,
+) -> Expense:
+    """Clear the approved reimbursement liability when cash actually leaves."""
     if expense.status != ExpenseStatus.APPROVED:
         raise ValueError(f"expense is {expense.status.value}, not approved")
+
+    seed_default_chart_of_accounts(db, org_id=expense.org_id)
+    payable_code = resolve_default_posting_code(
+        db, org_id=expense.org_id, default_code="employee_reimbursements_payable"
+    )
+    cash_code = resolve_default_posting_code(db, org_id=expense.org_id, default_code="cash")
+    post_journal(
+        db,
+        org_id=expense.org_id,
+        entry_date=today_lagos(),
+        source_type=JournalSourceType.EXPENSE_REIMBURSEMENT,
+        source_id=expense.id,
+        source_event="expense.reimbursed",
+        description=f"Reimbursement paid: {expense.category} — {expense.description}",
+        actor_account_id=actor_account_id,
+        lines=[
+            PostingLine(payable_code, debit_minor=expense.amount_minor),
+            PostingLine(cash_code, credit_minor=expense.amount_minor),
+        ],
+    )
 
     expense.status = ExpenseStatus.REIMBURSED
     expense.reimbursed_at = datetime.now(UTC)

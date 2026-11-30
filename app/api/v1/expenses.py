@@ -142,7 +142,7 @@ def approve_expense(
 
     if is_final:
         try:
-            decide_expense(db, expense, approve=True)
+            decide_expense(db, expense, approve=True, actor_account_id=claims.account_id)
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     db.flush()
@@ -206,7 +206,7 @@ def reimburse_expense(
 ) -> Expense:
     expense = _get_or_404(db, expense_id)
     try:
-        mark_expense_reimbursed(db, expense)
+        mark_expense_reimbursed(db, expense, actor_account_id=claims.account_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     db.flush()
