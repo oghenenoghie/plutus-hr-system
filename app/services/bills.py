@@ -5,18 +5,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
-from app.domain.accounting.posting_rules import PostingLine
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillPayment, BillStatus
 from app.models.chart_account import AccountType, ChartAccount
-from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
+from app.schemas.general_ledger import JournalEntryLineCreate
+from app.services.general_ledger import post_manual_journal_entry
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
-from app.services.posting import post_journal, reverse_journal, today_lagos
+from app.services.posting import reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
+
+
 def _expense_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
     account = db.scalar(
         select(ChartAccount).where(ChartAccount.org_id == org_id, ChartAccount.code == code)
