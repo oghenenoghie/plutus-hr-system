@@ -10,6 +10,7 @@ from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.company_bank_account import (
+    BankOpeningBalanceCreate,
     BankStatementLineCreate,
     BankStatementLineMatch,
     BankStatementLineOut,
@@ -26,6 +27,7 @@ from app.services.bank_reconciliation import (
 )
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
+    post_bank_opening_balance,
     register_company_bank_account,
 )
 
@@ -84,6 +86,37 @@ def get_bank_account(
     _claims: TokenClaims = Depends(_MANAGE),
 ) -> CompanyBankAccount:
     return _get_bank_account_or_404(db, bank_account_id)
+
+
+@router.post("/{bank_account_id}/opening-balance", response_model=CompanyBankAccountOut)
+def create_opening_balance(
+    bank_account_id: uuid.UUID,
+    body: BankOpeningBalanceCreate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> CompanyBankAccount:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        result = post_bank_opening_balance(
+            db,
+            bank_account,
+            amount_minor=body.amount_minor,
+            opening_date=body.opening_date,
+            actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="company_bank_account.opening_balance",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata={"amount_minor": body.amount_minor, "opening_date": body.opening_date.isoformat()},
+    )
+    return result
 
 
 @router.post(
