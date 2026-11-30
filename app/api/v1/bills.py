@@ -151,7 +151,7 @@ def approve(
     if not is_final:
         return bill
     try:
-        approved = approve_bill(db, bill, rules=rules)
+        approved = approve_bill(db, bill, rules=rules, actor_account_id=claims.account_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
@@ -181,6 +181,7 @@ def pay(
             bill,
             amount_minor=payment_amount,
             cash_account_code=body.cash_account_code if body else "cash",
+            actor_account_id=claims.account_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
