@@ -36,9 +36,17 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_manual_journal_drafts_org_status", "manual_journal_drafts", ["org_id", "status"])
+    op.execute("ALTER TABLE manual_journal_drafts ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE manual_journal_drafts FORCE ROW LEVEL SECURITY")
+    op.execute(
+        "CREATE POLICY manual_journal_drafts_tenant_isolation ON manual_journal_drafts "
+        "USING (org_id = NULLIF(current_setting('app.current_org', true), '')::uuid) "
+        "WITH CHECK (org_id = NULLIF(current_setting('app.current_org', true), '')::uuid)"
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP POLICY IF EXISTS manual_journal_drafts_tenant_isolation ON manual_journal_drafts")
     op.drop_index("ix_manual_journal_drafts_org_status", table_name="manual_journal_drafts")
     op.drop_table("manual_journal_drafts")
     op.drop_constraint(
