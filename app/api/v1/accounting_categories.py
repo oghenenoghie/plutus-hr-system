@@ -37,7 +37,9 @@ def post_category(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> AccountingCategoryOut:
     try:
-        category = create_category(db, org_id=claims.org_id, actor_account_id=claims.account_id, body=body)
+        category = create_category(
+            db, org_id=claims.org_id, actor_account_id=claims.account_id, body=body
+        )
         record_audit_event(
             db,
             org_id=claims.org_id,
