@@ -43,8 +43,9 @@ def test_generate_close_reopen_and_enforce_accounting_period() -> None:
     assert closed.status_code == 200, closed.text
     assert closed.json()["status"] == "closed"
 
-    with tenant_session(org_id, account_id, Role.ADMIN) as db, pytest.raises(
-        PeriodLockedError, match="closed accounting period"
+    with (
+        tenant_session(org_id, account_id, Role.ADMIN) as db,
+        pytest.raises(PeriodLockedError, match="closed accounting period"),
     ):
         require_open_period(db, org_id=org_id, entry_date=date(2026, 1, 15))
 

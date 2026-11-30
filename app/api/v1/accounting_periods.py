@@ -33,7 +33,9 @@ def get_periods(
     return list_periods(db, org_id=claims.org_id, fiscal_year=fiscal_year)
 
 
-@router.post("/generate", response_model=list[AccountingPeriodOut], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/generate", response_model=list[AccountingPeriodOut], status_code=status.HTTP_201_CREATED
+)
 def post_generate_periods(
     body: AccountingPeriodGenerate,
     db: Session = Depends(get_tenant_db),

@@ -20,10 +20,12 @@ def generate_periods(
     if not 1 <= start_month <= 12:
         raise ValueError("start_month must be between 1 and 12")
     existing = db.scalar(
-        select(AccountingPeriod.id).where(
+        select(AccountingPeriod.id)
+        .where(
             AccountingPeriod.org_id == org_id,
             AccountingPeriod.fiscal_year == fiscal_year,
-        ).limit(1)
+        )
+        .limit(1)
     )
     if existing is not None:
         raise ValueError(f"fiscal year {fiscal_year} already has accounting periods")
@@ -64,7 +66,9 @@ def list_periods(
     stmt = select(AccountingPeriod).where(AccountingPeriod.org_id == org_id)
     if fiscal_year is not None:
         stmt = stmt.where(AccountingPeriod.fiscal_year == fiscal_year)
-    return list(db.scalars(stmt.order_by(AccountingPeriod.fiscal_year, AccountingPeriod.period_number)))
+    return list(
+        db.scalars(stmt.order_by(AccountingPeriod.fiscal_year, AccountingPeriod.period_number))
+    )
 
 
 def close_period(
@@ -116,9 +120,7 @@ def reopen_period(
     return period
 
 
-def enforce_period_open(
-    db: Session, *, org_id: uuid.UUID, entry_date: date
-) -> None:
+def enforce_period_open(db: Session, *, org_id: uuid.UUID, entry_date: date) -> None:
     period = db.scalar(
         select(AccountingPeriod).where(
             AccountingPeriod.org_id == org_id,
