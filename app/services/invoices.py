@@ -10,8 +10,8 @@ from app.models.chart_account import AccountType, ChartAccount
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
-from app.services.chart_accounts import seed_vat_accounts
 from app.services.accounting_categories import validate_category_for_document
+from app.services.chart_accounts import seed_vat_accounts
 from app.services.credit_notes import total_credited
 from app.services.jurisdiction import organisation_country
 from app.services.posting import ensure_journal_header, post_journal, reverse_journal, today_lagos
