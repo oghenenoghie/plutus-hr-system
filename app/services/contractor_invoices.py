@@ -59,6 +59,7 @@ def mark_invoice_paid(
     category: str,
     payment_date: date,
     rules: RuleVersion,
+    actor_account_id: uuid.UUID | None = None,
 ) -> tuple[ContractorInvoice, WhtPayment]:
     """Paying an invoice records the actual withholding-tax payment for its
     amount (app.services.wht.record_contractor_payment) — same ledger
@@ -77,6 +78,7 @@ def mark_invoice_paid(
         gross_amount_minor=invoice.amount_minor,
         payment_date=payment_date,
         rules=rules,
+        actor_account_id=actor_account_id,
     )
     invoice.status = ContractorInvoiceStatus.PAID
     invoice.wht_payment_id = payment.id

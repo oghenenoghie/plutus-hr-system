@@ -5,17 +5,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillPayment, BillStatus
 from app.models.chart_account import AccountType, ChartAccount
+from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
-from app.schemas.general_ledger import JournalEntryLineCreate
-from app.services.general_ledger import post_manual_journal_entry
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
-from app.services.posting import reverse_journal, today_lagos
+from app.services.posting import post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
 
 
@@ -97,7 +97,13 @@ def register_bill(
     return bill
 
 
-def approve_bill(db: Session, bill: Bill, *, rules: RuleVersion | None = None) -> Bill:
+def approve_bill(
+    db: Session,
+    bill: Bill,
+    *,
+    rules: RuleVersion | None = None,
+    actor_account_id: uuid.UUID | None = None,
+) -> Bill:
     if bill.status != BillStatus.DRAFT:
         raise ValueError(f"only a draft bill can be approved (this bill is {bill.status.value})")
     if bill.wht_category is not None and rules is None:
@@ -121,10 +127,8 @@ def approve_bill(db: Session, bill: Bill, *, rules: RuleVersion | None = None) -
             bill_id=bill.id,
         )
     lines = [
-        JournalEntryLineCreate(
-            account_code=resolve_default_posting_code(
-                db, org_id=bill.org_id, default_code=leg.account
-            ),
+        PostingLine(
+            account=resolve_default_posting_code(db, org_id=bill.org_id, default_code=leg.account),
             debit_minor=max(0, leg.amount_minor),
             credit_minor=max(0, -leg.amount_minor),
         )
@@ -136,8 +140,16 @@ def approve_bill(db: Session, bill: Bill, *, rules: RuleVersion | None = None) -
             grni_cleared_minor=grni_cleared_minor,
         )
     ]
-    post_manual_journal_entry(
-        db, org_id=bill.org_id, description=f"Bill {bill.bill_number} approved", lines=lines
+    post_journal(
+        db,
+        org_id=bill.org_id,
+        entry_date=bill.bill_date,
+        source_type=JournalSourceType.BILL,
+        source_id=bill.id,
+        source_event="bill.approved",
+        description=f"Bill {bill.bill_number} approved",
+        actor_account_id=actor_account_id,
+        lines=lines,
     )
     bill.wht_amount_minor = wht_amount_minor
     bill.status = BillStatus.APPROVED
@@ -153,6 +165,7 @@ def pay_bill(
     amount_minor: int | None = None,
     cash_account_code: str = "cash",
     payment_date: date | None = None,
+    actor_account_id: uuid.UUID | None = None,
 ) -> Bill:
     if bill.status not in (BillStatus.APPROVED, BillStatus.PARTIALLY_PAID):
         raise ValueError("only an approved or partially paid bill can receive a payment")
@@ -170,33 +183,37 @@ def pay_bill(
     resolved_cash_account_code = resolve_default_posting_code(
         db, org_id=bill.org_id, default_code=cash_account_code
     )
-    lines = post_manual_journal_entry(
+    payment_date = payment_date or today_lagos()
+    payment_id = uuid.uuid4()
+    journal = post_journal(
         db,
         org_id=bill.org_id,
+        entry_date=payment_date,
+        source_type=JournalSourceType.VENDOR_PAYMENT,
+        source_id=payment_id,
+        source_event="bill.payment",
         description=f"Bill {bill.bill_number} payment",
+        actor_account_id=actor_account_id,
         lines=[
-            JournalEntryLineCreate(
-                account_code=resolve_default_posting_code(
+            PostingLine(
+                resolve_default_posting_code(
                     db, org_id=bill.org_id, default_code="accounts_payable"
                 ),
                 debit_minor=amount,
             ),
-            JournalEntryLineCreate(
-                account_code=resolved_cash_account_code,
-                credit_minor=amount,
-            ),
+            PostingLine(resolved_cash_account_code, credit_minor=amount),
         ],
     )
-    db.add(
-        BillPayment(
-            org_id=bill.org_id,
-            bill_id=bill.id,
-            amount_minor=amount,
-            payment_date=payment_date or today_lagos(),
-            cash_account_code=resolved_cash_account_code,
-            journal_entry_id=lines[0].journal_entry_id,
-        )
+    payment = BillPayment(
+        id=payment_id,
+        org_id=bill.org_id,
+        bill_id=bill.id,
+        amount_minor=amount,
+        payment_date=payment_date,
+        cash_account_code=resolved_cash_account_code,
+        journal_entry_id=journal.id,
     )
+    db.add(payment)
     bill.paid_minor += amount
     bill.status = (
         BillStatus.PAID if bill.paid_minor == bill.net_payable_minor else BillStatus.PARTIALLY_PAID
@@ -264,20 +281,32 @@ def void_bill(db: Session, bill: Bill, *, actor_account_id: uuid.UUID | None = N
             f"only a draft or approved bill can be voided (this bill is {bill.status.value})"
         )
     approval_description = f"Bill {bill.bill_number} approved"
-    journal_ids = set(
-        db.scalars(
-            select(LedgerEntry.journal_entry_id).where(
-                LedgerEntry.org_id == bill.org_id,
-                LedgerEntry.description == approval_description,
-            )
+    journal_id = db.scalar(
+        select(JournalEntry.id).where(
+            JournalEntry.org_id == bill.org_id,
+            JournalEntry.source_type == JournalSourceType.BILL,
+            JournalEntry.source_id == bill.id,
+            JournalEntry.source_event == "bill.approved",
         )
     )
-    if len(journal_ids) != 1:
-        raise ValueError("the approved bill's original journal could not be identified uniquely")
+    if journal_id is None:
+        journal_ids = set(
+            db.scalars(
+                select(LedgerEntry.journal_entry_id).where(
+                    LedgerEntry.org_id == bill.org_id,
+                    LedgerEntry.description == approval_description,
+                )
+            )
+        )
+        if len(journal_ids) != 1:
+            raise ValueError(
+                "the approved bill's original journal could not be identified uniquely"
+            )
+        journal_id = next(iter(journal_ids))
     reverse_journal(
         db,
         org_id=bill.org_id,
-        journal_id=next(iter(journal_ids)),
+        journal_id=journal_id,
         reversal_date=today_lagos(),
         reason=f"Approved vendor bill {bill.bill_number} cancelled",
         actor_account_id=actor_account_id,

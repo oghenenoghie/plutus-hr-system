@@ -4,14 +4,17 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.payroll.deadlines import wht_deadline
 from app.domain.payroll.wht import compute_wht
 from app.models.contractor import Contractor
-from app.models.ledger import LedgerEntry
+from app.models.journal_entry import JournalSourceType
 from app.models.statutory_liability import LiabilityScheme, StatutoryLiability
 from app.models.wht_payment import WhtPayment
 from app.services.accounting_periods import require_open_period
-from app.services.posting import today_lagos
+from app.services.chart_accounts import seed_default_chart_of_accounts
+from app.services.posting import post_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 class MissingContractorTinError(Exception):
@@ -29,6 +32,7 @@ def record_contractor_payment(
     gross_amount_minor: int,
     payment_date: date,
     rules: RuleVersion,
+    actor_account_id: uuid.UUID | None = None,
 ) -> WhtPayment:
     """Withhold tax at source on one contractor/vendor payment, resolved by
     service category (§8 — never a flat rate), post the balanced ledger
@@ -72,43 +76,33 @@ def record_contractor_payment(
     )
     db.add(payment)
 
-    # Ledger entries must be single-sided and nonzero (DB check constraint),
-    # so a payment small enough that the withheld amount rounds to zero
-    # gets no wht_payable line and no liability — same guard NSITF's
-    # pay-run-level posting uses for the same reason.
-    journal_entry_id = uuid.uuid4()
-    description = f"Contractor payment to {contractor.name}, {payment_date}"
-    db.add(
-        LedgerEntry(
-            org_id=org_id,
-            journal_entry_id=journal_entry_id,
-            account="contractor_expense",
-            debit_minor=gross_amount_minor,
-            credit_minor=0,
-            description=description,
-        )
+    # Omit the WHT payable line when rounding produces zero; ledger lines
+    # are single-sided and nonzero by design.
+    seed_default_chart_of_accounts(db, org_id=org_id)
+    expense_code = resolve_default_posting_code(
+        db, org_id=org_id, default_code="contractor_expense"
     )
-    db.add(
-        LedgerEntry(
-            org_id=org_id,
-            journal_entry_id=journal_entry_id,
-            account="cash",
-            debit_minor=0,
-            credit_minor=net_amount_minor,
-            description=description,
-        )
+    cash_code = resolve_default_posting_code(db, org_id=org_id, default_code="cash")
+    lines = [
+        PostingLine(expense_code, debit_minor=gross_amount_minor),
+        PostingLine(cash_code, credit_minor=net_amount_minor),
+    ]
+    if wht_amount_minor > 0:
+        wht_code = resolve_default_posting_code(db, org_id=org_id, default_code="wht_payable")
+        lines.append(PostingLine(wht_code, credit_minor=wht_amount_minor))
+
+    post_journal(
+        db,
+        org_id=org_id,
+        entry_date=payment_date,
+        source_type=JournalSourceType.CONTRACTOR_PAYMENT,
+        source_id=payment.id,
+        source_event="contractor.payment",
+        description=f"Contractor payment to {contractor.name}, {payment_date}",
+        actor_account_id=actor_account_id,
+        lines=lines,
     )
     if wht_amount_minor > 0:
-        db.add(
-            LedgerEntry(
-                org_id=org_id,
-                journal_entry_id=journal_entry_id,
-                account="wht_payable",
-                debit_minor=0,
-                credit_minor=wht_amount_minor,
-                description=description,
-            )
-        )
         db.add(
             StatutoryLiability(
                 org_id=org_id,

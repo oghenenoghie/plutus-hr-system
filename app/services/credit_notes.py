@@ -5,10 +5,12 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.domain.accounting.posting_rules import PostingLine
 from app.models.credit_note import CreditNote
 from app.models.invoice import Invoice, InvoiceStatus
-from app.schemas.general_ledger import JournalEntryLineCreate
-from app.services.general_ledger import post_manual_journal_entry
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 def credited_vat(amount_minor: int, invoice: Invoice) -> int:
@@ -56,6 +58,7 @@ def issue_credit_note(
     issue_date: date,
     amount_minor: int,
     reason: str,
+    actor_account_id: uuid.UUID | None = None,
 ) -> CreditNote:
     if amount_minor <= 0:
         raise ValueError("amount_minor must be positive")
@@ -76,20 +79,19 @@ def issue_credit_note(
         .order_by(CreditNote.created_at, CreditNote.id)
     ).all()
     vat_part = credit_note_vat_parts(invoice, [*earlier, amount_minor])[-1]
+    accounts_receivable = resolve_default_posting_code(
+        db, org_id=invoice.org_id, default_code="accounts_receivable"
+    )
     lines = [
-        JournalEntryLineCreate(
-            account_code=invoice.revenue_account_code, debit_minor=amount_minor - vat_part
-        ),
-        JournalEntryLineCreate(account_code="accounts_receivable", credit_minor=amount_minor),
+        PostingLine(invoice.revenue_account_code, debit_minor=amount_minor - vat_part),
+        PostingLine(accounts_receivable, credit_minor=amount_minor),
     ]
     if vat_part:
-        lines.insert(1, JournalEntryLineCreate(account_code="vat_payable", debit_minor=vat_part))
-    post_manual_journal_entry(
-        db,
-        org_id=invoice.org_id,
-        description=f"Credit note {credit_note_number} against invoice {invoice.invoice_number}",
-        lines=lines,
-    )
+        vat_payable = resolve_default_posting_code(
+            db, org_id=invoice.org_id, default_code="vat_payable"
+        )
+        lines.insert(1, PostingLine(vat_payable, debit_minor=vat_part))
+
     credit_note = CreditNote(
         org_id=invoice.org_id,
         invoice_id=invoice.id,
@@ -99,5 +101,17 @@ def issue_credit_note(
         reason=reason,
     )
     db.add(credit_note)
+    db.flush()
+    post_journal(
+        db,
+        org_id=invoice.org_id,
+        entry_date=issue_date,
+        source_type=JournalSourceType.CREDIT_NOTE,
+        source_id=credit_note.id,
+        source_event="credit_note.issued",
+        description=f"Credit note {credit_note_number} against invoice {invoice.invoice_number}",
+        actor_account_id=actor_account_id,
+        lines=lines,
+    )
     db.flush()
     return credit_note

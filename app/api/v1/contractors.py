@@ -127,6 +127,7 @@ def record_payment(
             gross_amount_minor=body.gross_amount_minor,
             payment_date=body.payment_date,
             rules=rules,
+            actor_account_id=claims.account_id,
         )
     except (MissingContractorTinError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -257,6 +258,7 @@ def pay_contractor_invoice(
             category=body.category,
             payment_date=body.payment_date,
             rules=rules,
+            actor_account_id=claims.account_id,
         )
     except (InvoiceStateError, MissingContractorTinError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
