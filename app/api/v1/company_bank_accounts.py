@@ -17,7 +17,6 @@ from app.schemas.company_bank_account import (
     CompanyBankAccountOut,
     ReconciliationSummaryOut,
 )
-from app.services.audit import record_audit_event
 from app.services.bank_reconciliation import (
     create_statement_line,
     list_statement_lines,
