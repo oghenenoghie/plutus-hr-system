@@ -1,10 +1,11 @@
+import uuid
 from datetime import date
 
 import pytest
 
+from app.core.db import tenant_session
 from app.models import Role
 from app.services.accounting_periods import PeriodLockedError, require_open_period
-from app.core.db import tenant_session
 from tests.integration.api_helpers import (
     auth_headers,
     client,
@@ -14,7 +15,7 @@ from tests.integration.api_helpers import (
 )
 
 
-def _period_admin() -> tuple[object, dict[str, str], object]:
+def _period_admin() -> tuple[uuid.UUID, dict[str, str], uuid.UUID]:
     org_id = create_org()
     email = "accounting-period-admin@example.com"
     account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
