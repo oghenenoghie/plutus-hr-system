@@ -14,7 +14,7 @@ from app.models.membership import Role
 from app.schemas.loans import LoanCreate, LoanOut
 from app.services.approvals import decide, get_or_create_instance
 from app.services.audit import record_audit_event
-from app.services.loans import ActiveLoanExistsError, cancel_loan, request_loan
+from app.services.loans import ActiveLoanExistsError, cancel_loan, disburse_loan, request_loan
 from app.services.payroll import outstanding_loan_balance
 
 router = APIRouter(prefix="/loans", tags=["loans"])
@@ -187,6 +187,30 @@ def approve_loan_endpoint(
         entity_type="loan",
         entity_id=loan.id,
         metadata={"approval_status": instance.status.value},
+    )
+    return _to_out(db, loan)
+
+
+@router.post("/{loan_id}/disburse", response_model=LoanOut)
+def disburse_loan_endpoint(
+    loan_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> LoanOut:
+    loan = _get_loan_or_404(db, loan_id)
+    try:
+        disburse_loan(db, loan, actor_account_id=claims.account_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="loan.disburse",
+        entity_type="loan",
+        entity_id=loan.id,
+        metadata={"principal_minor": loan.principal_minor},
     )
     return _to_out(db, loan)
 
