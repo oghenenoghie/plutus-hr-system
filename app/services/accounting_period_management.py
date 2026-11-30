@@ -1,12 +1,13 @@
 import calendar
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.accounting_period import AccountingPeriod
 from app.models.accounting_settings import AccountingSettings
+from app.services.accounting_periods import PeriodLockedError
 
 
 def generate_periods(
@@ -79,7 +80,7 @@ def close_period(
     if period.status == "closed":
         raise ValueError("accounting period is already closed")
     period.status = "closed"
-    period.closed_at = datetime.now(timezone.utc)
+    period.closed_at = datetime.now(UTC)
     period.closed_by = actor_account_id
     db.add(period)
     db.flush()
