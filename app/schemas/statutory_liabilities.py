@@ -33,3 +33,10 @@ class StatutoryLiabilityOut(BaseModel):
 
 class RemitRequest(BaseModel):
     reference: str | None = None
+    bank_account_id: uuid.UUID | None = None
+
+
+class AnnualItfRequest(BaseModel):
+    year: int
+    annual_payroll_minor: int
+    qualifies: bool

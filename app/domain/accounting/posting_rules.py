@@ -14,20 +14,18 @@ import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-# Where cash leaves the business. A single hard-coded account today (audit
-# P11) — bank selection arrives with the bank-account work.
+# Fallback cash account when a payment does not select a registered bank account.
 CASH_ACCOUNT = "cash"
 
 # The liability each statutory scheme's accrual credits, i.e. the account a
-# remittance to the authority must clear. ITF is deliberately absent: its
-# annual liability is tracked in statutory_liabilities but never accrued to
-# the ledger (audit §6.2), so there is no payable to clear — posting a
-# remittance would debit an account that was never credited.
+# remittance to the authority must clear. ITF is included because its annual
+# accrual is now posted by generate_annual_itf_liability.
 SCHEME_PAYABLE_ACCOUNT: Mapping[str, str] = {
     "paye": "paye_payable",
     "pension": "pension_payable",
     "nhf": "nhf_payable",
     "nsitf": "nsitf_payable",
+    "itf": "itf_payable",
     "wht": "wht_payable",
 }
 
@@ -93,13 +91,17 @@ def mirror_postings(
 
 
 def build_statutory_remittance_postings(
-    scheme: str, amount_minor: int, *, description: str | None = None
+    scheme: str,
+    amount_minor: int,
+    *,
+    description: str | None = None,
+    cash_account_code: str = CASH_ACCOUNT,
 ) -> tuple[PostingLine, ...] | None:
     """Paying a statutory authority clears the liability that payroll
     accrued: Dr <scheme>_payable / Cr cash.
 
-    Returns None for a scheme with no accrued payable (ITF) — the caller
-    records the remittance on the liability but posts nothing.
+    Every accrued scheme, including ITF once its annual accrual is posted,
+    clears its payable against the selected cash/bank control account.
 
     The lines deliberately carry no pay_run_id. Reversing a pay run mirrors
     every ledger line tagged with that run; money that has already left the
@@ -112,5 +114,5 @@ def build_statutory_remittance_postings(
         return None
     return (
         PostingLine(payable, debit_minor=amount_minor, description=description),
-        PostingLine(CASH_ACCOUNT, credit_minor=amount_minor, description=description),
+        PostingLine(cash_account_code, credit_minor=amount_minor, description=description),
     )

@@ -1,11 +1,13 @@
 import uuid
 from datetime import date
 
+import pytest
 from sqlalchemy import select
 
 from app.core.db import tenant_session
 from app.domain.payroll.frequency import PayFrequency
 from app.models import (
+    AccountingSettings,
     BankAccount,
     Employee,
     EmploymentType,
@@ -19,9 +21,13 @@ from app.models import (
     StatutoryLiability,
 )
 from app.services.disbursement import generate_disbursement_file
+from app.services.jurisdiction import rules_for_organisation
 from app.services.payroll import run_pay_run
-from app.services.statutory_liability import mark_liability_filed, mark_liability_remitted
-
+from app.services.statutory_liability import (
+    generate_annual_itf_liability,
+    mark_liability_filed,
+    mark_liability_remitted,
+)
 
 def _make_org_and_employees(states: list[str]) -> tuple[uuid.UUID, list[uuid.UUID]]:
     org_id = uuid.uuid4()
@@ -175,6 +181,9 @@ def test_mark_liability_filed_then_remitted() -> None:
         liability_id = liability.id
 
     with tenant_session(org_id, uuid.uuid4(), "admin") as db:
+        db.add(AccountingSettings(org_id=org_id, post_statutory_remittances=True))
+
+    with tenant_session(org_id, uuid.uuid4(), "admin") as db:
         liability = db.get(StatutoryLiability, liability_id)
         assert liability is not None
         assert liability.status == LiabilityStatus.FILED
@@ -186,6 +195,55 @@ def test_mark_liability_filed_then_remitted() -> None:
         assert liability is not None
         assert liability.status == LiabilityStatus.REMITTED
         assert liability.remittance_reference == "FMBN-REF-001"
+        assert liability.remittance_journal_id is not None
+        remittance_lines = list(
+            db.scalars(
+                select(LedgerEntry).where(
+                    LedgerEntry.journal_entry_id == liability.remittance_journal_id
+                )
+            )
+        )
+        assert sum(line.debit_minor for line in remittance_lines) == liability.amount_minor
+        assert sum(line.credit_minor for line in remittance_lines) == liability.amount_minor
+        assert any(line.account == "nhf_payable" for line in remittance_lines)
+        assert any(line.account == "cash" for line in remittance_lines)
+
+
+
+def test_annual_itf_liability_posts_expense_and_payable_once() -> None:
+    org_id, _ = _make_org_and_employees(["Lagos"])
+    with tenant_session(org_id, uuid.uuid4(), "admin") as db:
+        rule = rules_for_organisation(db, org_id, date(2026, 12, 31))
+        liability = generate_annual_itf_liability(
+            db,
+            org_id=org_id,
+            year=2026,
+            annual_payroll_minor=1_000_000_000_00,
+            rule=rule,
+            qualifies=True,
+        )
+        assert liability is not None
+        entries = list(
+            db.scalars(
+                select(LedgerEntry).where(
+                    LedgerEntry.description == "Annual ITF accrual for 2026"
+                )
+            )
+        )
+        assert sum(line.debit_minor for line in entries) == liability.amount_minor
+        assert sum(line.credit_minor for line in entries) == liability.amount_minor
+        assert any(line.account == "payroll_expense_itf" for line in entries)
+        assert any(line.account == "itf_payable" for line in entries)
+
+        with pytest.raises(ValueError, match="already exists"):
+            generate_annual_itf_liability(
+                db,
+                org_id=org_id,
+                year=2026,
+                annual_payroll_minor=1_000_000_000_00,
+                rule=rule,
+                qualifies=True,
+            )
 
 
 def test_disbursement_file_skips_unverified_accounts() -> None:
