@@ -11,6 +11,8 @@ from app.models.invoice import Invoice, InvoiceStatus
 from app.models.journal_entry import JournalSourceType
 from app.services.posting import post_journal
 from app.services.posting_account_mappings import resolve_default_posting_code
+
+
 def credited_vat(amount_minor: int, invoice: Invoice) -> int:
     """The VAT share of a credit of amount_minor against the invoice's total,
     rounded half up; a full credit takes back exactly the invoice's VAT."""
