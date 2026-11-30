@@ -54,7 +54,8 @@ def _post_journal_entry(
         ],
     )
     journal = client.get(
-        f"/api/v1/general-ledger/journals/{journal_id}", headers=headers
+        f"/api/v1/general-ledger/journals/{journal_id}",
+        headers=headers,
     ).json()
     return next(line["id"] for line in journal["lines"] if line["account"] == "cash")
 
