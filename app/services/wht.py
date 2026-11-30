@@ -4,16 +4,17 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.payroll.deadlines import wht_deadline
 from app.domain.payroll.wht import compute_wht
 from app.models.contractor import Contractor
-from app.models.ledger import LedgerEntry
+from app.models.journal_entry import JournalSourceType
 from app.models.statutory_liability import LiabilityScheme, StatutoryLiability
 from app.models.wht_payment import WhtPayment
 from app.services.accounting_periods import require_open_period
-from app.services.posting import today_lagos
-
-
+from app.services.chart_accounts import seed_default_chart_of_accounts
+from app.services.posting import post_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 class MissingContractorTinError(Exception):
     """A contractor payment must not proceed without a valid TIN — the
     same pre-payment gate employees get before a payroll run
