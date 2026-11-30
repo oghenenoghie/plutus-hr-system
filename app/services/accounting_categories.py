@@ -9,8 +9,8 @@ from app.models.chart_account import AccountType, ChartAccount
 from app.schemas.accounting_categories import (
     AccountingCategoryCreate,
     AccountingCategoryOut,
-    CategoryType,
     AccountingCategoryUpdate,
+    CategoryType,
 )
 
 
