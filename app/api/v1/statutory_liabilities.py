@@ -46,7 +46,9 @@ def create_annual_itf_liability(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> StatutoryLiability | None:
     if body.year < 2000 or body.year > 2100:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="year is out of range")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="year is out of range"
+        )
     if body.annual_payroll_minor < 0:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="annual payroll cannot be negative")
     try:
