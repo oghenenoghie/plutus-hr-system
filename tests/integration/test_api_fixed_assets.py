@@ -11,6 +11,7 @@ from tests.integration.api_helpers import (
     create_org,
     login,
     login_with_mfa,
+    post_manual_journal_for_test,
 )
 
 
@@ -710,31 +711,23 @@ def test_depreciation_history_includes_postings_from_before_journals_were_linked
     # Depreciation as it was posted before journals carried their asset:
     # an unlinked manual journal whose lines say "Depreciation for <tag>",
     # plus the asset's own running total.
-    legacy = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "Depreciation for FA-350",
-            "lines": [
-                {"account_code": "depreciation_expense", "debit_minor": 10_000_00},
-                {"account_code": "accumulated_depreciation", "credit_minor": 10_000_00},
-            ],
-        },
+    post_manual_journal_for_test(
+        headers,
+        description="Depreciation for FA-350",
+        lines=[
+            {"account_code": "depreciation_expense", "debit_minor": 10_000_00},
+            {"account_code": "accumulated_depreciation", "credit_minor": 10_000_00},
+        ],
     )
-    assert legacy.status_code == 201, legacy.text
     # A different asset's tag that merely starts the same is not matched.
-    other = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "Depreciation for FA-3500",
-            "lines": [
-                {"account_code": "depreciation_expense", "debit_minor": 7_00},
-                {"account_code": "accumulated_depreciation", "credit_minor": 7_00},
-            ],
-        },
+    post_manual_journal_for_test(
+        headers,
+        description="Depreciation for FA-3500",
+        lines=[
+            {"account_code": "depreciation_expense", "debit_minor": 7_00},
+            {"account_code": "accumulated_depreciation", "credit_minor": 7_00},
+        ],
     )
-    assert other.status_code == 201, other.text
     with tenant_session(org_id, uuid.uuid4(), "admin") as db:
         stored = db.get(FixedAsset, uuid.UUID(asset["id"]))
         # Plus 5_000_00 no posting explains, e.g. an asset migrated in.
