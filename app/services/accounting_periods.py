@@ -29,9 +29,7 @@ def lock_date(db: Session, *, org_id: uuid.UUID) -> date | None:
 
 
 def require_open_period(db: Session, *, org_id: uuid.UUID, entry_date: date) -> None:
-    locked_to = lock_date(db, org_id=org_id)
-    if locked_to is not None and entry_date <= locked_to:
-        raise PeriodLockedError(
-            f"{entry_date.isoformat()} is in a locked period: the books are locked up to "
-            f"{locked_to.isoformat()}"
-        )
+    """Reject entries dated in a closed period or before the legacy lock date."""
+    from app.services.accounting_period_management import enforce_period_open
+
+    enforce_period_open(db, org_id=org_id, entry_date=entry_date)
