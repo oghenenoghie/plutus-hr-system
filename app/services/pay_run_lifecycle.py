@@ -4,11 +4,12 @@ from datetime import UTC, date, datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.payroll.tin import MissingTinError, ensure_tin_present
 from app.models.employee import Employee, LifecycleState
+from app.models.journal_entry import JournalSourceType
 from app.models.leave_encashment import LeaveEncashmentRequest, LeaveEncashmentStatus
 from app.models.ledger import LedgerEntry
-from app.models.journal_entry import JournalSourceType
 from app.models.loan import Loan, LoanRepayment, LoanStatus
 from app.models.overtime import Overtime, OvertimeStatus
 from app.models.pay_run import PayRun, PayRunStatus
@@ -16,9 +17,17 @@ from app.models.pay_run_variance_flag import PayRunVarianceFlag, VarianceFlagTyp
 from app.models.payslip import Payslip
 from app.models.statutory_liability import LiabilityStatus, StatutoryLiability
 from app.schemas.payroll import PayslipOut
+from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.engine_payroll import require_rules_for_run, simulate_engine_payslip
 from app.services.jurisdiction import organisation_country, require_approved_rules, uses_engine
 from app.services.payroll import (
+    outstanding_loan_balance,
+    process_employee_payslip,
+    run_pay_run,
+)
+from app.services.posting import post_journal, reverse_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
+from app.services.simulation import SimulationInput, simulate_payslip
     outstanding_loan_balance,
     process_employee_payslip,
     run_pay_run,
