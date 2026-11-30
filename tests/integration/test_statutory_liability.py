@@ -210,7 +210,6 @@ def test_mark_liability_filed_then_remitted() -> None:
         assert any(line.account == "cash" for line in remittance_lines)
 
 
-
 def test_annual_itf_liability_posts_expense_and_payable_once() -> None:
     org_id, _ = _make_org_and_employees(["Lagos"])
     with tenant_session(org_id, uuid.uuid4(), "admin") as db:
@@ -226,9 +225,7 @@ def test_annual_itf_liability_posts_expense_and_payable_once() -> None:
         assert liability is not None
         entries = list(
             db.scalars(
-                select(LedgerEntry).where(
-                    LedgerEntry.description == "Annual ITF accrual for 2026"
-                )
+                select(LedgerEntry).where(LedgerEntry.description == "Annual ITF accrual for 2026")
             )
         )
         assert sum(line.debit_minor for line in entries) == liability.amount_minor
