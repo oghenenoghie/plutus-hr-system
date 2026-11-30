@@ -73,7 +73,9 @@ def create_fixed_asset(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> FixedAsset:
     try:
-        asset = register_fixed_asset(db, org_id=claims.org_id, **body.model_dump())
+        asset = register_fixed_asset(
+            db, org_id=claims.org_id, actor_account_id=claims.account_id, **body.model_dump()
+        )
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
@@ -248,7 +250,9 @@ def dispose(
 ) -> FixedAsset:
     asset = _get_fixed_asset_or_404(db, fixed_asset_id)
     try:
-        disposed = dispose_fixed_asset(db, asset, proceeds_minor=body.proceeds_minor)
+        disposed = dispose_fixed_asset(
+            db, asset, proceeds_minor=body.proceeds_minor, actor_account_id=claims.account_id
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
@@ -297,7 +301,9 @@ def revalue(
 ) -> FixedAsset:
     asset = _get_fixed_asset_or_404(db, fixed_asset_id)
     try:
-        revalued = revalue_fixed_asset(db, asset, **body.model_dump())
+        revalued = revalue_fixed_asset(
+            db, asset, actor_account_id=claims.account_id, **body.model_dump()
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
