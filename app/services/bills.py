@@ -10,8 +10,8 @@ from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillPayment, BillStatus
-from app.services.accounting_categories import validate_category_for_document
 from app.models.chart_account import AccountType, ChartAccount
+from app.services.accounting_categories import validate_category_for_document
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.services.inventory_accounting import billable_receipt
