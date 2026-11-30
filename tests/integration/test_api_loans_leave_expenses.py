@@ -41,6 +41,19 @@ def test_employee_requests_loan_and_admin_can_see_and_cancel_it() -> None:
     assert approval.status_code == 200, approval.text
     assert approval.json()["status"] == "active"
 
+    # Approval does not itself move cash. The explicit disbursement action
+    # posts the principal once and rejects a repeated request.
+    disbursement = client.post(f"/api/v1/loans/{loan['id']}/disburse", headers=admin_headers)
+    assert disbursement.status_code == 200, disbursement.text
+    loan_postings = client.get(
+        "/api/v1/general-ledger/entries?account=employee_loan_receivable",
+        headers=admin_headers,
+    )
+    assert loan_postings.status_code == 200, loan_postings.text
+    assert sum(row["debit_minor"] for row in loan_postings.json()) == 60000
+    repeated = client.post(f"/api/v1/loans/{loan['id']}/disburse", headers=admin_headers)
+    assert repeated.status_code == 400
+
     listing = client.get("/api/v1/loans", headers=admin_headers)
     assert listing.status_code == 200
     assert len(listing.json()) == 1
