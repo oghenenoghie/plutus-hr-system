@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.invoice import Invoice, InvoiceStatus
@@ -12,11 +13,8 @@ from app.models.ledger import LedgerEntry
 from app.services.chart_accounts import seed_vat_accounts
 from app.services.credit_notes import total_credited
 from app.services.jurisdiction import organisation_country
-from app.domain.accounting.posting_rules import PostingLine
 from app.services.posting import ensure_journal_header, post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
-
-
 def _revenue_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
     account = db.scalar(
         select(ChartAccount).where(ChartAccount.org_id == org_id, ChartAccount.code == code)
