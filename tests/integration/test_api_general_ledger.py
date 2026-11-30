@@ -178,3 +178,59 @@ def test_payroll_ledger_entries_carry_the_employees_department() -> None:
     )
     assert after_reversal.status_code == 200, after_reversal.text
     assert len(after_reversal.json()) > len(filtered.json())
+
+
+def test_manual_journal_posts_only_after_every_configured_approval_step() -> None:
+    org_id, maker_headers = _seed_org_with_accounts("gl-maker-chain@example.com")
+    configured = client.put(
+        "/api/v1/approval-workflow-steps/manual_journal",
+        headers=maker_headers,
+        json=[
+            {"eligibility_type": "role", "eligible_role": "payroll_manager"},
+            {"eligibility_type": "role", "eligible_role": "accountant"},
+        ],
+    )
+    assert configured.status_code == 200, configured.text
+
+    submitted = client.post(
+        "/api/v1/general-ledger/journal-drafts",
+        headers=maker_headers,
+        json=_manual_journal_payload("two-step journal"),
+    )
+    assert submitted.status_code == 201, submitted.text
+    draft_id = submitted.json()["id"]
+
+    payroll_manager_id = create_account_with_membership(
+        org_id, Role.PAYROLL_MANAGER, email="gl-maker-chain-payroll@example.com"
+    )
+    payroll_manager_headers = auth_headers(
+        login_with_mfa(
+            payroll_manager_id, "gl-maker-chain-payroll@example.com", Role.PAYROLL_MANAGER
+        )["access_token"]
+    )
+    first = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft_id}/approve",
+        headers=payroll_manager_headers,
+        json={},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "pending"
+    assert first.json()["posted_journal_entry_id"] is None
+    assert client.get("/api/v1/general-ledger/entries", headers=maker_headers).json() == []
+
+    accountant_id = create_account_with_membership(
+        org_id, Role.ACCOUNTANT, email="gl-maker-chain-accountant@example.com"
+    )
+    accountant_headers = auth_headers(
+        login_with_mfa(accountant_id, "gl-maker-chain-accountant@example.com", Role.ACCOUNTANT)[
+            "access_token"
+        ]
+    )
+    final = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft_id}/approve",
+        headers=accountant_headers,
+        json={},
+    )
+    assert final.status_code == 200, final.text
+    assert final.json()["status"] == "posted"
+    assert len(client.get("/api/v1/general-ledger/entries", headers=maker_headers).json()) == 2
