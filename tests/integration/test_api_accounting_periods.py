@@ -43,9 +43,10 @@ def test_generate_close_reopen_and_enforce_accounting_period() -> None:
     assert closed.status_code == 200, closed.text
     assert closed.json()["status"] == "closed"
 
-    with tenant_session(org_id, account_id, Role.ADMIN) as db:
-        with pytest.raises(PeriodLockedError, match="closed accounting period"):
-            require_open_period(db, org_id=org_id, entry_date=date(2026, 1, 15))
+    with tenant_session(org_id, account_id, Role.ADMIN) as db, pytest.raises(
+        PeriodLockedError, match="closed accounting period"
+    ):
+        require_open_period(db, org_id=org_id, entry_date=date(2026, 1, 15))
 
     with tenant_session(org_id, account_id, Role.ADMIN) as db:
         journal = JournalEntry(
@@ -86,7 +87,7 @@ def test_generate_close_reopen_and_enforce_accounting_period() -> None:
 
 
 def test_period_generation_rejects_duplicate_year_and_overlapping_ranges() -> None:
-    org_id, headers, _account_id = _period_admin()
+    _org_id, headers, _account_id = _period_admin()
     first = client.post(
         "/api/v1/accounting-periods/generate",
         headers=headers,
