@@ -140,3 +140,56 @@ def test_fully_credited_invoice_drops_out_of_ar_aging() -> None:
     report = client.get("/api/v1/reports/ar-aging", headers=headers, params={"as_of": "2026-02-01"})
     assert report.status_code == 200
     assert report.json() == []
+
+
+def test_payment_after_partial_credit_note_clears_only_the_remaining_receivable() -> None:
+    headers, customer_id = _setup("credit-note-pay-partial@example.com")
+    invoice = _sent_invoice(headers, customer_id)
+
+    credit = client.post(
+        f"/api/v1/invoices/{invoice['id']}/credit-notes",
+        headers=headers,
+        json={
+            "credit_note_number": "CN-PARTIAL-PAY",
+            "issue_date": "2026-01-15",
+            "amount_minor": 100_000_00,
+            "reason": "partial return before payment",
+        },
+    )
+    assert credit.status_code == 201, credit.text
+
+    paid = client.post(f"/api/v1/invoices/{invoice['id']}/pay", headers=headers)
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["status"] == "paid"
+
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line["balance_minor"] for line in trial_balance.json()}
+    assert by_account["accounts_receivable"] == 0
+    assert by_account["cash"] == 400_000_00
+    assert by_account["revenue"] == -400_000_00
+
+
+def test_fully_credited_invoice_cannot_be_paid_again() -> None:
+    headers, customer_id = _setup("credit-note-pay-full@example.com")
+    invoice = _sent_invoice(headers, customer_id)
+
+    credit = client.post(
+        f"/api/v1/invoices/{invoice['id']}/credit-notes",
+        headers=headers,
+        json={
+            "credit_note_number": "CN-FULL-PAY",
+            "issue_date": "2026-01-15",
+            "amount_minor": 500_000_00,
+            "reason": "full credit before payment",
+        },
+    )
+    assert credit.status_code == 201, credit.text
+
+    paid = client.post(f"/api/v1/invoices/{invoice['id']}/pay", headers=headers)
+    assert paid.status_code == 400
+    assert "no remaining balance" in paid.json()["detail"]
+
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line["balance_minor"] for line in trial_balance.json()}
+    assert by_account["accounts_receivable"] == 0
+    assert by_account.get("cash", 0) == 0
