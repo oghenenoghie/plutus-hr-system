@@ -6,8 +6,8 @@ from sqlalchemy import select
 
 from app.core.db import tenant_session
 from app.domain.payroll.frequency import PayFrequency
-from app.models.accounting_settings import AccountingSettings
 from app.models import (
+    AccountingSettings,
     BankAccount,
     Employee,
     EmploymentType,
@@ -224,8 +224,6 @@ def test_annual_itf_liability_posts_expense_and_payable_once() -> None:
             qualifies=True,
         )
         assert liability is not None
-        liability_id = liability.id
-
         entries = list(
             db.scalars(
                 select(LedgerEntry).where(
