@@ -159,7 +159,8 @@ def test_match_rejects_wrong_account() -> None:
         ],
     )
     journal = client.get(
-        f"/api/v1/general-ledger/journals/{journal_id}", headers=headers
+        f"/api/v1/general-ledger/journals/{journal_id}",
+        headers=headers,
     ).json()
     receivable_entry_id = next(
         line["id"] for line in journal["lines"] if line["account"] == "accounts_receivable"
