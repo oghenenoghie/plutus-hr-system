@@ -9,6 +9,7 @@ from app.models.chart_account import AccountType, ChartAccount
 from app.models.invoice import Invoice, InvoiceStatus
 from app.schemas.general_ledger import JournalEntryLineCreate
 from app.services.chart_accounts import seed_vat_accounts
+from app.services.credit_notes import total_credited
 from app.services.general_ledger import post_manual_journal_entry
 from app.services.jurisdiction import organisation_country
 
@@ -133,14 +134,18 @@ def record_invoice_payment(
             f"only a sent invoice can be marked paid (this invoice is {invoice.status.value})"
         )
 
+    remaining_minor = invoice.total_minor - total_credited(db, invoice.id)
+    if remaining_minor <= 0:
+        raise ValueError("invoice has no remaining balance after credit notes")
+
     post_manual_journal_entry(
         db,
         org_id=invoice.org_id,
         description=f"Invoice {invoice.invoice_number} paid",
         lines=[
-            JournalEntryLineCreate(account_code=cash_account_code, debit_minor=invoice.total_minor),
+            JournalEntryLineCreate(account_code=cash_account_code, debit_minor=remaining_minor),
             JournalEntryLineCreate(
-                account_code="accounts_receivable", credit_minor=invoice.total_minor
+                account_code="accounts_receivable", credit_minor=remaining_minor
             ),
         ],
     )
