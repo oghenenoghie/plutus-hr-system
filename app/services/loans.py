@@ -12,7 +12,7 @@ from app.domain.payroll.loans import (
     compute_equal_installments,
 )
 from app.models.employee import Employee
-from app.models.journal_entry import JournalSourceType
+from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.loan import Loan, LoanStatus
 from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.payroll import active_loan
@@ -73,6 +73,18 @@ def request_loan(
 
 
 def cancel_loan(db: Session, loan: Loan) -> Loan:
+    disbursement_id = db.scalar(
+        select(JournalEntry.id).where(
+            JournalEntry.org_id == loan.org_id,
+            JournalEntry.source_type == JournalSourceType.LOAN_DISBURSEMENT,
+            JournalEntry.source_id == loan.id,
+            JournalEntry.source_event == "loan.disbursed",
+        )
+    )
+    if disbursement_id is not None:
+        raise ValueError(
+            "a disbursed loan cannot be cancelled; process repayment or a controlled reversal"
+        )
     if loan.status != LoanStatus.ACTIVE:
         raise ValueError(f"loan is {loan.status.value}, not active")
     loan.status = LoanStatus.CANCELLED
