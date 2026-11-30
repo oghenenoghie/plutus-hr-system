@@ -88,9 +88,7 @@ def record_contractor_payment(
         PostingLine(cash_code, credit_minor=net_amount_minor),
     ]
     if wht_amount_minor > 0:
-        wht_code = resolve_default_posting_code(
-            db, org_id=org_id, default_code="wht_payable"
-        )
+        wht_code = resolve_default_posting_code(db, org_id=org_id, default_code="wht_payable")
         lines.append(PostingLine(wht_code, credit_minor=wht_amount_minor))
 
     post_journal(
