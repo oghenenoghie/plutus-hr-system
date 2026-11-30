@@ -192,4 +192,4 @@ def test_fully_credited_invoice_cannot_be_paid_again() -> None:
     trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
     by_account = {line["account"]: line["balance_minor"] for line in trial_balance.json()}
     assert by_account["accounts_receivable"] == 0
-    assert by_account["cash"] == 0
+    assert by_account.get("cash", 0) == 0
