@@ -76,6 +76,9 @@ def create_category(
     actor_account_id: uuid.UUID,
     body: AccountingCategoryCreate,
 ) -> AccountingCategoryOut:
+    name = body.name.strip()
+    if not name:
+        raise ValueError("category name cannot be empty")
     account = _account_or_raise(
         db,
         org_id=org_id,
@@ -86,7 +89,7 @@ def create_category(
         org_id=org_id,
         category_type=body.category_type,
         code=body.code.strip().upper(),
-        name=body.name.strip(),
+        name=name,
         description=body.description.strip() if body.description else None,
         chart_account_id=account.id,
         created_by=actor_account_id,
