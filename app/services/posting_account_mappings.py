@@ -145,12 +145,14 @@ def resolve_posting_account_code(
         select(ChartAccount).where(
             ChartAccount.id == mapping.chart_account_id,
             ChartAccount.org_id == org_id,
-            ChartAccount.is_active.is_(True),
-            ChartAccount.is_posting.is_(True),
         )
     )
     if account is None:
         raise ValueError(f"posting role {role} points to an unavailable account")
+    if not account.is_active:
+        raise ValueError(f"posting role {role} points to an inactive account")
+    if not account.is_posting:
+        raise ValueError(f"posting role {role} points to a header account")
     if account.type not in ROLE_ACCOUNT_TYPES[role]:
         raise ValueError(f"posting role {role} has an invalid account type")
     return account.code
