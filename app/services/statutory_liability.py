@@ -27,8 +27,8 @@ from app.models.payslip import Payslip
 from app.models.statutory_liability import LiabilityScheme, LiabilityStatus, StatutoryLiability
 from app.services.accounting_settings import remittance_posting_enabled
 from app.services.chart_accounts import seed_default_chart_of_accounts
-from app.services.posting_account_mappings import resolve_default_posting_code
 from app.services.posting import lagos_date, post_journal
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 def _basic_minor(payslip: Payslip) -> int:
