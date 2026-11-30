@@ -128,9 +128,7 @@ def approve_bill(
         )
     lines = [
         PostingLine(
-            account=resolve_default_posting_code(
-                db, org_id=bill.org_id, default_code=leg.account
-            ),
+            account=resolve_default_posting_code(db, org_id=bill.org_id, default_code=leg.account),
             debit_minor=max(0, leg.amount_minor),
             credit_minor=max(0, -leg.amount_minor),
         )
@@ -301,7 +299,9 @@ def void_bill(db: Session, bill: Bill, *, actor_account_id: uuid.UUID | None = N
             )
         )
         if len(journal_ids) != 1:
-            raise ValueError("the approved bill's original journal could not be identified uniquely")
+            raise ValueError(
+                "the approved bill's original journal could not be identified uniquely"
+            )
         journal_id = next(iter(journal_ids))
     reverse_journal(
         db,
