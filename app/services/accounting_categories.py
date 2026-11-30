@@ -8,8 +8,8 @@ from app.models.accounting_category import AccountingCategory
 from app.models.chart_account import AccountType, ChartAccount
 from app.schemas.accounting_categories import (
     AccountingCategoryCreate,
-    CategoryType,
     AccountingCategoryOut,
+    CategoryType,
     AccountingCategoryUpdate,
 )
 
