@@ -27,9 +27,9 @@ from app.models.ledger import LedgerEntry
 from app.schemas.fixed_assets import FixedAssetDepreciationEvent, FixedAssetDepreciationHistory
 from app.services.chart_accounts import (
     OPENING_BALANCE_EQUITY_ACCOUNT,
+    seed_default_chart_of_accounts,
     seed_lease_accounts,
     seed_opening_balance_equity_account,
-    seed_default_chart_of_accounts,
 )
 from app.services.posting import lagos_date, post_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
