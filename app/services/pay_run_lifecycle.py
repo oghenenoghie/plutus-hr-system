@@ -30,7 +30,6 @@ from app.services.posting_account_mappings import resolve_default_posting_code
 from app.services.simulation import SimulationInput, simulate_payslip
 from app.services.statutory_liability import liability_label
 
-
 # A gross swing at or above this fraction of the previous locked run's
 # figure for the same employee gets flagged for a human to look at before
 # the run can be validated — not blocked outright, since a real raise or
