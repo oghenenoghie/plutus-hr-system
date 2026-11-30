@@ -288,3 +288,35 @@ def test_partially_paid_bill_cannot_be_voided_until_payments_are_reversed() -> N
     assert payment.status_code == 200
     voided = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
     assert voided.status_code == 400
+
+
+def test_bill_can_be_classified_by_an_expenditure_category() -> None:
+    headers, vendor_id = _setup("bill-category-link@example.com")
+    accounts = client.get("/api/v1/chart-of-accounts", headers=headers).json()
+    expense = next(account for account in accounts if account["code"] == "contractor_expense")
+    category = client.post(
+        "/api/v1/accounting-categories",
+        headers=headers,
+        json={
+            "category_type": "expenditure",
+            "code": "PROFESSIONAL_FEES",
+            "name": "Professional fees",
+            "chart_account_id": expense["id"],
+        },
+    )
+    assert category.status_code == 201, category.text
+    created = client.post(
+        "/api/v1/bills",
+        headers=headers,
+        json={
+            "vendor_id": vendor_id,
+            "bill_number": "CAT-001",
+            "bill_date": "2026-09-01",
+            "due_date": "2026-09-30",
+            "expense_account_code": "contractor_expense",
+            "accounting_category_id": category.json()["id"],
+            "amount_minor": 50_000,
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["accounting_category_id"] == category.json()["id"]
