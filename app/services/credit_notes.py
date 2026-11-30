@@ -5,12 +5,12 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.domain.accounting.posting_rules import PostingLine
 from app.models.credit_note import CreditNote
 from app.models.invoice import Invoice, InvoiceStatus
-from app.schemas.general_ledger import JournalEntryLineCreate
-from app.services.general_ledger import post_manual_journal_entry
-
-
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal
+from app.services.posting_account_mappings import resolve_default_posting_code
 def credited_vat(amount_minor: int, invoice: Invoice) -> int:
     """The VAT share of a credit of amount_minor against the invoice's total,
     rounded half up; a full credit takes back exactly the invoice's VAT."""
