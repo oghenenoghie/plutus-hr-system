@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -7,7 +8,10 @@ from app.models.chart_account import AccountType, ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.journal_entry import JournalSourceType
 from app.domain.accounting.posting_rules import PostingLine
-from app.services.chart_accounts import OPENING_BALANCE_EQUITY_ACCOUNT, seed_opening_balance_equity_account
+from app.services.chart_accounts import (
+    OPENING_BALANCE_EQUITY_ACCOUNT,
+    seed_opening_balance_equity_account,
+)
 from app.services.posting import post_journal
 from app.services.posting_account_mappings import resolve_posting_account_code
 
@@ -59,7 +63,7 @@ def post_bank_opening_balance(
     bank_account: CompanyBankAccount,
     *,
     amount_minor: int,
-    opening_date,
+    opening_date: date,
     actor_account_id: uuid.UUID | None = None,
 ) -> CompanyBankAccount:
     """Post the brought-forward balance for a bank account once.
