@@ -14,9 +14,20 @@ from sqlalchemy import select
 
 from app.core.db import get_session_factory, tenant_session
 from app.core.security import TokenClaims, create_access_token, decode_token, hash_password
+from app.domain.accounting.posting_rules import PostingLine
 from app.domain.payroll.frequency import PayFrequency
 from app.main import app
-from app.models import Account, Department, Employee, EmploymentType, Membership, Organisation, Role
+from app.models import (
+    Account,
+    Department,
+    Employee,
+    EmploymentType,
+    JournalSourceType,
+    Membership,
+    Organisation,
+    Role,
+)
+from app.services.posting import post_journal, today_lagos
 
 client = TestClient(app)
 
@@ -218,3 +229,34 @@ def create_department(
     with tenant_session(org_id, uuid.uuid4(), "admin") as db:
         db.add(Department(id=department_id, org_id=org_id, name=name, manager_id=manager_id))
     return department_id
+
+
+def post_manual_journal_for_test(
+    headers: dict[str, str], *, description: str, lines: list[dict[str, Any]]
+) -> uuid.UUID:
+    """Seed ledger activity through the posting engine, without exercising
+    the public manual-journal approval API. Use this only for tests whose
+    subject is a different accounting workflow.
+    """
+    claims = decode_token(headers["Authorization"].removeprefix("Bearer "), expected_type="access")
+    with tenant_session(claims.org_id, claims.account_id, claims.role) as db:
+        journal = post_journal(
+            db,
+            org_id=claims.org_id,
+            entry_date=today_lagos(),
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_id=uuid.uuid4(),
+            source_event="test.manual_journal",
+            description=description,
+            lines=[
+                PostingLine(
+                    account=line["account_code"],
+                    debit_minor=int(line.get("debit_minor", 0) or 0),
+                    credit_minor=int(line.get("credit_minor", 0) or 0),
+                    description=line.get("description"),
+                )
+                for line in lines
+            ],
+            actor_account_id=claims.account_id,
+        )
+        return journal.id
