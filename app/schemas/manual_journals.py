@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 from datetime import date, datetime
 
 from pydantic import BaseModel, Field
@@ -16,7 +17,7 @@ class ManualJournalDraftOut(BaseModel):
     id: uuid.UUID
     entry_date: date
     description: str
-    lines: list[dict]
+    lines: list[dict[str, Any]]
     status: str
     posted_journal_entry_id: uuid.UUID | None
     created_at: datetime
