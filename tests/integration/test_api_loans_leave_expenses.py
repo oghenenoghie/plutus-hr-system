@@ -280,9 +280,7 @@ def test_expense_submit_approve_reimburse_workflow() -> None:
         headers=admin_headers,
     )
     assert sum(row["debit_minor"] for row in reimbursement_payable.json()) == 5000
-    cash_postings = client.get(
-        "/api/v1/general-ledger/entries?account=cash", headers=admin_headers
-    )
+    cash_postings = client.get("/api/v1/general-ledger/entries?account=cash", headers=admin_headers)
     assert cash_postings.status_code == 200, cash_postings.text
     assert sum(row["credit_minor"] for row in cash_postings.json()) == 5000
 
