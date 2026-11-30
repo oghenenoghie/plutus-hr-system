@@ -234,3 +234,37 @@ def test_manual_journal_posts_only_after_every_configured_approval_step() -> Non
     assert final.status_code == 200, final.text
     assert final.json()["status"] == "posted"
     assert len(client.get("/api/v1/general-ledger/entries", headers=maker_headers).json()) == 2
+
+
+def test_account_ledger_returns_brought_forward_and_running_balances() -> None:
+    _org_id, headers = _seed_org_with_accounts("gl-account-ledger@example.com")
+    from tests.integration.api_helpers import post_manual_journal_for_test
+
+    post_manual_journal_for_test(
+        headers,
+        description="Opening cash movement",
+        lines=[
+            {"account_code": "cash", "debit_minor": 125_000},
+            {"account_code": "net_pay_payable", "credit_minor": 125_000},
+        ],
+    )
+    first = client.get(
+        "/api/v1/general-ledger/accounts/cash/ledger",
+        headers=headers,
+        params={"from_date": today_lagos().isoformat()},
+    )
+    assert first.status_code == 200, first.text
+    payload = first.json()
+    assert payload["account"] == "cash"
+    assert payload["account_name"] == "Cash and Bank"
+    assert payload["entries"]
+    assert payload["entries"][-1]["running_balance_minor"] == 125_000
+    assert payload["closing_balance_minor"] == 125_000
+    assert payload["truncated"] is False
+
+    invalid = client.get(
+        "/api/v1/general-ledger/accounts/cash/ledger",
+        headers=headers,
+        params={"from_date": "2026-12-31", "to_date": "2026-01-01"},
+    )
+    assert invalid.status_code == 400
