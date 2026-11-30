@@ -226,9 +226,7 @@ def test_annual_itf_liability_posts_expense_and_payable_once() -> None:
         assert liability is not None
         entries = list(
             db.scalars(
-                select(LedgerEntry).where(
-                    LedgerEntry.description == "Annual ITF accrual for 2026"
-                )
+                select(LedgerEntry).where(LedgerEntry.description == "Annual ITF accrual for 2026")
             )
         )
         assert sum(line.debit_minor for line in entries) == liability.amount_minor
