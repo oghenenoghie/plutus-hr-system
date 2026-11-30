@@ -218,7 +218,7 @@ def create_app() -> FastAPI:
     app.include_router(api_keys_router, prefix="/api/v1")
     app.include_router(accounting_categories_router, prefix="/api/v1")
     app.include_router(accounting_periods_router, prefix="/api/v1")
-app.include_router(accounting_settings_router, prefix="/api/v1")
+    app.include_router(accounting_settings_router, prefix="/api/v1")
     app.include_router(posting_account_mappings_router, prefix="/api/v1")
     app.include_router(chart_accounts_router, prefix="/api/v1")
     app.include_router(general_ledger_router, prefix="/api/v1")
