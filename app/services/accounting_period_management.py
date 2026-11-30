@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.models.accounting_period import AccountingPeriod
 from app.models.accounting_settings import AccountingSettings
-from app.services.accounting_periods import PeriodLockedError
 
 
 def generate_periods(
