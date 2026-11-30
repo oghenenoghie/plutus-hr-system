@@ -2,9 +2,10 @@ import uuid
 from datetime import date
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.core.db import tenant_session
-from app.models import Role
+from app.models import JournalEntry, JournalSourceType, LedgerEntry, Role
 from app.services.accounting_periods import PeriodLockedError, require_open_period
 from tests.integration.api_helpers import (
     auth_headers,
@@ -45,6 +46,31 @@ def test_generate_close_reopen_and_enforce_accounting_period() -> None:
     with tenant_session(org_id, account_id, Role.ADMIN) as db:
         with pytest.raises(PeriodLockedError, match="closed accounting period"):
             require_open_period(db, org_id=org_id, entry_date=date(2026, 1, 15))
+
+    with tenant_session(org_id, account_id, Role.ADMIN) as db:
+        journal = JournalEntry(
+            org_id=org_id,
+            entry_date=date(2026, 1, 15),
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_id=uuid.uuid4(),
+            source_event="test.closed_period",
+            description="Attempted posting into closed period",
+            created_by=account_id,
+        )
+        db.add(journal)
+        db.flush()
+        db.add(
+            LedgerEntry(
+                org_id=org_id,
+                journal_entry_id=journal.id,
+                account="cash",
+                debit_minor=100,
+                credit_minor=0,
+                description="Should be blocked by database trigger",
+            )
+        )
+        with pytest.raises(IntegrityError, match="closed accounting period"):
+            db.flush()
 
     reopened = client.post(
         f"/api/v1/accounting-periods/{period_id}/reopen",
