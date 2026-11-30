@@ -4,20 +4,8 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.accounting.posting_rules import PostingLine
 from app.domain.payroll.frequency import periods_per_year
 from app.domain.payroll.loans import (
-    apply_flat_interest_minor,
-    check_loan_eligibility,
-    compute_equal_installments,
-)
-from app.models.employee import Employee
-from app.models.journal_entry import JournalSourceType
-from app.models.loan import Loan, LoanStatus
-from app.services.chart_accounts import seed_default_chart_of_accounts
-from app.services.payroll import active_loan
-from app.services.posting import post_journal, today_lagos
-from app.services.posting_account_mappings import resolve_default_posting_code
     apply_flat_interest_minor,
     check_loan_eligibility,
     compute_equal_installments,
