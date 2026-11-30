@@ -1,19 +1,12 @@
 import uuid
-from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.accounting.posting_rules import PostingLine
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
-from app.models.journal_entry import JournalSourceType
-from app.services.chart_accounts import (
-    OPENING_BALANCE_EQUITY_ACCOUNT,
-    seed_opening_balance_equity_account,
-)
-from app.services.posting import post_journal
-from app.services.posting_account_mappings import resolve_posting_account_code
+
+
 def _asset_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> ChartAccount:
     account = db.scalar(
         select(ChartAccount).where(ChartAccount.org_id == org_id, ChartAccount.code == code)
