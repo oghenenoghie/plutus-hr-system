@@ -541,22 +541,16 @@ def dispose_fixed_asset(
             )
         )
     if proceeds_minor > 0:
-        lines.append(
-            PostingLine(account=resolved_cash_code, debit_minor=proceeds_minor)
-        )
+        lines.append(PostingLine(account=resolved_cash_code, debit_minor=proceeds_minor))
 
     # Plug the gain or loss so the entry balances: book_value is what's
     # being removed from the books net of what's recovered as proceeds.
     book_value = asset.cost_minor - asset.accumulated_depreciation_minor
     shortfall = book_value - proceeds_minor
     if shortfall > 0:
-        lines.append(
-            PostingLine(account="disposal_gain_loss", debit_minor=shortfall)
-        )
+        lines.append(PostingLine(account="disposal_gain_loss", debit_minor=shortfall))
     elif shortfall < 0:
-        lines.append(
-            PostingLine(account="disposal_gain_loss", credit_minor=-shortfall)
-        )
+        lines.append(PostingLine(account="disposal_gain_loss", credit_minor=-shortfall))
 
     post_journal(
         db,
