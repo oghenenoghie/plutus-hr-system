@@ -255,7 +255,9 @@ def account_ledger(
     if account is None:
         raise ValueError("account not found")
 
-    effective_date = func.coalesce(JournalEntry.entry_date, cast(func.timezone('Africa/Lagos', LedgerEntry.created_at), Date))
+    effective_date = func.coalesce(
+        JournalEntry.entry_date, cast(func.timezone("Africa/Lagos", LedgerEntry.created_at), Date)
+    )
     base = (
         select(
             LedgerEntry,
@@ -279,9 +281,7 @@ def account_ledger(
         opening_balance = int(
             db.scalar(
                 select(
-                    func.coalesce(
-                        func.sum(LedgerEntry.debit_minor - LedgerEntry.credit_minor), 0
-                    )
+                    func.coalesce(func.sum(LedgerEntry.debit_minor - LedgerEntry.credit_minor), 0)
                 )
                 .select_from(LedgerEntry)
                 .outerjoin(
