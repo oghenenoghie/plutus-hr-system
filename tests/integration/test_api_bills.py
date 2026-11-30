@@ -320,3 +320,35 @@ def test_bill_can_be_classified_by_an_expenditure_category() -> None:
     )
     assert created.status_code == 201, created.text
     assert created.json()["accounting_category_id"] == category.json()["id"]
+
+
+def test_bill_rejects_category_when_expense_account_does_not_match() -> None:
+    headers, vendor_id = _setup("bill-category-mismatch@example.com")
+    accounts = client.get("/api/v1/chart-of-accounts", headers=headers).json()
+    contractor_expense = next(account for account in accounts if account["code"] == "contractor_expense")
+    category = client.post(
+        "/api/v1/accounting-categories",
+        headers=headers,
+        json={
+            "category_type": "expenditure",
+            "code": "CONSULTING",
+            "name": "Consulting",
+            "chart_account_id": contractor_expense["id"],
+        },
+    )
+    assert category.status_code == 201, category.text
+    rejected = client.post(
+        "/api/v1/bills",
+        headers=headers,
+        json={
+            "vendor_id": vendor_id,
+            "bill_number": "CAT-MISMATCH",
+            "bill_date": "2026-09-01",
+            "due_date": "2026-09-30",
+            "expense_account_code": "employee_expense",
+            "accounting_category_id": category.json()["id"],
+            "amount_minor": 10_000,
+        },
+    )
+    assert rejected.status_code == 400
+    assert "match" in rejected.json()["detail"]
