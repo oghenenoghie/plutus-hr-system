@@ -8,6 +8,7 @@ from tests.integration.api_helpers import (
     create_org,
     login,
     login_with_mfa,
+    post_manual_journal_for_test,
 )
 
 
@@ -50,18 +51,14 @@ def test_balance_sheet_leaves_out_accounts_with_nothing_on_them() -> None:
         "Long-term liabilities: amounts falling due after more than one year"
     )
 
-    capital = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "Share capital paid in",
-            "lines": [
-                {"account_code": "cash", "debit_minor": 1_000_000_00},
-                {"account_code": "share_capital", "credit_minor": 1_000_000_00},
-            ],
-        },
+    post_manual_journal_for_test(
+        headers,
+        description="Share capital paid in",
+        lines=[
+            {"account_code": "cash", "debit_minor": 1_000_000_00},
+            {"account_code": "share_capital", "credit_minor": 1_000_000_00},
+        ],
     )
-    assert capital.status_code == 201, capital.text
     body = client.get("/api/v1/financial-statements/balance-sheet", headers=headers).json()
     assert [line["account"] for line in body["current_assets"]["lines"]] == ["cash"]
     cash = body["current_assets"]["lines"][0]
@@ -280,18 +277,14 @@ def test_statements_balance_and_split_sales_cost_of_sales_and_overheads() -> Non
 
 
 def _journal(headers: dict[str, str], description: str, *lines: tuple[str, int, int]) -> None:
-    response = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": description,
-            "lines": [
-                {"account_code": code, "debit_minor": debit, "credit_minor": credit}
-                for code, debit, credit in lines
-            ],
-        },
+    post_manual_journal_for_test(
+        headers,
+        description=description,
+        lines=[
+            {"account_code": code, "debit_minor": debit, "credit_minor": credit}
+            for code, debit, credit in lines
+        ],
     )
-    assert response.status_code == 201, response.text
 
 
 def test_balance_sheet_summarises_fixed_assets_whatever_accounts_hold_them() -> None:
