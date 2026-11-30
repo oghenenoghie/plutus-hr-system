@@ -94,9 +94,7 @@ def disburse_loan(
     receivable_code = resolve_default_posting_code(
         db, org_id=loan.org_id, default_code="employee_loan_receivable"
     )
-    cash_code = resolve_default_posting_code(
-        db, org_id=loan.org_id, default_code="cash"
-    )
+    cash_code = resolve_default_posting_code(db, org_id=loan.org_id, default_code="cash")
     post_journal(
         db,
         org_id=loan.org_id,
