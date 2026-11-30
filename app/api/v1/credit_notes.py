@@ -38,7 +38,9 @@ def create_credit_note(
 ) -> CreditNote:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
-        credit_note = issue_credit_note(db, invoice, actor_account_id=claims.account_id, **body.model_dump())
+        credit_note = issue_credit_note(
+            db, invoice, actor_account_id=claims.account_id, **body.model_dump()
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
