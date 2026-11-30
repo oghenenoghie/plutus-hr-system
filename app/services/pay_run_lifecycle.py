@@ -298,9 +298,7 @@ def mark_pay_run_paid(db: Session, *, pay_run: PayRun, account_id: uuid.UUID) ->
     # net-pay liability and reduce the configured cash/bank control account.
     # The source-event key makes retries safe even if a request is replayed.
     seed_default_chart_of_accounts(db, org_id=pay_run.org_id)
-    cash_code = resolve_default_posting_code(
-        db, org_id=pay_run.org_id, default_code="cash"
-    )
+    cash_code = resolve_default_posting_code(db, org_id=pay_run.org_id, default_code="cash")
     payable_code = resolve_default_posting_code(
         db, org_id=pay_run.org_id, default_code="net_pay_payable"
     )
