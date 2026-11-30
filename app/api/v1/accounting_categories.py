@@ -13,6 +13,7 @@ from app.schemas.accounting_categories import (
     AccountingCategoryUpdate,
 )
 from app.services.accounting_categories import create_category, list_categories, update_category
+from app.services.audit import record_audit_event
 
 router = APIRouter(prefix="/accounting-categories", tags=["accounting"])
 _MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
@@ -36,7 +37,18 @@ def post_category(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> AccountingCategoryOut:
     try:
-        return create_category(db, org_id=claims.org_id, actor_account_id=claims.account_id, body=body)
+        category = create_category(db, org_id=claims.org_id, actor_account_id=claims.account_id, body=body)
+        record_audit_event(
+            db,
+            org_id=claims.org_id,
+            account_id=claims.account_id,
+            role=claims.role,
+            action="accounting_category.create",
+            entity_type="accounting_category",
+            entity_id=category.id,
+            metadata={"category_type": category.category_type, "code": category.code},
+        )
+        return category
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except IntegrityError as exc:
@@ -52,7 +64,18 @@ def patch_category(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> AccountingCategoryOut:
     try:
-        return update_category(db, org_id=claims.org_id, category_id=category_id, body=body)
+        category = update_category(db, org_id=claims.org_id, category_id=category_id, body=body)
+        record_audit_event(
+            db,
+            org_id=claims.org_id,
+            account_id=claims.account_id,
+            role=claims.role,
+            action="accounting_category.update",
+            entity_type="accounting_category",
+            entity_id=category.id,
+            metadata=body.model_dump(mode="json", exclude_unset=True),
+        )
+        return category
     except ValueError as exc:
         code = 404 if str(exc) == "category not found" else 400
         raise HTTPException(status_code=code, detail=str(exc)) from exc
