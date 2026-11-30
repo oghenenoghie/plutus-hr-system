@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_tenant_db, require_roles
 from app.core.security import TokenClaims
+from app.models.accounting_period import AccountingPeriod
 from app.models.membership import Role
 from app.schemas.accounting_periods import (
     AccountingPeriodGenerate,
@@ -29,16 +30,18 @@ def get_periods(
     fiscal_year: int | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_VIEW),
-) -> list[AccountingPeriodOut]:
+) -> list[AccountingPeriod]:
     return list_periods(db, org_id=claims.org_id, fiscal_year=fiscal_year)
 
 
-@router.post("/generate", response_model=list[AccountingPeriodOut], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/generate", response_model=list[AccountingPeriodOut], status_code=status.HTTP_201_CREATED
+)
 def post_generate_periods(
     body: AccountingPeriodGenerate,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_CHANGE),
-) -> list[AccountingPeriodOut]:
+) -> list[AccountingPeriod]:
     try:
         periods = generate_periods(
             db, org_id=claims.org_id, fiscal_year=body.fiscal_year, start_month=body.start_month
@@ -63,7 +66,7 @@ def post_close_period(
     period_id: UUID,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_CHANGE),
-) -> AccountingPeriodOut:
+) -> AccountingPeriod:
     try:
         period = close_period(
             db, org_id=claims.org_id, period_id=period_id, actor_account_id=claims.account_id
@@ -90,7 +93,7 @@ def post_reopen_period(
     body: AccountingPeriodReopen,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_CHANGE),
-) -> AccountingPeriodOut:
+) -> AccountingPeriod:
     try:
         period = reopen_period(
             db,

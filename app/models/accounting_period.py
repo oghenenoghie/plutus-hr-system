@@ -23,7 +23,9 @@ class AccountingPeriod(Base):
 
     __tablename__ = "accounting_periods"
     __table_args__ = (
-        UniqueConstraint("org_id", "fiscal_year", "period_number", name="uq_accounting_period_org_year_number"),
+        UniqueConstraint(
+            "org_id", "fiscal_year", "period_number", name="uq_accounting_period_org_year_number"
+        ),
         CheckConstraint("period_number BETWEEN 1 AND 12", name="ck_accounting_period_number"),
         CheckConstraint("start_date <= end_date", name="ck_accounting_period_dates"),
         CheckConstraint("status IN ('open', 'closed')", name="ck_accounting_period_status"),
@@ -41,7 +43,9 @@ class AccountingPeriod(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open", server_default="open")
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="open", server_default="open"
+    )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_by: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
     reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
