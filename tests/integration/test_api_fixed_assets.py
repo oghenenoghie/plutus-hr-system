@@ -711,7 +711,7 @@ def test_depreciation_history_includes_postings_from_before_journals_were_linked
     # Depreciation as it was posted before journals carried their asset:
     # an unlinked manual journal whose lines say "Depreciation for <tag>",
     # plus the asset's own running total.
-    post_manual_journal_for_test(
+    legacy_journal_id = post_manual_journal_for_test(
         headers,
         description="Depreciation for FA-350",
         lines=[
@@ -745,7 +745,7 @@ def test_depreciation_history_includes_postings_from_before_journals_were_linked
         ("depreciation", 10_000_00, 10_000_00),
         ("depreciation", 10_000_00, 20_000_00),
     ]
-    assert history["events"][0]["journal_entry_id"] == legacy.json()[0]["journal_entry_id"]
+    assert history["events"][0]["journal_entry_id"] == str(legacy_journal_id)
     assert history["unexplained_minor"] == 5_000_00
 
 
