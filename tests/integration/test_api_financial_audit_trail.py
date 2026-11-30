@@ -192,7 +192,9 @@ def test_manual_journal_entry_is_audited() -> None:
 
     approver_email = "audit-ledger-approver@example.com"
     approver_id = create_account_with_membership(
-        claims.org_id, Role.ADMIN, email=approver_email
+        claims.org_id,
+        Role.ADMIN,
+        email=approver_email,
     )
     approver_tokens = login_with_mfa(approver_id, approver_email, Role.ADMIN)
     approved = client.post(
