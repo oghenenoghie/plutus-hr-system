@@ -242,7 +242,7 @@ def account_ledger(
     limit: int = 500,
 ):
     """Return a chronological account ledger with a brought-forward balance."""
-    from sqlalchemy import cast, func
+    from sqlalchemy import Date, cast, func
     from app.schemas.general_ledger import AccountLedgerLine, AccountLedgerOut
 
     if limit < 1 or limit > 1000:
@@ -256,7 +256,7 @@ def account_ledger(
     if account is None:
         raise ValueError("account not found")
 
-    effective_date = func.coalesce(JournalEntry.entry_date, cast(LedgerEntry.created_at, date))
+    effective_date = func.coalesce(JournalEntry.entry_date, cast(func.timezone('Africa/Lagos', LedgerEntry.created_at), Date))
     base = (
         select(
             LedgerEntry,
