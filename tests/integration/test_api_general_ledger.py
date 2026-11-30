@@ -1,4 +1,5 @@
 from app.models import Role
+from app.services.posting import today_lagos
 from tests.integration.api_helpers import (
     auth_headers,
     client,
@@ -24,76 +25,91 @@ def _seed_org_with_accounts(email: str) -> tuple[object, dict[str, str]]:
     return org_id, headers
 
 
-def test_unbalanced_journal_entry_is_rejected() -> None:
+def _manual_journal_payload(description: str = "manual journal") -> dict:
+    return {
+        "entry_date": today_lagos().isoformat(),
+        "description": description,
+        "lines": [
+            {"account_code": "cash", "debit_minor": 500_000},
+            {"account_code": "net_pay_payable", "credit_minor": 500_000},
+        ],
+    }
+
+
+def test_legacy_direct_journal_posting_is_disabled() -> None:
     _org_id, headers = _seed_org_with_accounts("gl-admin1@example.com")
-
     response = client.post(
         "/api/v1/general-ledger/journal-entries",
         headers=headers,
-        json={
-            "description": "opening balance",
-            "lines": [
-                {"account_code": "cash", "debit_minor": 100_000},
-                {"account_code": "payroll_expense_gross", "credit_minor": 50_000},
-            ],
-        },
+        json=_manual_journal_payload(),
     )
-    assert response.status_code == 400
-    assert "does not balance" in response.json()["detail"]
+    assert response.status_code == 409
+    assert "disabled" in response.json()["detail"]
 
 
-def test_journal_entry_with_unknown_account_is_rejected() -> None:
-    _org_id, headers = _seed_org_with_accounts("gl-admin2@example.com")
-
-    response = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "bad account",
-            "lines": [
-                {"account_code": "cash", "debit_minor": 10_000},
-                {"account_code": "does_not_exist", "credit_minor": 10_000},
-            ],
-        },
+def test_manual_journal_is_not_posted_until_a_different_account_approves() -> None:
+    org_id, maker_headers = _seed_org_with_accounts("gl-admin2@example.com")
+    submitted = client.post(
+        "/api/v1/general-ledger/journal-drafts",
+        headers=maker_headers,
+        json=_manual_journal_payload("owner capital injection"),
     )
-    assert response.status_code == 400
-    assert "unknown account code" in response.json()["detail"]
+    assert submitted.status_code == 201, submitted.text
+    draft = submitted.json()
+    assert draft["status"] == "pending"
+    assert draft["posted_journal_entry_id"] is None
 
+    before = client.get("/api/v1/general-ledger/entries", headers=maker_headers)
+    assert before.status_code == 200
+    assert before.json() == []
 
-def test_balanced_journal_entry_appears_in_entries_and_trial_balance() -> None:
-    _org_id, headers = _seed_org_with_accounts("gl-admin3@example.com")
-
-    posted = client.post(
-        "/api/v1/general-ledger/journal-entries",
-        headers=headers,
-        json={
-            "description": "owner capital injection",
-            "lines": [
-                {"account_code": "cash", "debit_minor": 500_000},
-                {"account_code": "net_pay_payable", "credit_minor": 500_000},
-            ],
-        },
+    self_approval = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft['id']}/approve",
+        headers=maker_headers,
+        json={},
     )
-    assert posted.status_code == 201, posted.text
-    lines = posted.json()
-    assert len(lines) == 2
-    assert {line["account_name"] for line in lines} == {"Cash and Bank", "Net Pay Payable"}
-    journal_entry_id = lines[0]["journal_entry_id"]
-    assert lines[1]["journal_entry_id"] == journal_entry_id
+    assert self_approval.status_code == 403
+    assert "maker" in self_approval.json()["detail"]
 
-    entries = client.get(
-        "/api/v1/general-ledger/entries", headers=headers, params={"account": "cash"}
+    approver_headers = _admin_headers(org_id, email="gl-approver2@example.com")
+    approved = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft['id']}/approve",
+        headers=approver_headers,
+        json={},
     )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "posted"
+    assert approved.json()["posted_journal_entry_id"]
+
+    after = client.get("/api/v1/general-ledger/entries", headers=approver_headers)
+    assert after.status_code == 200
+    assert len(after.json()) == 2
+    assert len({line["journal_entry_id"] for line in after.json()}) == 1
+
+
+def test_rejected_manual_journal_never_posts_to_the_ledger() -> None:
+    org_id, maker_headers = _seed_org_with_accounts("gl-admin3@example.com")
+    submitted = client.post(
+        "/api/v1/general-ledger/journal-drafts",
+        headers=maker_headers,
+        json=_manual_journal_payload("reject this journal"),
+    )
+    assert submitted.status_code == 201, submitted.text
+    draft_id = submitted.json()["id"]
+
+    approver_headers = _admin_headers(org_id, email="gl-approver3@example.com")
+    rejected = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft_id}/reject",
+        headers=approver_headers,
+        json={"comment": "Supporting document missing"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+    assert rejected.json()["posted_journal_entry_id"] is None
+
+    entries = client.get("/api/v1/general-ledger/entries", headers=approver_headers)
     assert entries.status_code == 200
-    assert len(entries.json()) == 1
-    assert entries.json()[0]["debit_minor"] == 500_000
-    assert entries.json()[0]["account_name"] == "Cash and Bank"
-
-    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
-    assert trial_balance.status_code == 200
-    by_account = {line["account"]: line for line in trial_balance.json()}
-    assert by_account["cash"]["balance_minor"] == 500_000
-    assert by_account["net_pay_payable"]["balance_minor"] == -500_000
+    assert entries.json() == []
 
 
 def test_manager_cannot_view_general_ledger() -> None:
