@@ -325,7 +325,9 @@ def test_bill_can_be_classified_by_an_expenditure_category() -> None:
 def test_bill_rejects_category_when_expense_account_does_not_match() -> None:
     headers, vendor_id = _setup("bill-category-mismatch@example.com")
     accounts = client.get("/api/v1/chart-of-accounts", headers=headers).json()
-    contractor_expense = next(account for account in accounts if account["code"] == "contractor_expense")
+    contractor_expense = next(
+        account for account in accounts if account["code"] == "contractor_expense"
+    )
     category = client.post(
         "/api/v1/accounting-categories",
         headers=headers,
