@@ -11,8 +11,13 @@ from app.domain.payroll.loans import (
     compute_equal_installments,
 )
 from app.models.employee import Employee
+from app.domain.accounting.posting_rules import PostingLine
+from app.models.journal_entry import JournalSourceType
 from app.models.loan import Loan, LoanStatus
+from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.payroll import active_loan
+from app.services.posting import post_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 class ActiveLoanExistsError(Exception):
@@ -72,4 +77,39 @@ def cancel_loan(db: Session, loan: Loan) -> Loan:
         raise ValueError(f"loan is {loan.status.value}, not active")
     loan.status = LoanStatus.CANCELLED
     db.add(loan)
+    return loan
+
+
+def disburse_loan(
+    db: Session,
+    loan: Loan,
+    *,
+    actor_account_id: uuid.UUID | None = None,
+) -> Loan:
+    """Record the cash transfer for an approved employee loan exactly once."""
+    if loan.status != LoanStatus.ACTIVE:
+        raise ValueError(f"loan is {loan.status.value}, not approved for disbursement")
+
+    seed_default_chart_of_accounts(db, org_id=loan.org_id)
+    receivable_code = resolve_default_posting_code(
+        db, org_id=loan.org_id, default_code="employee_loan_receivable"
+    )
+    cash_code = resolve_default_posting_code(
+        db, org_id=loan.org_id, default_code="cash"
+    )
+    post_journal(
+        db,
+        org_id=loan.org_id,
+        entry_date=today_lagos(),
+        source_type=JournalSourceType.LOAN_DISBURSEMENT,
+        source_id=loan.id,
+        source_event="loan.disbursed",
+        description=f"Employee loan disbursement — {loan.id}",
+        actor_account_id=actor_account_id,
+        lines=[
+            PostingLine(receivable_code, debit_minor=loan.principal_minor),
+            PostingLine(cash_code, credit_minor=loan.principal_minor),
+        ],
+    )
+    db.flush()
     return loan
