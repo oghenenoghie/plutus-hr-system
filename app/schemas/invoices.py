@@ -9,6 +9,7 @@ from app.models.invoice import InvoiceStatus
 
 class InvoiceCreate(BaseModel):
     customer_id: uuid.UUID
+    accounting_category_id: uuid.UUID | None = None
     # Left out or blank, the next number in the org's sequence (INV-0001, ...).
     invoice_number: str | None = None
     issue_date: date
@@ -28,6 +29,7 @@ class InvoiceOut(BaseModel):
     id: uuid.UUID
     org_id: uuid.UUID
     customer_id: uuid.UUID
+    accounting_category_id: uuid.UUID | None
     invoice_number: str
     issue_date: date
     due_date: date
