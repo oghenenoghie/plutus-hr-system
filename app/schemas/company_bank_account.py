@@ -25,6 +25,11 @@ class CompanyBankAccountOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class BankOpeningBalanceCreate(BaseModel):
+    amount_minor: int
+    opening_date: date
+
+
 class BankStatementLineCreate(BaseModel):
     statement_date: date
     description: str

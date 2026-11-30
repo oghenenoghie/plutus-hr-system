@@ -76,6 +76,32 @@ def test_register_bank_account_requires_asset_account() -> None:
     assert "not a known asset account" in response.json()["detail"]
 
 
+def test_bank_opening_balance_posts_to_ledger_once() -> None:
+    headers = _setup("bankrecon-opening-balance@example.com")
+    bank_account = _create_bank_account(headers)
+
+    opening = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/opening-balance",
+        headers=headers,
+        json={"amount_minor": 750_000_00, "opening_date": "2026-01-01"},
+    )
+    assert opening.status_code == 200, opening.text
+
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    assert trial_balance.status_code == 200, trial_balance.text
+    by_account = {row["account"]: row for row in trial_balance.json()}
+    assert by_account["cash"]["balance_minor"] == 750_000_00
+    assert by_account["opening_balance_equity"]["balance_minor"] == -750_000_00
+
+    repeated = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/opening-balance",
+        headers=headers,
+        json={"amount_minor": 750_000_00, "opening_date": "2026-01-01"},
+    )
+    assert repeated.status_code == 400
+    assert "already been posted" in repeated.json()["detail"]
+
+
 def test_create_bank_account_and_statement_line() -> None:
     headers = _setup("bankrecon-admin2@example.com")
     bank_account = _create_bank_account(headers)
