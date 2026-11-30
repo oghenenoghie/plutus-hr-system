@@ -17,7 +17,12 @@ from app.models.inventory import InventorySettings, InventoryStockMovement
 from app.models.inventory_documents import InventoryGoodsReceipt
 from app.models.ledger import LedgerEntry
 from app.services.posting import today_lagos
-from tests.integration.api_helpers import auth_headers, client, create_account_with_membership, login_with_mfa
+from tests.integration.api_helpers import (
+    auth_headers,
+    client,
+    create_account_with_membership,
+    login_with_mfa,
+)
 from tests.integration.inventory_helpers import (
     API,
     TODAY,
