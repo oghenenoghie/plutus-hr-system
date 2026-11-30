@@ -527,6 +527,11 @@ def dispose_fixed_asset(
         raise ValueError("proceeds_minor cannot be negative")
 
     cost_account, accumulated_account, _expense = ledger_accounts(asset)
+    resolved_cash_code = (
+        resolve_default_posting_code(db, org_id=asset.org_id, default_code="cash")
+        if cash_account_code == "cash"
+        else cash_account_code
+    )
     lines = [PostingLine(account=cost_account, credit_minor=asset.cost_minor)]
     if asset.accumulated_depreciation_minor > 0:
         lines.append(
@@ -537,7 +542,7 @@ def dispose_fixed_asset(
         )
     if proceeds_minor > 0:
         lines.append(
-            PostingLine(account=cash_account_code, debit_minor=proceeds_minor)
+            PostingLine(account=resolved_cash_code, debit_minor=proceeds_minor)
         )
 
     # Plug the gain or loss so the entry balances: book_value is what's
@@ -553,21 +558,6 @@ def dispose_fixed_asset(
             PostingLine(account="disposal_gain_loss", credit_minor=-shortfall)
         )
 
-    resolved_cash_code = (
-        resolve_default_posting_code(db, org_id=asset.org_id, default_code="cash")
-        if cash_account_code == "cash"
-        else cash_account_code
-    )
-    if proceeds_minor > 0:
-        lines = [
-            PostingLine(
-                account=resolved_cash_code,
-                debit_minor=proceeds_minor,
-            )
-            if line.account == cash_account_code
-            else line
-            for line in lines
-        ]
     post_journal(
         db,
         org_id=asset.org_id,
