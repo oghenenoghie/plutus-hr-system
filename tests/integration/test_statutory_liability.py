@@ -209,8 +209,6 @@ def test_mark_liability_filed_then_remitted() -> None:
         assert any(line.account == "nhf_payable" for line in remittance_lines)
         assert any(line.account == "cash" for line in remittance_lines)
 
-
-
 def test_annual_itf_liability_posts_expense_and_payable_once() -> None:
     org_id, _ = _make_org_and_employees(["Lagos"])
     with tenant_session(org_id, uuid.uuid4(), "admin") as db:
