@@ -1,4 +1,5 @@
 import uuid
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -7,6 +8,7 @@ from app.models.accounting_category import AccountingCategory
 from app.models.chart_account import AccountType, ChartAccount
 from app.schemas.accounting_categories import (
     AccountingCategoryCreate,
+    CategoryType,
     AccountingCategoryOut,
     AccountingCategoryUpdate,
 )
@@ -40,7 +42,7 @@ def _to_out(category: AccountingCategory, account: ChartAccount) -> AccountingCa
     return AccountingCategoryOut(
         id=category.id,
         org_id=category.org_id,
-        category_type=category.category_type,
+        category_type=cast(CategoryType, category.category_type),
         code=category.code,
         name=category.name,
         description=category.description,
