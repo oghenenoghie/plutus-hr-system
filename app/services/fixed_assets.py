@@ -25,14 +25,14 @@ from app.models.fixed_asset_transfer import FixedAssetTransfer
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.schemas.fixed_assets import FixedAssetDepreciationEvent, FixedAssetDepreciationHistory
-from app.schemas.general_ledger import JournalEntryLineCreate
 from app.services.chart_accounts import (
     OPENING_BALANCE_EQUITY_ACCOUNT,
     seed_lease_accounts,
     seed_opening_balance_equity_account,
+    seed_default_chart_of_accounts,
 )
-from app.services.general_ledger import post_manual_journal_entry
 from app.services.posting import lagos_date, post_journal, today_lagos
+from app.services.posting_account_mappings import resolve_default_posting_code
 
 # Depreciation journals are linked to their asset (source FIXED_ASSET), one
 # event per period: asset.depreciated:1, :2, ... The opening balance of an
@@ -102,6 +102,7 @@ def register_fixed_asset(
     depreciation_rate_ppm: int | None = None,
     lease_term_months: int | None = None,
     asset_category_id: uuid.UUID | None = None,
+    actor_account_id: uuid.UUID | None = None,
 ) -> FixedAsset:
     """Registers an asset and puts it on the books.
 
@@ -165,28 +166,6 @@ def register_fixed_asset(
             "opening_accumulated_depreciation_minor cannot exceed cost less salvage value"
         )
 
-    if acquisition_type == LEASED:
-        seed_lease_accounts(db, org_id=org_id)
-        post_manual_journal_entry(
-            db,
-            org_id=org_id,
-            description=f"Leased asset {asset_tag}: right of use and lease liability",
-            lines=[
-                JournalEntryLineCreate(account_code="right_of_use_assets", debit_minor=cost_minor),
-                JournalEntryLineCreate(account_code="lease_liability", credit_minor=cost_minor),
-            ],
-        )
-    elif not opening_balance:
-        post_manual_journal_entry(
-            db,
-            org_id=org_id,
-            description=f"Acquired fixed asset {asset_tag}",
-            lines=[
-                JournalEntryLineCreate(account_code="fixed_assets", debit_minor=cost_minor),
-                JournalEntryLineCreate(account_code=cash_account_code, credit_minor=cost_minor),
-            ],
-        )
-
     asset = FixedAsset(
         org_id=org_id,
         name=name,
@@ -206,6 +185,44 @@ def register_fixed_asset(
     )
     db.add(asset)
     db.flush()
+
+    seed_default_chart_of_accounts(db, org_id=org_id)
+    if acquisition_type == LEASED:
+        seed_lease_accounts(db, org_id=org_id)
+        post_journal(
+            db,
+            org_id=org_id,
+            entry_date=acquisition_date,
+            source_type=JournalSourceType.FIXED_ASSET,
+            source_id=asset.id,
+            source_event="asset.leased",
+            description=f"Leased asset {asset_tag}: right of use and lease liability",
+            actor_account_id=actor_account_id,
+            lines=[
+                PostingLine(account="right_of_use_assets", debit_minor=cost_minor),
+                PostingLine(account="lease_liability", credit_minor=cost_minor),
+            ],
+        )
+    elif not opening_balance:
+        resolved_cash_code = (
+            resolve_default_posting_code(db, org_id=org_id, default_code="cash")
+            if cash_account_code == "cash"
+            else cash_account_code
+        )
+        post_journal(
+            db,
+            org_id=org_id,
+            entry_date=acquisition_date,
+            source_type=JournalSourceType.FIXED_ASSET,
+            source_id=asset.id,
+            source_event="asset.acquired",
+            description=f"Acquired fixed asset {asset_tag}",
+            actor_account_id=actor_account_id,
+            lines=[
+                PostingLine(account="fixed_assets", debit_minor=cost_minor),
+                PostingLine(account=resolved_cash_code, credit_minor=cost_minor),
+            ],
+        )
 
     if opening_balance:
         if opening_funding_account is None:
@@ -234,6 +251,7 @@ def register_fixed_asset(
             source_id=asset.id,
             source_event=_OPENING_EVENT,
             description=f"Opening balance of fixed asset {asset_tag}",
+            actor_account_id=actor_account_id,
             lines=lines,
         )
 
@@ -501,6 +519,7 @@ def dispose_fixed_asset(
     *,
     proceeds_minor: int = 0,
     cash_account_code: str = "cash",
+    actor_account_id: uuid.UUID | None = None,
 ) -> FixedAsset:
     if asset.status != FixedAssetStatus.ACTIVE:
         raise ValueError("this asset has already been disposed")
@@ -508,17 +527,17 @@ def dispose_fixed_asset(
         raise ValueError("proceeds_minor cannot be negative")
 
     cost_account, accumulated_account, _expense = ledger_accounts(asset)
-    lines = [JournalEntryLineCreate(account_code=cost_account, credit_minor=asset.cost_minor)]
+    lines = [PostingLine(account=cost_account, credit_minor=asset.cost_minor)]
     if asset.accumulated_depreciation_minor > 0:
         lines.append(
-            JournalEntryLineCreate(
-                account_code=accumulated_account,
+            PostingLine(
+                account=accumulated_account,
                 debit_minor=asset.accumulated_depreciation_minor,
             )
         )
     if proceeds_minor > 0:
         lines.append(
-            JournalEntryLineCreate(account_code=cash_account_code, debit_minor=proceeds_minor)
+            PostingLine(account=cash_account_code, debit_minor=proceeds_minor)
         )
 
     # Plug the gain or loss so the entry balances: book_value is what's
@@ -527,17 +546,37 @@ def dispose_fixed_asset(
     shortfall = book_value - proceeds_minor
     if shortfall > 0:
         lines.append(
-            JournalEntryLineCreate(account_code="disposal_gain_loss", debit_minor=shortfall)
+            PostingLine(account="disposal_gain_loss", debit_minor=shortfall)
         )
     elif shortfall < 0:
         lines.append(
-            JournalEntryLineCreate(account_code="disposal_gain_loss", credit_minor=-shortfall)
+            PostingLine(account="disposal_gain_loss", credit_minor=-shortfall)
         )
 
-    post_manual_journal_entry(
+    resolved_cash_code = (
+        resolve_default_posting_code(db, org_id=asset.org_id, default_code="cash")
+        if cash_account_code == "cash"
+        else cash_account_code
+    )
+    if proceeds_minor > 0:
+        lines = [
+            PostingLine(
+                account=resolved_cash_code,
+                debit_minor=proceeds_minor,
+            )
+            if line.account == cash_account_code
+            else line
+            for line in lines
+        ]
+    post_journal(
         db,
         org_id=asset.org_id,
+        entry_date=today_lagos(),
+        source_type=JournalSourceType.FIXED_ASSET,
+        source_id=asset.id,
+        source_event="asset.disposed",
         description=f"Disposed fixed asset {asset.asset_tag}",
+        actor_account_id=actor_account_id,
         lines=lines,
     )
 
@@ -601,6 +640,7 @@ def revalue_fixed_asset(
     new_value_minor: int,
     revaluation_date: date,
     reason: str,
+    actor_account_id: uuid.UUID | None = None,
 ) -> FixedAsset:
     """Resets the asset's book value to new_value_minor: cost_minor becomes
     the new value, accumulated_depreciation_minor resets to zero, and
@@ -625,30 +665,34 @@ def revalue_fixed_asset(
 
     if difference > 0:
         lines = [
-            JournalEntryLineCreate(account_code="fixed_assets", debit_minor=difference),
-            JournalEntryLineCreate(account_code="revaluation_surplus", credit_minor=difference),
+            PostingLine(account="fixed_assets", debit_minor=difference),
+            PostingLine(account="revaluation_surplus", credit_minor=difference),
         ]
     else:
         lines = [
-            JournalEntryLineCreate(account_code="revaluation_loss", debit_minor=-difference),
-            JournalEntryLineCreate(account_code="fixed_assets", credit_minor=-difference),
+            PostingLine(account="revaluation_loss", debit_minor=-difference),
+            PostingLine(account="fixed_assets", credit_minor=-difference),
         ]
-    post_manual_journal_entry(
+    revaluation = FixedAssetRevaluation(
+        org_id=asset.org_id,
+        fixed_asset_id=asset.id,
+        revaluation_date=revaluation_date,
+        old_book_value_minor=old_book_value,
+        new_book_value_minor=new_value_minor,
+        reason=reason,
+    )
+    db.add(revaluation)
+    db.flush()
+    post_journal(
         db,
         org_id=asset.org_id,
+        entry_date=revaluation_date,
+        source_type=JournalSourceType.FIXED_ASSET,
+        source_id=asset.id,
+        source_event=f"asset.revalued:{revaluation.id}",
         description=f"Revaluation of fixed asset {asset.asset_tag}",
+        actor_account_id=actor_account_id,
         lines=lines,
-    )
-
-    db.add(
-        FixedAssetRevaluation(
-            org_id=asset.org_id,
-            fixed_asset_id=asset.id,
-            revaluation_date=revaluation_date,
-            old_book_value_minor=old_book_value,
-            new_book_value_minor=new_value_minor,
-            reason=reason,
-        )
     )
     asset.cost_minor = new_value_minor
     asset.accumulated_depreciation_minor = 0
