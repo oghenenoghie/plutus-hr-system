@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AccountingPeriodGenerate(BaseModel):
@@ -14,6 +14,8 @@ class AccountingPeriodReopen(BaseModel):
 
 
 class AccountingPeriodOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     org_id: uuid.UUID
     fiscal_year: int
