@@ -13,11 +13,21 @@ from app.models.approval import ApprovalRequestType
 from app.models.journal_entry import JournalSourceType
 from app.models.manual_journal_draft import ManualJournalDraft
 from app.schemas.approvals import DecisionBody
-from app.schemas.general_ledger import AccountLedgerOut, JournalEntryOut, LedgerEntryOut, TrialBalanceLine
+from app.schemas.general_ledger import (
+    AccountLedgerOut,
+    JournalEntryOut,
+    LedgerEntryOut,
+    TrialBalanceLine,
+)
 from app.schemas.manual_journals import ManualJournalDraftOut, ManualJournalSubmit
 from app.services import approvals
 from app.services.audit import record_audit_event
-from app.services.general_ledger import account_ledger, get_journal, list_ledger_entries, trial_balance
+from app.services.general_ledger import (
+    account_ledger,
+    get_journal,
+    list_ledger_entries,
+    trial_balance,
+)
 from app.services.posting import post_journal
 
 router = APIRouter(prefix="/general-ledger", tags=["accounting"])
