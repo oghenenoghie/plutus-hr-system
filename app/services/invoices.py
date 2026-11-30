@@ -11,6 +11,7 @@ from app.models.invoice import Invoice, InvoiceStatus
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.services.chart_accounts import seed_vat_accounts
+from app.services.accounting_categories import validate_category_for_document
 from app.services.credit_notes import total_credited
 from app.services.jurisdiction import organisation_country
 from app.services.posting import ensure_journal_header, post_journal, reverse_journal, today_lagos
@@ -60,6 +61,7 @@ def register_invoice(
     vat_treatment: VatTreatment | None = None,
     vat_rate_name: str | None = None,
     vat_rate_ppm: int | None = None,
+    accounting_category_id: uuid.UUID | None = None,
 ) -> Invoice:
     """amount_minor is the net amount; VAT is worked out on it at the rate
     the treatment gives (app.domain.accounting.vat) and stored with it."""
@@ -68,6 +70,14 @@ def register_invoice(
     if due_date < issue_date:
         raise ValueError("due_date cannot be before issue_date")
     _revenue_account_or_raise(db, org_id=org_id, code=revenue_account_code)
+    if accounting_category_id is not None:
+        validate_category_for_document(
+            db,
+            org_id=org_id,
+            category_id=accounting_category_id,
+            category_type="income",
+            account_code=revenue_account_code,
+        )
     rate_name, rate_ppm = resolve_vat(
         treatment=vat_treatment,
         country_code=organisation_country(db, org_id),
@@ -85,6 +95,7 @@ def register_invoice(
         issue_date=issue_date,
         due_date=due_date,
         revenue_account_code=revenue_account_code,
+        accounting_category_id=accounting_category_id,
         amount_minor=amount_minor,
         vat_treatment=vat_treatment.value if vat_treatment is not None else None,
         vat_rate_name=rate_name,
