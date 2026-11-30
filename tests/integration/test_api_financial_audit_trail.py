@@ -3,6 +3,7 @@ General Ledger, Fixed Assets and Bank Reconciliation records an audit
 event — these modules previously logged nothing at all, unlike the
 payroll-adjacent ones (expenses, loans, pay runs, ...)."""
 
+from app.core.security import decode_token
 from app.models import Role
 from tests.integration.api_helpers import (
     auth_headers,
@@ -174,10 +175,12 @@ def test_budget_lifecycle_is_audited() -> None:
 
 def test_manual_journal_entry_is_audited() -> None:
     headers = _setup("audit-ledger-admin@example.com")
-    posted = client.post(
-        "/api/v1/general-ledger/journal-entries",
+    claims = decode_token(headers["Authorization"].removeprefix("Bearer "), expected_type="access")
+    draft = client.post(
+        "/api/v1/general-ledger/journal-drafts",
         headers=headers,
         json={
+            "entry_date": "2026-11-30",
             "description": "Manual correction",
             "lines": [
                 {"account_code": "contractor_expense", "debit_minor": 10_000_00},
@@ -185,14 +188,30 @@ def test_manual_journal_entry_is_audited() -> None:
             ],
         },
     )
-    assert posted.status_code == 201, posted.text
+    assert draft.status_code == 201, draft.text
+
+    approver_email = "audit-ledger-approver@example.com"
+    approver_id = create_account_with_membership(
+        claims.org_id, Role.ADMIN, email=approver_email
+    )
+    approver_tokens = login_with_mfa(approver_id, approver_email, Role.ADMIN)
+    approved = client.post(
+        f"/api/v1/general-ledger/journal-drafts/{draft.json()['id']}/approve",
+        headers=auth_headers(approver_tokens["access_token"]),
+        json={},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "posted"
 
     entries = client.get(
-        "/api/v1/audit-log", headers=headers, params={"entity_type": "ledger_entry"}
+        "/api/v1/audit-log",
+        headers=headers,
+        params={"entity_type": "manual_journal_draft"},
     ).json()
-    assert len(entries) == 1
-    assert entries[0]["action"] == "ledger_entry.create"
-    assert entries[0]["event_metadata"]["line_count"] == 2
+    assert [entry["action"] for entry in entries] == [
+        "manual_journal.approve",
+        "manual_journal.submit",
+    ]
 
 
 def test_fixed_asset_lifecycle_is_audited() -> None:
