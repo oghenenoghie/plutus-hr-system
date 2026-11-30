@@ -43,6 +43,15 @@ def generate_periods(
             end_date=end_date,
             status="open",
         )
+        overlapping = db.scalar(
+            select(AccountingPeriod.id).where(
+                AccountingPeriod.org_id == org_id,
+                AccountingPeriod.start_date <= end_date,
+                AccountingPeriod.end_date >= start_date,
+            )
+        )
+        if overlapping is not None:
+            raise ValueError("generated accounting periods overlap an existing period")
         db.add(period)
         periods.append(period)
     db.flush()
