@@ -28,6 +28,7 @@ from app.services.payroll import (
 from app.services.posting import post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
 from app.services.simulation import SimulationInput, simulate_payslip
+from app.services.statutory_liability import liability_label
 
 
 # A gross swing at or above this fraction of the previous locked run's
