@@ -242,7 +242,7 @@ def account_ledger(
     from_date: date | None = None,
     to_date: date | None = None,
     limit: int = 500,
-):
+) -> AccountLedgerOut:
     """Return a chronological account ledger with a brought-forward balance."""
     if limit < 1 or limit > 1000:
         raise ValueError("limit must be between 1 and 1000")
