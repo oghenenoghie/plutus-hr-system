@@ -8,13 +8,13 @@ from app.models.bank_statement_line_allocation import BankStatementLineAllocatio
 from app.models.chart_account import ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.ledger import LedgerEntry
-from app.services.accounting_period_management import enforce_period_open
 from app.schemas.company_bank_account import (
     BankStatementLineCreate,
     BankStatementLineOut,
     ReconciliationSummaryOut,
 )
 from app.schemas.general_ledger import LedgerEntryOut
+from app.services.accounting_period_management import enforce_period_open
 
 
 def create_statement_line(
