@@ -59,6 +59,7 @@ def mark_invoice_paid(
     category: str,
     payment_date: date,
     rules: RuleVersion,
+    cash_account_code: str | None = None,
     actor_account_id: uuid.UUID | None = None,
 ) -> tuple[ContractorInvoice, WhtPayment]:
     """Paying an invoice records the actual withholding-tax payment for its
@@ -78,6 +79,7 @@ def mark_invoice_paid(
         gross_amount_minor=invoice.amount_minor,
         payment_date=payment_date,
         rules=rules,
+        cash_account_code=cash_account_code,
         actor_account_id=actor_account_id,
     )
     invoice.status = ContractorInvoiceStatus.PAID
