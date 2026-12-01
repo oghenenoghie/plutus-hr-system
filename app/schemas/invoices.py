@@ -27,6 +27,7 @@ class InvoiceCreate(BaseModel):
 
 class InvoicePaymentRequest(BaseModel):
     cash_account_code: str = Field(default="cash", min_length=1, max_length=64)
+    amount_minor: int | None = Field(default=None, gt=0)
 
 
 class InvoiceOut(BaseModel):
@@ -44,6 +45,8 @@ class InvoiceOut(BaseModel):
     vat_rate_ppm: int
     vat_minor: int
     total_minor: int  # what the customer owes: amount plus VAT
+    amount_paid_minor: int
+    balance_due_minor: int
     description: str | None
     status: InvoiceStatus
     paid_at: datetime | None
