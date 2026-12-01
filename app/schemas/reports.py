@@ -38,6 +38,16 @@ class VendorStatementLineOut(BaseModel):
     running_balance_minor: int
 
 
+class CustomerStatementTransactionOut(BaseModel):
+    transaction_type: str
+    transaction_date: date
+    reference: str
+    description: str
+    debit_minor: int
+    credit_minor: int
+    balance_minor: int
+
+
 class CustomerStatementLineOut(BaseModel):
     invoice_id: uuid.UUID
     invoice_number: str
@@ -47,6 +57,7 @@ class CustomerStatementLineOut(BaseModel):
     balance_due_minor: int
     status: InvoiceStatus
     running_balance_minor: int
+    transactions: list[CustomerStatementTransactionOut]
 
 
 class EmailStatementRequest(BaseModel):
