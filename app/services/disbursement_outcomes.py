@@ -54,8 +54,6 @@ def latest_disbursement_status(
         .limit(1)
     )
 
-
-
 def list_pay_run_disbursement_status(
     db: Session, *, pay_run_id: uuid.UUID
 ) -> list[dict[str, object]]:
