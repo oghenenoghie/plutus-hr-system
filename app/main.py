@@ -35,6 +35,7 @@ from app.api.v1.credit_notes import router as credit_notes_router
 from app.api.v1.customers import router as customers_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.departments import router as departments_router
+from app.api.v1.direct_expenditures import router as direct_expenditures_router
 from app.api.v1.disciplinary_cases import router as disciplinary_cases_router
 from app.api.v1.document_generation import router as document_generation_router
 from app.api.v1.employee_checklists import router as employee_checklists_router
