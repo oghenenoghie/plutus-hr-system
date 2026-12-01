@@ -274,7 +274,8 @@ def _customer_invoice_transactions(
     if (from_date is None or invoice.issue_date >= from_date) and (
         to_date is None or invoice.issue_date <= to_date
     ):
-        events.append((
+        events.append(
+            (
             invoice.issue_date,
             0,
             CustomerStatementTransaction(
@@ -286,7 +287,8 @@ def _customer_invoice_transactions(
                 credit_minor=0,
                 balance_minor=0,
             ),
-        ))
+            )
+        )
 
     credit_query = select(CreditNote).where(CreditNote.invoice_id == invoice.id)
     if to_date is not None:
@@ -294,7 +296,8 @@ def _customer_invoice_transactions(
     for credit in db.scalars(credit_query.order_by(CreditNote.issue_date, CreditNote.created_at)):
         if from_date is not None and credit.issue_date < from_date:
             continue
-        events.append((
+        events.append(
+            (
             credit.issue_date,
             1,
             CustomerStatementTransaction(
@@ -306,11 +309,13 @@ def _customer_invoice_transactions(
                 credit_minor=credit.amount_minor,
                 balance_minor=0,
             ),
-        ))
+            )
+        )
 
     for receipt in invoice_receipts(db, invoice, through_date=to_date):
         if from_date is None or receipt["payment_date"] >= from_date:
-            events.append((
+            events.append(
+            (
                 receipt["payment_date"],
                 2,
                 CustomerStatementTransaction(
@@ -322,11 +327,13 @@ def _customer_invoice_transactions(
                     credit_minor=receipt["amount_minor"],
                     balance_minor=0,
                 ),
-            ))
+                )
+        )
         if receipt["reversed"] and receipt["reversal_id"] is not None:
             reversal = db.get(JournalEntry, receipt["reversal_id"])
             if reversal is not None and (from_date is None or reversal.entry_date >= from_date):
-                events.append((
+                events.append(
+            (
                     reversal.entry_date,
                     3,
                     CustomerStatementTransaction(
@@ -338,7 +345,8 @@ def _customer_invoice_transactions(
                         credit_minor=0,
                         balance_minor=0,
                     ),
-                ))
+                    )
+        )
 
     events.sort(key=lambda item: (item[0], item[1], item[2].reference))
     balance = 0
