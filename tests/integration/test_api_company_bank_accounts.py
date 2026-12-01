@@ -1,3 +1,6 @@
+from io import BytesIO
+from zipfile import ZipFile
+
 from app.models import Role
 from tests.integration.api_helpers import (
     auth_headers,
@@ -447,3 +450,43 @@ def test_import_rejects_unsupported_statement_file() -> None:
     )
     assert response.status_code == 400
     assert "unsupported file type" in response.json()["detail"]
+
+
+
+def test_import_xlsx_bank_statement() -> None:
+    headers = _setup("bankrecon-xlsx-import@example.com")
+    bank_account = _create_bank_account(headers)
+    workbook = BytesIO()
+    sheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+      <sheetData>
+        <row r="1">
+          <c r="A1" t="inlineStr"><is><t>date</t></is></c>
+          <c r="B1" t="inlineStr"><is><t>description</t></is></c>
+          <c r="C1" t="inlineStr"><is><t>amount</t></is></c>
+        </row>
+        <row r="2">
+          <c r="A2" t="inlineStr"><is><t>2026-10-05</t></is></c>
+          <c r="B2" t="inlineStr"><is><t>Excel customer deposit</t></is></c>
+          <c r="C2"><v>340.75</v></c>
+        </row>
+      </sheetData>
+    </worksheet>"""
+    with ZipFile(workbook, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", sheet)
+
+    response = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={
+            "file": (
+                "statement.xlsx",
+                workbook.getvalue(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["imported"] == 1
+    assert response.json()["lines"][0]["amount_minor"] == 34075
+    assert response.json()["lines"][0]["description"] == "Excel customer deposit"
