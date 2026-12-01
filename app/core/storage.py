@@ -138,3 +138,9 @@ def document_object_key(
     org_id: uuid.UUID, employee_id: uuid.UUID, document_id: uuid.UUID, file_name: str
 ) -> str:
     return f"employee-documents/{org_id}/{employee_id}/{document_id}/{file_name}"
+
+
+def bill_attachment_object_key(
+    org_id: uuid.UUID, bill_id: uuid.UUID, attachment_id: uuid.UUID, file_name: str
+) -> str:
+    return f"bill-attachments/{org_id}/{bill_id}/{attachment_id}/{file_name}"
