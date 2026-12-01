@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 from app.domain.aging import AgingBucket
 from app.models.bill import BillStatus
@@ -39,6 +39,8 @@ class VendorStatementLineOut(BaseModel):
 
 
 class CustomerStatementTransactionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     transaction_type: str
     transaction_date: date
     reference: str
