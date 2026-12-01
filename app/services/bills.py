@@ -287,9 +287,38 @@ def void_bill(db: Session, bill: Bill, *, actor_account_id: uuid.UUID | None = N
         db.add(bill)
         db.flush()
         return bill
+    if bill.status in (BillStatus.PARTIALLY_PAID, BillStatus.PAID):
+        # Reverse every still-active payment first. The original payment
+        # journals and their compensating entries remain immutable in the
+        # audit trail; only then can the bill approval journal be reversed.
+        original_payments = list(
+            db.scalars(
+                select(BillPayment)
+                .where(BillPayment.bill_id == bill.id, BillPayment.reversal_of_id.is_(None))
+                .order_by(BillPayment.created_at.desc(), BillPayment.id.desc())
+            )
+        )
+        for payment in original_payments:
+            already_reversed = db.scalar(
+                select(BillPayment.id).where(BillPayment.reversal_of_id == payment.id)
+            )
+            if already_reversed is None:
+                reverse_bill_payment(
+                    db,
+                    bill,
+                    payment,
+                    reason=f"Cancellation of vendor bill {bill.bill_number}",
+                    actor_account_id=actor_account_id,
+                )
+        if bill.paid_minor != 0:
+            raise ValueError(
+                "the bill's recorded payment balance could not be fully reversed; "
+                "review its payment history before cancelling"
+            )
     if bill.status != BillStatus.APPROVED:
         raise ValueError(
-            f"only a draft or approved bill can be voided (this bill is {bill.status.value})"
+            f"only a draft, approved, partially paid or paid bill can be voided "
+            f"(this bill is {bill.status.value})"
         )
     approval_description = f"Bill {bill.bill_number} approved"
     journal_id = db.scalar(
