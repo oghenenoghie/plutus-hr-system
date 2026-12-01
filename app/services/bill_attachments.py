@@ -83,7 +83,9 @@ def bill_attachment_url(attachment: BillAttachment, *, base_url: str) -> str:
     )
 
 
-def list_bill_attachments(db: Session, *, org_id: uuid.UUID, bill_id: uuid.UUID) -> list[BillAttachment]:
+def list_bill_attachments(
+    db: Session, *, org_id: uuid.UUID, bill_id: uuid.UUID
+) -> list[BillAttachment]:
     return list(
         db.scalars(
             select(BillAttachment)
