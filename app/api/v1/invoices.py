@@ -16,14 +16,19 @@ from app.schemas.invoices import (
     EmailInvoiceRequest,
     InvoiceCreate,
     InvoiceOut,
-    InvoicePaymentRequest,\n    InvoiceReceiptRequest,\n    InvoiceReceiptReversalRequest,
+    InvoicePaymentRequest,
+    InvoiceReceiptRequest,
+    InvoiceReceiptReversalRequest,
     NextInvoiceNumberOut,
     VatOptionsOut,
 )
 from app.services.audit import record_audit_event
 from app.services.document_email import email_invoice_pdf
 from app.services.invoice_pdf import render_invoice_pdf
-from app.services.customer_invoice_payments import (\n    invoice_balance, invoice_receipts, record_invoice_receipt, reverse_invoice_receipt,\n)\nfrom app.services.invoices import (
+from app.services.customer_invoice_payments import (
+    invoice_balance, invoice_receipts, record_invoice_receipt, reverse_invoice_receipt,
+)
+from app.services.invoices import (
     next_invoice_number,
     record_invoice_payment,
     register_invoice,
