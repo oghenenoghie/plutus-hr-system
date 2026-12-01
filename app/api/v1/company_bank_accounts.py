@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from app.services.bank_reconciliation import (
     reconciliation_summary,
     unmatch_line,
 )
+from app.services.bank_reconciliation_report import build_reconciliation_csv
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
     post_bank_opening_balance,
@@ -129,13 +130,24 @@ def create_line(
     bank_account_id: uuid.UUID,
     body: BankStatementLineCreate,
     db: Session = Depends(get_tenant_db),
-    _claims: TokenClaims = Depends(_MANAGE),
+    claims: TokenClaims = Depends(_MANAGE),
 ) -> BankStatementLine:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     try:
-        return create_statement_line(db, bank_account, body)
+        line = create_statement_line(db, bank_account, body)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.statement_line_created",
+        entity_type="bank_statement_line",
+        entity_id=line.id,
+        metadata={"bank_account_id": str(bank_account.id), "amount_minor": line.amount_minor},
+    )
+    return line
 
 
 @router.get("/{bank_account_id}/statement-lines", response_model=list[BankStatementLineOut])
@@ -156,12 +168,12 @@ def match(
     line_id: uuid.UUID,
     body: BankStatementLineMatch,
     db: Session = Depends(get_tenant_db),
-    _claims: TokenClaims = Depends(_MANAGE),
+    claims: TokenClaims = Depends(_MANAGE),
 ) -> BankStatementLine:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     line = _get_statement_line_or_404(db, bank_account, line_id)
     try:
-        return match_line(db, line, bank_account, ledger_entry_id=body.ledger_entry_id)
+        matched = match_line(db, line, bank_account, ledger_entry_id=body.ledger_entry_id)
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
@@ -170,6 +182,17 @@ def match(
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.statement_line_matched",
+        entity_type="bank_statement_line",
+        entity_id=matched.id,
+        metadata={"ledger_entry_id": str(body.ledger_entry_id)},
+    )
+    return matched
 
 
 @router.post(
@@ -179,11 +202,26 @@ def unmatch(
     bank_account_id: uuid.UUID,
     line_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
-    _claims: TokenClaims = Depends(_MANAGE),
+    claims: TokenClaims = Depends(_MANAGE),
 ) -> BankStatementLine:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     line = _get_statement_line_or_404(db, bank_account, line_id)
-    return unmatch_line(db, line)
+    previous_ledger_entry_id = line.matched_ledger_entry_id
+    try:
+        result = unmatch_line(db, line)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.statement_line_unmatched",
+        entity_type="bank_statement_line",
+        entity_id=result.id,
+        metadata={"previous_ledger_entry_id": str(previous_ledger_entry_id)},
+    )
+    return result
 
 
 @router.get("/{bank_account_id}/reconciliation", response_model=ReconciliationSummaryOut)
@@ -194,3 +232,29 @@ def get_reconciliation(
 ) -> ReconciliationSummaryOut:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     return reconciliation_summary(db, bank_account)
+
+
+@router.get("/{bank_account_id}/reconciliation/export")
+def export_reconciliation(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> Response:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    report = build_reconciliation_csv(db, bank_account)
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.report_exported",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata={"format": "csv"},
+    )
+    filename = f"bank-reconciliation-{bank_account.id}.csv"
+    return Response(
+        content=report,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
