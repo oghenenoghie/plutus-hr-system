@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_tenant_db, require_roles
 from app.core.security import TokenClaims
+from app.models.company_bank_account import CompanyBankAccount
 from app.models.contractor import Contractor
 from app.models.contractor_invoice import ContractorInvoice
 from app.models.membership import Role
@@ -249,6 +250,15 @@ def pay_contractor_invoice(
     contractor = _get_contractor_or_404(db, contractor_id)
     invoice = _get_invoice_or_404(db, contractor_id, invoice_id)
     rules = rules_for_organisation(db, claims.org_id, body.payment_date)
+    cash_account_code = None
+    if body.company_bank_account_id is not None:
+        bank_account = db.get(CompanyBankAccount, body.company_bank_account_id)
+        if bank_account is None or bank_account.org_id != claims.org_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="company bank account not found in this organisation",
+            )
+        cash_account_code = bank_account.chart_account_code
     try:
         invoice, payment = mark_invoice_paid(
             db,
@@ -258,6 +268,7 @@ def pay_contractor_invoice(
             category=body.category,
             payment_date=body.payment_date,
             rules=rules,
+            cash_account_code=cash_account_code,
             actor_account_id=claims.account_id,
         )
     except (InvoiceStateError, MissingContractorTinError, ValueError) as exc:

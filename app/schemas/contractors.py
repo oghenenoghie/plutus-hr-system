@@ -58,6 +58,7 @@ class ContractorInvoiceCreate(BaseModel):
 class ContractorInvoicePayRequest(BaseModel):
     category: str
     payment_date: date
+    company_bank_account_id: uuid.UUID | None = None
 
 
 class ContractorInvoiceOut(BaseModel):
