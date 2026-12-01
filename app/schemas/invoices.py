@@ -25,6 +25,10 @@ class InvoiceCreate(BaseModel):
     vat_rate_ppm: int | None = Field(default=None, ge=0, le=1_000_000)
 
 
+class InvoicePaymentRequest(BaseModel):
+    cash_account_code: str = Field(default="cash", min_length=1, max_length=64)
+
+
 class InvoiceOut(BaseModel):
     id: uuid.UUID
     org_id: uuid.UUID
