@@ -66,3 +66,26 @@ class BankStatementImportResult(BaseModel):
     imported: int
     duplicates: int
     lines: list[BankStatementLineOut]
+
+
+class BankReconciliationSessionCreate(BaseModel):
+    statement_start_date: date
+    statement_end_date: date
+    opening_balance_minor: int
+    closing_balance_minor: int
+
+
+class BankReconciliationSessionOut(BaseModel):
+    id: uuid.UUID
+    org_id: uuid.UUID
+    bank_account_id: uuid.UUID
+    statement_start_date: date
+    statement_end_date: date
+    opening_balance_minor: int
+    closing_balance_minor: int
+    status: str
+    completed_at: datetime | None
+    completed_by: uuid.UUID | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
