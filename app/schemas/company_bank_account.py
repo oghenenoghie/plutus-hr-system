@@ -89,3 +89,43 @@ class BankReconciliationSessionOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class BankReconciliationAdjustmentCreate(BaseModel):
+    statement_date: date
+    amount_minor: int
+    offset_account_code: str
+    reason: str
+
+
+class BankReconciliationAdjustmentOut(BaseModel):
+    id: uuid.UUID
+    org_id: uuid.UUID
+    session_id: uuid.UUID
+    bank_account_id: uuid.UUID
+    journal_entry_id: uuid.UUID
+    statement_date: date
+    amount_minor: int
+    offset_account_code: str
+    reason: str
+    created_by: uuid.UUID | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class BankReconciliationAdjustmentReverse(BaseModel):
+    reversal_date: date
+    reason: str
+
+
+class BankReconciliationAdjustmentReversalOut(BaseModel):
+    id: uuid.UUID
+    org_id: uuid.UUID
+    adjustment_id: uuid.UUID
+    reversal_journal_entry_id: uuid.UUID
+    reversal_reason: str
+    created_by: uuid.UUID | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
