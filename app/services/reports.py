@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.domain.aging import AgingBucket, bucket_for
 from app.models.bill import Bill, BillStatus
-from app.models.credit_note import CreditNote
 from app.models.customer import Customer
 from app.models.department import Department
 from app.models.employee import Employee
@@ -15,6 +14,7 @@ from app.models.invoice import Invoice, InvoiceStatus
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payslip import Payslip
 from app.models.vendor import Vendor
+from app.services.customer_invoice_payments import invoice_balance
 
 
 @dataclass(frozen=True)
@@ -145,39 +145,28 @@ def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[Agin
     ap_aging_report); of those, any amount already returned to the
     customer via a CreditNote no longer counts as outstanding, and an
     invoice fully credited drops out of the report entirely."""
-    credited_by_invoice: dict[uuid.UUID, int] = {
-        invoice_id: int(total)
-        for invoice_id, total in db.execute(
-            select(
-                CreditNote.invoice_id, func.coalesce(func.sum(CreditNote.amount_minor), 0)
-            ).group_by(CreditNote.invoice_id)
-        ).all()
-    }
     rows = db.execute(
-        select(
-            Invoice.id,
-            Customer.name,
-            Invoice.invoice_number,
-            Invoice.due_date,
-            Invoice.total_minor,
-        )
+        select(Invoice, Customer.name)
         .join(Customer, Invoice.customer_id == Customer.id)
-        .where(Invoice.org_id == org_id, Invoice.status == InvoiceStatus.SENT)
+        .where(
+            Invoice.org_id == org_id,
+            Invoice.status.in_((InvoiceStatus.SENT, InvoiceStatus.PAID)),
+        )
         .order_by(Invoice.due_date)
     ).all()
     lines = []
-    for invoice_id, customer_name, invoice_number, due_date, amount_minor in rows:
-        remaining = amount_minor - int(credited_by_invoice.get(invoice_id, 0))
+    for invoice, customer_name in rows:
+        _, remaining = invoice_balance(db, invoice, as_of=as_of)
         if remaining <= 0:
             continue
         lines.append(
             AgingLine(
-                entity_id=invoice_id,
+                entity_id=invoice.id,
                 counterparty_name=customer_name,
-                reference_number=invoice_number,
-                due_date=due_date,
+                reference_number=invoice.invoice_number,
+                due_date=invoice.due_date,
                 amount_minor=remaining,
-                bucket=bucket_for(due_date, as_of),
+                bucket=bucket_for(invoice.due_date, as_of),
             )
         )
     return lines
@@ -253,6 +242,8 @@ class CustomerStatementLine:
     invoice_number: str
     issue_date: date
     amount_minor: int
+    amount_received_minor: int
+    balance_due_minor: int
     status: InvoiceStatus
     running_balance_minor: int
 
@@ -265,14 +256,6 @@ def customer_statement(
     from_date: date | None = None,
     to_date: date | None = None,
 ) -> list[CustomerStatementLine]:
-    credited_by_invoice: dict[uuid.UUID, int] = {
-        invoice_id: int(total)
-        for invoice_id, total in db.execute(
-            select(
-                CreditNote.invoice_id, func.coalesce(func.sum(CreditNote.amount_minor), 0)
-            ).group_by(CreditNote.invoice_id)
-        ).all()
-    }
 
     query = (
         select(
@@ -295,14 +278,23 @@ def customer_statement(
     for invoice_id, invoice_number, issue_date, amount_minor, invoice_status in db.execute(
         query
     ).all():
-        if invoice_status == InvoiceStatus.SENT:
-            running_balance += amount_minor - int(credited_by_invoice.get(invoice_id, 0))
+        invoice = db.get(Invoice, invoice_id)
+        if invoice is None:
+            continue
+        received, balance_due = (
+            invoice_balance(db, invoice, as_of=to_date)
+            if invoice_status in (InvoiceStatus.SENT, InvoiceStatus.PAID)
+            else (0, 0)
+        )
+        running_balance += balance_due
         lines.append(
             CustomerStatementLine(
                 invoice_id=invoice_id,
                 invoice_number=invoice_number,
                 issue_date=issue_date,
                 amount_minor=amount_minor,
+                amount_received_minor=received,
+                balance_due_minor=balance_due,
                 status=invoice_status,
                 running_balance_minor=running_balance,
             )
