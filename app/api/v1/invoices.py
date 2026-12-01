@@ -294,8 +294,10 @@ def receive_invoice_payment(
     )
     received, outstanding = invoice_balance(db, invoice)
     return {
-        "payment_id": str(journal.id), "amount_minor": body.amount_minor,
-        "amount_received_minor": received, "balance_due_minor": outstanding,
+        "payment_id": str(journal.id),
+        "amount_minor": body.amount_minor,
+        "amount_received_minor": received,
+        "balance_due_minor": outstanding,
         "invoice_status": invoice.status.value,
     }
 
@@ -311,7 +313,10 @@ def reverse_invoice_payment(
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         reversal = reverse_invoice_receipt(
-            db, invoice, payment_id=payment_id, reason=body.reason,
+            db,
+            invoice,
+            payment_id=payment_id,
+            reason=body.reason,
             actor_account_id=claims.account_id,
         )
     except ValueError as exc:
@@ -332,6 +337,8 @@ def reverse_invoice_payment(
     )
     received, outstanding = invoice_balance(db, invoice)
     return {
-        "reversal_id": str(reversal.id), "amount_received_minor": received,
-        "balance_due_minor": outstanding, "invoice_status": invoice.status.value,
+        "reversal_id": str(reversal.id),
+        "amount_received_minor": received,
+        "balance_due_minor": outstanding,
+        "invoice_status": invoice.status.value,
     }
