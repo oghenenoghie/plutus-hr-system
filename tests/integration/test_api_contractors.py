@@ -245,10 +245,40 @@ def test_invoice_lifecycle_from_draft_to_paid_creates_wht_payment() -> None:
     )
     assert resubmit.status_code == 400
 
+    # The invoice payment must use the selected company bank account.
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
+    bank_account = client.post(
+        "/api/v1/company-bank-accounts",
+        headers=headers,
+        json={
+            "bank_name": "Test Commercial Bank",
+            "account_number": "0123456789",
+            "account_name": "Plutus Operating Account",
+            "chart_account_code": "cash",
+        },
+    )
+    assert bank_account.status_code == 201, bank_account.text
+
+    wrong_bank = client.post(
+        f"/api/v1/contractors/{contractor_id}/invoices/{invoice_id}/pay",
+        headers=headers,
+        json={
+            "category": "services",
+            "payment_date": "2026-01-15",
+            "company_bank_account_id": "00000000-0000-0000-0000-000000000001",
+        },
+    )
+    assert wrong_bank.status_code == 400
+
     paid = client.post(
         f"/api/v1/contractors/{contractor_id}/invoices/{invoice_id}/pay",
         headers=headers,
-        json={"category": "services", "payment_date": "2026-01-15"},
+        json={
+            "category": "services",
+            "payment_date": "2026-01-15",
+            "company_bank_account_id": bank_account.json()["id"],
+        },
     )
     assert paid.status_code == 200, paid.text
     paid_body = paid.json()
