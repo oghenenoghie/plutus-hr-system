@@ -44,9 +44,7 @@ def build_reconciliation_csv(db: Session, bank_account: CompanyBankAccount) -> s
     for allocation in allocations:
         allocations_by_line.setdefault(allocation.statement_line_id, []).append(allocation)
     for line in lines:
-        matched_ids = [
-            str(item.ledger_entry_id) for item in allocations_by_line.get(line.id, [])
-        ]
+        matched_ids = [str(item.ledger_entry_id) for item in allocations_by_line.get(line.id, [])]
         if not matched_ids and line.matched_ledger_entry_id is not None:
             matched_ids = [str(line.matched_ledger_entry_id)]
         writer.writerow(
