@@ -293,10 +293,8 @@ def _customer_invoice_transactions(
     credit_query = select(CreditNote).where(CreditNote.invoice_id == invoice.id)
     if to_date is not None:
         credit_query = credit_query.where(CreditNote.issue_date <= to_date)
-    credit_notes = db.scalars(
-        credit_query.order_by(CreditNote.issue_date, CreditNote.created_at)
-    )
-    for credit in credit_notes:
+    credit_query = credit_query.order_by(CreditNote.issue_date, CreditNote.created_at)
+    for credit in db.scalars(credit_query):
         if from_date is not None and credit.issue_date < from_date:
             continue
         events.append(
