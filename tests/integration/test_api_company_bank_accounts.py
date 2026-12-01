@@ -564,3 +564,46 @@ def test_split_match_rejects_non_exact_total_and_unmatch_releases_allocations() 
     )
     assert len(summary.json()["unmatched_statement_lines"]) == 1
     assert len(summary.json()["unmatched_ledger_entries"]) == 3
+
+
+def test_closed_accounting_period_blocks_statement_changes_and_imports() -> None:
+    headers = _setup("bankrecon-closed-period@example.com")
+    bank_account = _create_bank_account(headers)
+    generated = client.post(
+        "/api/v1/accounting-periods/generate",
+        headers=headers,
+        json={"fiscal_year": 2026, "start_month": 1},
+    )
+    assert generated.status_code == 201, generated.text
+    september = next(period for period in generated.json() if period["period_number"] == 9)
+    closed = client.post(
+        f"/api/v1/accounting-periods/{september['id']}/close",
+        headers=headers,
+    )
+    assert closed.status_code == 200, closed.text
+
+    blocked_line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-09-03",
+            "description": "Late September deposit",
+            "amount_minor": 100_000_00,
+        },
+    )
+    assert blocked_line.status_code == 400
+    assert "closed accounting period" in blocked_line.json()["detail"]
+
+    blocked_import = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={
+            "file": (
+                "september.csv",
+                "date,description,amount\\n2026-09-03,Late deposit,1000.00\\n",
+                "text/csv",
+            )
+        },
+    )
+    assert blocked_import.status_code == 400
+    assert "closed accounting period" in blocked_import.json()["detail"]
