@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, datetime
 
 from app.models import Role
 from tests.integration.api_helpers import (
@@ -215,7 +215,7 @@ def test_statement_import_is_idempotent_and_auto_match_is_conservative() -> None
         json={
             "vendor_id": vendor_id,
             "bill_number": "AUTO-RECON-1",
-            "bill_date": date.today().isoformat(),
+            "bill_date": datetime.now(UTC).date().isoformat(),
             "due_date": date.today().isoformat(),
             "expense_account_code": "contractor_expense",
             "amount_minor": 175_000,
