@@ -67,5 +67,6 @@ class BankStatementImportResult(BaseModel):
     duplicates: int
     lines: list[BankStatementLineOut]
 
+
 class BankStatementSplitMatch(BaseModel):
     ledger_entry_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
