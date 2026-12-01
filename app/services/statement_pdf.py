@@ -1,3 +1,33 @@
+import io
+from datetime import date
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from app.domain.money import Money
+from app.models.customer import Customer
+from app.models.organisation import Organisation
+from app.models.vendor import Vendor
+from app.services.reports import CustomerStatementLine, VendorStatementLine
+
+
+def _money(minor: int, currency: str) -> str:
+    return Money(minor, currency).display()
+
+
+def _period_label(from_date: date | None, to_date: date | None) -> str:
+    if from_date and to_date:
+        return f"{from_date.isoformat()} to {to_date.isoformat()}"
+    if from_date:
+        return f"From {from_date.isoformat()}"
+    if to_date:
+        return f"Up to {to_date.isoformat()}"
+    return "All time"
+
+
 def render_vendor_statement_pdf(
     *,
     organisation: Organisation,
