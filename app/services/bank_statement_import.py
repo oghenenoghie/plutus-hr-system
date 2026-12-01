@@ -3,8 +3,9 @@ import io
 import re
 import zipfile
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import PurePosixPath
+import time
 from xml.etree import ElementTree
 
 from sqlalchemy import select
@@ -76,8 +77,9 @@ def _parse_date(value: str) -> date:
         pass
     for pattern in ("%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y"):
         try:
-            return datetime.strptime(raw, pattern).date()
-        except (ValueError, AttributeError):
+            parsed = time.strptime(raw, pattern)
+            return date(parsed.tm_year, parsed.tm_mon, parsed.tm_mday)
+        except ValueError:
             continue
     try:
         serial = Decimal(raw)
@@ -102,7 +104,7 @@ def _amount_minor(value: str, *, already_minor: bool = False) -> int:
     if already_minor:
         result = int(amount)
     else:
-        result = int((amount * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        result = int((amount * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     return -result if negative else result
 
 
