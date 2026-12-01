@@ -12,14 +12,18 @@ from app.services.bank_reconciliation import list_statement_lines, reconciliatio
 def build_reconciliation_csv(db: Session, bank_account: CompanyBankAccount) -> str:
     summary = reconciliation_summary(db, bank_account)
     lines = list_statement_lines(db, bank_account)
-    allocations = list(
-        db.scalars(
-            select(BankStatementAllocation).where(
-                BankStatementAllocation.org_id == bank_account.org_id,
-                BankStatementAllocation.statement_line_id.in_([line.id for line in lines]),
+    allocations = (
+        list(
+            db.scalars(
+                select(BankStatementAllocation).where(
+                    BankStatementAllocation.org_id == bank_account.org_id,
+                    BankStatementAllocation.statement_line_id.in_([line.id for line in lines]),
+                )
             )
         )
-    ) if lines else []
+        if lines
+        else []
+    )
     allocations_by_line: dict[str, list[str]] = {}
     for allocation in allocations:
         allocations_by_line.setdefault(str(allocation.statement_line_id), []).append(
