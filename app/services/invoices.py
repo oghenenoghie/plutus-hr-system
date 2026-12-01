@@ -182,7 +182,9 @@ def record_invoice_payment(
             )
         )
         if payment_account is None:
-            raise ValueError("payment account must be an active posting asset account in this organisation")
+            raise ValueError(
+                "payment account must be an active posting asset account in this organisation"
+            )
         resolved_cash_code = payment_account.code
     accounts_receivable = resolve_default_posting_code(
         db, org_id=invoice.org_id, default_code="accounts_receivable"
