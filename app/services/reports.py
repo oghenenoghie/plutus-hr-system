@@ -14,7 +14,7 @@ from app.models.employee import Employee
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payslip import Payslip
-from app.models.vendor import Vendor
+from app.models.vendor import Vendor\nfrom app.services.customer_invoice_payments import invoice_balance
 
 
 @dataclass(frozen=True)
@@ -154,30 +154,24 @@ def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[Agin
         ).all()
     }
     rows = db.execute(
-        select(
-            Invoice.id,
-            Customer.name,
-            Invoice.invoice_number,
-            Invoice.due_date,
-            Invoice.total_minor,
-        )
+        select(Invoice, Customer.name)
         .join(Customer, Invoice.customer_id == Customer.id)
         .where(Invoice.org_id == org_id, Invoice.status == InvoiceStatus.SENT)
         .order_by(Invoice.due_date)
     ).all()
     lines = []
-    for invoice_id, customer_name, invoice_number, due_date, amount_minor in rows:
-        remaining = amount_minor - int(credited_by_invoice.get(invoice_id, 0))
+    for invoice, customer_name in rows:
+        _, remaining = invoice_balance(db, invoice)
         if remaining <= 0:
             continue
         lines.append(
             AgingLine(
-                entity_id=invoice_id,
+                entity_id=invoice.id,
                 counterparty_name=customer_name,
-                reference_number=invoice_number,
-                due_date=due_date,
+                reference_number=invoice.invoice_number,
+                due_date=invoice.due_date,
                 amount_minor=remaining,
-                bucket=bucket_for(due_date, as_of),
+                bucket=bucket_for(invoice.due_date, as_of),
             )
         )
     return lines
@@ -295,14 +289,17 @@ def customer_statement(
     for invoice_id, invoice_number, issue_date, amount_minor, invoice_status in db.execute(
         query
     ).all():
-        if invoice_status == InvoiceStatus.SENT:
-            running_balance += amount_minor - int(credited_by_invoice.get(invoice_id, 0))
+        invoice = db.get(Invoice, invoice_id)
+        received, balance_due = invoice_balance(db, invoice) if invoice_status in (InvoiceStatus.SENT, InvoiceStatus.PAID) else (0, 0)
+        running_balance += balance_due
         lines.append(
             CustomerStatementLine(
                 invoice_id=invoice_id,
                 invoice_number=invoice_number,
                 issue_date=issue_date,
                 amount_minor=amount_minor,
+                amount_received_minor=received,
+                balance_due_minor=balance_due,
                 status=invoice_status,
                 running_balance_minor=running_balance,
             )
