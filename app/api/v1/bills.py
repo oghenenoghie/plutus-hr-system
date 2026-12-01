@@ -49,6 +49,7 @@ from app.services.bills import (
     reverse_bill_payment,
     void_bill,
 )
+from app.services.bill_pdf import render_bill_pdf
 from app.services.document_email import email_bill_pdf
 from app.services.jurisdiction import rules_for_organisation
 from app.services.vat_options import vat_options
