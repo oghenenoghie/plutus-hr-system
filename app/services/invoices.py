@@ -31,8 +31,6 @@ INVOICE_NUMBER_PREFIX = "INV-"
 _INVOICE_NUMBER_DIGITS = 4
 
 
-
-
 def invoice_payment_totals(db: Session, invoice: Invoice) -> dict[str, int]:
     """Return cumulative posted receipts and the invoice's open balance.
 
@@ -62,6 +60,7 @@ def invoice_payment_totals(db: Session, invoice: Invoice) -> dict[str, int]:
         "amount_paid_minor": paid_minor,
         "balance_due_minor": max(invoice.total_minor - credited_minor - paid_minor, 0),
     }
+
 
 def next_invoice_number(db: Session, *, org_id: uuid.UUID) -> str:
     """One more than the highest INV-nnnn number the org has used, so a
@@ -204,7 +203,9 @@ def record_invoice_payment(
     if payment_minor <= 0:
         raise ValueError("payment amount must be positive")
     if payment_minor > remaining_minor:
-        raise ValueError(f"payment amount exceeds the invoice's remaining balance ({remaining_minor})")
+        raise ValueError(
+            f"payment amount exceeds the invoice's remaining balance ({remaining_minor})"
+        )
 
     if cash_account_code == "cash":
         resolved_cash_code = resolve_default_posting_code(
