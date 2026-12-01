@@ -383,3 +383,36 @@ def test_bill_rejects_category_when_expense_account_does_not_match() -> None:
     )
     assert rejected.status_code == 400
     assert "match" in rejected.json()["detail"]
+
+
+def test_vendor_bill_attachments_upload_privately_and_are_audited() -> None:
+    headers, vendor_id = _setup("bill-attachment-admin@example.com")
+    bill = _create_bill(headers, vendor_id, bill_number="ATTACH-001")
+    uploaded = client.post(
+        f"/api/v1/bills/{bill['id']}/attachments/upload",
+        headers=headers,
+        files={"file": ("supplier-invoice.pdf", b"%PDF-1.4 vendor invoice", "application/pdf")},
+        data={"title": "Original supplier invoice"},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    attachment = uploaded.json()
+    assert attachment["bill_id"] == bill["id"]
+    assert attachment["file_name"] == "supplier-invoice.pdf"
+    assert attachment["content_type"] == "application/pdf"
+    assert attachment["size_bytes"] == len(b"%PDF-1.4 vendor invoice")
+    assert "/api/v1/storage/local/" in attachment["storage_url"]
+
+    listed = client.get(f"/api/v1/bills/{bill['id']}/attachments", headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert [item["id"] for item in listed.json()] == [attachment["id"]]
+    opened = client.get(listed.json()[0]["storage_url"])
+    assert opened.status_code == 200
+    assert opened.content == b"%PDF-1.4 vendor invoice"
+
+    invalid = client.post(
+        f"/api/v1/bills/{bill['id']}/attachments/upload",
+        headers=headers,
+        files={"file": ("malware.exe", b"MZ", "application/x-msdownload")},
+        data={"title": "Invalid file"},
+    )
+    assert invalid.status_code == 400

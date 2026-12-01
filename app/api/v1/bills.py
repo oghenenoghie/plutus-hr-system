@@ -1,7 +1,17 @@
 import uuid
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,6 +23,7 @@ from app.models.approval import ApprovalRequestType
 from app.models.bill import Bill, BillPayment
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
+from app.schemas.bill_attachments import BillAttachmentOut
 from app.schemas.bills import (
     BillCreate,
     BillOut,
@@ -24,6 +35,13 @@ from app.schemas.bills import (
 from app.schemas.invoices import VatOptionsOut
 from app.services import approvals
 from app.services.audit import record_audit_event
+from app.services.bill_attachments import (
+    MAX_BILL_ATTACHMENT_BYTES,
+    InvalidBillAttachmentError,
+    bill_attachment_url,
+    list_bill_attachments,
+    upload_bill_attachment,
+)
 from app.services.bill_pdf import render_bill_pdf
 from app.services.bills import (
     approve_bill,
@@ -305,3 +323,72 @@ def email_bill(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail=f"email delivery failed: {exc}"
         ) from exc
+
+
+@router.post(
+    "/{bill_id}/attachments/upload",
+    response_model=BillAttachmentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_attachment(
+    bill_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BillAttachmentOut:
+    bill = _get_bill_or_404(db, bill_id)
+    if bill.org_id != claims.org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="bill not found")
+    data = file.file.read(MAX_BILL_ATTACHMENT_BYTES + 1)
+    try:
+        attachment = upload_bill_attachment(
+            db,
+            bill=bill,
+            uploaded_by=claims.account_id,
+            title=title,
+            file_name=file.filename,
+            content_type=file.content_type,
+            data=data,
+        )
+    except InvalidBillAttachmentError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bill.attachment.upload",
+        entity_type="bill_attachment",
+        entity_id=attachment.id,
+        metadata={
+            "bill_id": str(bill.id),
+            "file_name": attachment.file_name,
+            "content_type": attachment.content_type,
+            "size_bytes": attachment.size_bytes,
+        },
+    )
+    result = BillAttachmentOut.model_validate(attachment)
+    result.storage_url = bill_attachment_url(attachment, base_url=str(request.base_url).rstrip("/"))
+    return result
+
+
+@router.get("/{bill_id}/attachments", response_model=list[BillAttachmentOut])
+def get_attachments(
+    bill_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> list[BillAttachmentOut]:
+    bill = _get_bill_or_404(db, bill_id)
+    if bill.org_id != claims.org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="bill not found")
+    results = []
+    for attachment in list_bill_attachments(db, org_id=claims.org_id, bill_id=bill.id):
+        result = BillAttachmentOut.model_validate(attachment)
+        result.storage_url = bill_attachment_url(
+            attachment, base_url=str(request.base_url).rstrip("/")
+        )
+        results.append(result)
+    return results
