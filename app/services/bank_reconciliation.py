@@ -118,10 +118,22 @@ def reconciliation_summary(
 ) -> ReconciliationSummaryOut:
     statement_lines = list_statement_lines(db, bank_account)
     bank_balance_minor = sum(line.amount_minor for line in statement_lines)
+
+    allocations = list(
+        db.scalars(
+            select(BankStatementLineAllocation).where(
+                BankStatementLineAllocation.org_id == bank_account.org_id,
+                BankStatementLineAllocation.statement_line_id.in_(
+                    [line.id for line in statement_lines]
+                ),
+            )
+        )
+    ) if statement_lines else []
+    allocated_line_ids = {allocation.statement_line_id for allocation in allocations}
     unmatched_statement_lines = [
         BankStatementLineOut.model_validate(line)
         for line in statement_lines
-        if line.matched_ledger_entry_id is None
+        if line.id not in allocated_line_ids and line.matched_ledger_entry_id is None
     ]
 
     ledger_entries = list(
@@ -135,6 +147,8 @@ def reconciliation_summary(
     ledger_balance_minor = sum(entry.debit_minor - entry.credit_minor for entry in ledger_entries)
 
     matched_entry_ids = {
+        allocation.ledger_entry_id for allocation in allocations
+    } | {
         line.matched_ledger_entry_id
         for line in statement_lines
         if line.matched_ledger_entry_id is not None
