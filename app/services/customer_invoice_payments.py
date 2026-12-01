@@ -1,4 +1,5 @@
 import uuid
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -63,7 +64,7 @@ def record_invoice_receipt(
         raise ValueError("only a sent or partially paid invoice can receive a payment")
     if amount_minor <= 0:
         raise ValueError("payment amount must be positive")
-    received, outstanding = invoice_balance(db, invoice)
+    _received, outstanding = invoice_balance(db, invoice)
     if outstanding <= 0:
         raise ValueError("invoice has no outstanding balance")
     if amount_minor > outstanding:
