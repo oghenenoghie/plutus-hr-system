@@ -41,18 +41,21 @@ def test_direct_cash_expenditure_posts_balanced_journal_and_is_listed() -> None:
     assert expenditure["payment_method"] == "cash"
     assert expenditure["payment_account_code"] == "cash"
 
+    entries = client.get(
+        "/api/v1/general-ledger/entries",
+        headers=headers,
+        params={"account": "cash", "from_date": "2026-12-01", "to_date": "2026-12-01"},
+    )
+    assert entries.status_code == 200, entries.text
+    matching = next(row for row in entries.json() if row["description"].startswith("Direct expenditure:"))
     journal = client.get(
-        f"/api/v1/general-ledger/journals",
+        f"/api/v1/general-ledger/journals/{matching['journal_entry_id']}",
         headers=headers,
     )
     assert journal.status_code == 200, journal.text
-    direct_journals = [
-        item for item in journal.json()
-        if item.get("source_id") == expenditure["id"]
-        and item.get("source_event") == "direct_expenditure.paid"
-    ]
-    assert len(direct_journals) == 1
-    lines = direct_journals[0]["lines"]
+    assert str(journal.json()["source_id"]) == expenditure["id"]
+    assert journal.json()["source_event"] == "direct_expenditure.paid"
+    lines = journal.json()["lines"]
     assert sum(line["debit_minor"] for line in lines) == 125_000
     assert sum(line["credit_minor"] for line in lines) == 125_000
     assert {line["account"] for line in lines} == {"payroll_expense_gross", "cash"}
@@ -100,14 +103,20 @@ def test_direct_bank_expenditure_credits_selected_company_bank_account() -> None
     assert expenditure["bank_account_id"] == bank.json()["id"]
     assert expenditure["payment_account_code"] == "operating_bank"
 
-    journals = client.get("/api/v1/general-ledger/journals", headers=headers)
-    assert journals.status_code == 200, journals.text
-    journal = next(
-        item for item in journals.json()
-        if item.get("source_id") == expenditure["id"]
-        and item.get("source_event") == "direct_expenditure.paid"
+    entries = client.get(
+        "/api/v1/general-ledger/entries",
+        headers=headers,
+        params={"account": "operating_bank", "from_date": "2026-12-01", "to_date": "2026-12-01"},
     )
-    by_account = {line["account"]: line for line in journal["lines"]}
+    assert entries.status_code == 200, entries.text
+    matching = next(row for row in entries.json() if row["description"].startswith("Direct expenditure:"))
+    journal = client.get(
+        f"/api/v1/general-ledger/journals/{matching['journal_entry_id']}",
+        headers=headers,
+    )
+    assert journal.status_code == 200, journal.text
+    assert str(journal.json()["source_id"]) == expenditure["id"]
+    by_account = {line["account"]: line for line in journal.json()["lines"]}
     assert by_account["payroll_expense_gross"]["debit_minor"] == 240_000
     assert by_account["operating_bank"]["credit_minor"] == 240_000
 
