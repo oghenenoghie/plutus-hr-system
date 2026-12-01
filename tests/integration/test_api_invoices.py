@@ -377,3 +377,46 @@ def test_invoice_can_be_classified_by_an_income_category() -> None:
     )
     assert created.status_code == 201, created.text
     assert created.json()["accounting_category_id"] == category.json()["id"]
+
+
+def test_invoice_payment_posts_to_selected_bank_account() -> None:
+    headers, customer_id = _setup("invoice-bank-payment@example.com")
+    bank = client.post(
+        "/api/v1/chart-of-accounts",
+        headers=headers,
+        json={
+            "name": "Customer Receipts Bank",
+            "type": "asset",
+            "category": "current_asset",
+            "code": "customer_receipts_bank",
+        },
+    )
+    assert bank.status_code == 201, bank.text
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-BANK-1")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+
+    paid = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"cash_account_code": "customer_receipts_bank"},
+    )
+    assert paid.status_code == 200, paid.text
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line for line in trial_balance.json()}
+    assert by_account["accounts_receivable"]["balance_minor"] == 0
+    assert by_account["customer_receipts_bank"]["balance_minor"] == 800_000_00
+    assert by_account["cash"]["balance_minor"] == 0
+
+
+def test_invoice_payment_rejects_non_asset_or_unknown_account() -> None:
+    headers, customer_id = _setup("invoice-invalid-payment-account@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-BANK-2")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+    rejected = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"cash_account_code": "revenue"},
+    )
+    assert rejected.status_code == 400, rejected.text
