@@ -21,7 +21,6 @@ from app.schemas.company_bank_account import (
     ReconciliationSummaryOut,
 )
 from app.services.audit import record_audit_event
-from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.bank_reconciliation import (
     create_statement_line,
     list_statement_lines,
@@ -31,6 +30,7 @@ from app.services.bank_reconciliation import (
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
 from app.services.bank_statement_import import import_statement_file
+from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
     post_bank_opening_balance,
