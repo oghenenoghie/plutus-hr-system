@@ -32,6 +32,7 @@ def record_contractor_payment(
     gross_amount_minor: int,
     payment_date: date,
     rules: RuleVersion,
+    cash_account_code: str | None = None,
     actor_account_id: uuid.UUID | None = None,
 ) -> WhtPayment:
     """Withhold tax at source on one contractor/vendor payment, resolved by
@@ -82,7 +83,9 @@ def record_contractor_payment(
     expense_code = resolve_default_posting_code(
         db, org_id=org_id, default_code="contractor_expense"
     )
-    cash_code = resolve_default_posting_code(db, org_id=org_id, default_code="cash")
+    cash_code = cash_account_code or resolve_default_posting_code(
+        db, org_id=org_id, default_code="cash"
+    )
     lines = [
         PostingLine(expense_code, debit_minor=gross_amount_minor),
         PostingLine(cash_code, credit_minor=net_amount_minor),
