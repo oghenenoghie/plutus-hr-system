@@ -332,9 +332,7 @@ def _customer_invoice_transactions(
             )
         if receipt["reversed"] and receipt["reversal_id"] is not None:
             reversal = db.get(JournalEntry, receipt["reversal_id"])
-            if reversal is not None and (
-                from_date is None or reversal.entry_date >= from_date
-            ):
+            if reversal is not None and (from_date is None or reversal.entry_date >= from_date):
                 events.append(
                     (
                         reversal.entry_date,
