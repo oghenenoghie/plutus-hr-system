@@ -59,7 +59,11 @@ def create_statement_lines(
         role=claims.role,
         action="bank_reconciliation.import_statement_lines",
         entity_type="ledger_statement_line",
-        metadata={"account_code": body.account_code, "imported": len(imported), "submitted": len(lines)},
+        metadata={
+            "account_code": body.account_code,
+            "imported": len(imported),
+            "submitted": len(lines),
+        },
     )
     return imported
 
