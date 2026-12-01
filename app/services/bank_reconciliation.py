@@ -83,17 +83,23 @@ def _validate_allocation_candidates(
                 BankStatementAllocation.ledger_entry_id == entry_id
             )
         ) is not None:
-            raise ValueError("a selected ledger entry is already allocated to another statement line")
+            raise ValueError(
+                "a selected ledger entry is already allocated to another statement line"
+            )
         legacy_match = db.scalar(
             select(BankStatementLine.id).where(
                 BankStatementLine.matched_ledger_entry_id == entry_id
             )
         )
         if legacy_match is not None:
-            raise ValueError("a selected ledger entry is already matched to another statement line")
+            raise ValueError(
+                "a selected ledger entry is already matched to another statement line"
+            )
         amount = entry.debit_minor - entry.credit_minor
         if amount == 0 or (amount > 0) != (line.amount_minor > 0):
-            raise ValueError("all selected ledger entries must have the same direction as the statement line")
+            raise ValueError(
+                "all selected ledger entries must have the same direction as the statement line"
+            )
         candidates.append((entry, amount))
 
     allocated_total = sum(amount for _, amount in candidates)
