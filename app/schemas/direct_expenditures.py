@@ -16,7 +16,7 @@ class DirectExpenditureCreate(BaseModel):
     expenditure_date: date
 
     @model_validator(mode="after")
-    def validate_payment_account(self):
+    def validate_payment_account(self) -> "DirectExpenditureCreate":
         if self.payment_method == "bank" and self.bank_account_id is None:
             raise ValueError("select a company bank account for bank payments")
         if self.payment_method == "cash" and self.bank_account_id is not None:
