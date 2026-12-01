@@ -32,7 +32,7 @@ from app.services.bank_reconciliation import (
     unmatch_line,
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
-from app.services.bank_reconciliation_sessions import create_reconciliation_session, complete_reconciliation_session
+from app.services.bank_reconciliation_sessions import create_reconciliation_session, complete_reconciliation_session, list_reconciliation_sessions
 from app.services.bank_statement_import import import_statement_file
 from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.company_bank_accounts import (
@@ -359,6 +359,20 @@ def export_reconciliation(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+
+@router.get(
+    "/{bank_account_id}/reconciliation-sessions",
+    response_model=list[BankReconciliationSessionOut],
+)
+def get_reconciliation_sessions(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_MANAGE),
+) -> list[BankReconciliationSession]:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    return list_reconciliation_sessions(db, bank_account)
 
 
 @router.post(
