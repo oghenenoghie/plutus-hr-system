@@ -14,27 +14,40 @@ from app.services.posting_account_mappings import resolve_default_posting_code
 
 
 def invoice_receipts(db: Session, invoice: Invoice) -> list[dict]:
-    journals = list(db.scalars(
-        select(JournalEntry).where(
-            JournalEntry.org_id == invoice.org_id,
-            JournalEntry.source_type == JournalSourceType.CUSTOMER_PAYMENT,
-            JournalEntry.source_id == invoice.id,
-        ).order_by(JournalEntry.entry_date, JournalEntry.created_at)
-    ))
+    journals = list(
+        db.scalars(
+            select(JournalEntry)
+            .where(
+                JournalEntry.org_id == invoice.org_id,
+                JournalEntry.source_type == JournalSourceType.CUSTOMER_PAYMENT,
+                JournalEntry.source_id == invoice.id,
+            )
+            .order_by(JournalEntry.entry_date, JournalEntry.created_at)
+        )
+    )
     result = []
     for journal in journals:
-        reversed_by = db.scalar(select(JournalEntry.id).where(
-            JournalEntry.reversal_of_id == journal.id
-        ))
-        amount = int(db.scalar(select(func.coalesce(func.sum(LedgerEntry.debit_minor), 0)).where(
-            LedgerEntry.org_id == invoice.org_id,
-            LedgerEntry.journal_entry_id == journal.id,
-        )) or 0)
-        cash_account = db.scalar(select(LedgerEntry.account).where(
-            LedgerEntry.org_id == invoice.org_id,
-            LedgerEntry.journal_entry_id == journal.id,
-            LedgerEntry.debit_minor > 0,
-        ).limit(1))
+        reversed_by = db.scalar(
+            select(JournalEntry.id).where(JournalEntry.reversal_of_id == journal.id)
+        )
+        amount = int(
+            db.scalar(
+                select(func.coalesce(func.sum(LedgerEntry.debit_minor), 0)).where(
+                    LedgerEntry.org_id == invoice.org_id,
+                    LedgerEntry.journal_entry_id == journal.id,
+                )
+            )
+            or 0
+        )
+        cash_account = db.scalar(
+            select(LedgerEntry.account)
+            .where(
+                LedgerEntry.org_id == invoice.org_id,
+                LedgerEntry.journal_entry_id == journal.id,
+                LedgerEntry.debit_minor > 0,
+            )
+            .limit(1)
+        )
         result.append({
             "id": journal.id,
             "payment_date": journal.entry_date,
