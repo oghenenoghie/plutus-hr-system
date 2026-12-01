@@ -35,11 +35,13 @@ def create_reconciliation_adjustment(
 ) -> BankReconciliationAdjustment:
     _lock_bank_account(db, bank_account.id, bank_account.org_id)
     session = db.scalar(
-        select(BankReconciliationSession).where(
+        select(BankReconciliationSession)
+        .where(
             BankReconciliationSession.id == session_id,
             BankReconciliationSession.org_id == bank_account.org_id,
             BankReconciliationSession.bank_account_id == bank_account.id,
-        ).with_for_update()
+        )
+        .with_for_update()
     )
     if session is None:
         raise ValueError("reconciliation session not found")
@@ -135,7 +137,9 @@ def reverse_reconciliation_adjustment(
     if session is None:
         raise ValueError("reconciliation session not found")
     if session.status != "open":
-        raise ValueError("adjustments can only be reversed while the reconciliation session is open")
+        raise ValueError(
+            "adjustments can only be reversed while the reconciliation session is open"
+        )
     if not session.statement_start_date <= reversal_date <= session.statement_end_date:
         raise ValueError("reversal date must fall within the statement period")
     if not reason.strip():
