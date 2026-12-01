@@ -362,13 +362,15 @@ def upload_attachment(
         action="bill.attachment.upload",
         entity_type="bill_attachment",
         entity_id=attachment.id,
-        metadata={"bill_id": str(bill.id), "file_name": attachment.file_name,
-                  "content_type": attachment.content_type, "size_bytes": attachment.size_bytes},
+        metadata={
+            "bill_id": str(bill.id),
+            "file_name": attachment.file_name,
+            "content_type": attachment.content_type,
+            "size_bytes": attachment.size_bytes,
+        },
     )
     result = BillAttachmentOut.model_validate(attachment)
-    result.storage_url = bill_attachment_url(
-        attachment, base_url=str(request.base_url).rstrip("/")
-    )
+    result.storage_url = bill_attachment_url(attachment, base_url=str(request.base_url).rstrip("/"))
     return result
 
 
