@@ -15,7 +15,10 @@ from app.schemas.company_bank_account import (
 )
 from app.schemas.general_ledger import LedgerEntryOut
 from app.services.accounting_period_management import enforce_period_open
-from app.services.bank_reconciliation_sessions import ensure_statement_date_editable, ensure_statement_line_editable
+from app.services.bank_reconciliation_sessions import (
+    ensure_statement_date_editable,
+    ensure_statement_line_editable,
+)
 
 
 def create_statement_line(
