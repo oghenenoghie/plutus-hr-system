@@ -25,9 +25,7 @@ def ensure_statement_date_editable(
         .limit(1)
     )
     if locked is not None:
-        raise ValueError(
-            "this statement date belongs to a completed reconciliation and is locked"
-        )
+        raise ValueError("this statement date belongs to a completed reconciliation and is locked")
 
 
 def ensure_statement_line_editable(db: Session, line: BankStatementLine) -> None:
@@ -43,9 +41,7 @@ def ensure_statement_line_editable(db: Session, line: BankStatementLine) -> None
         .limit(1)
     )
     if locked is not None:
-        raise ValueError(
-            "this statement line belongs to a completed reconciliation and is locked"
-        )
+        raise ValueError("this statement line belongs to a completed reconciliation and is locked")
 
 
 def create_reconciliation_session(
@@ -70,9 +66,7 @@ def create_reconciliation_session(
         .limit(1)
     )
     if overlap is not None:
-        raise ValueError(
-            "a reconciliation session already covers part of this statement period"
-        )
+        raise ValueError("a reconciliation session already covers part of this statement period")
     session = BankReconciliationSession(
         org_id=bank_account.org_id,
         bank_account_id=bank_account.id,
