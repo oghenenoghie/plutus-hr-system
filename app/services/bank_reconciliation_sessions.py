@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -110,7 +110,7 @@ def complete_reconciliation_session(
             f"closing balance mismatch: expected {calculated}, supplied {session.closing_balance_minor}"
         )
     session.status = "completed"
-    session.completed_at = datetime.now(timezone.utc)
+    session.completed_at = datetime.now(UTC)
     session.completed_by = actor_account_id
     db.add(session)
     db.flush()
