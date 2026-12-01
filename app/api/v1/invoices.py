@@ -270,17 +270,27 @@ def receive_invoice_payment(
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         journal = record_invoice_receipt(
-            db, invoice, amount_minor=body.amount_minor,
+            db,
+            invoice,
+            amount_minor=body.amount_minor,
             cash_account_code=body.cash_account_code,
             actor_account_id=claims.account_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
-        action="invoice.payment.record", entity_type="invoice", entity_id=invoice.id,
-        metadata={"payment_id": str(journal.id), "amount_minor": body.amount_minor,
-                  "cash_account_code": body.cash_account_code},
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="invoice.payment.record",
+        entity_type="invoice",
+        entity_id=invoice.id,
+        metadata={
+            "payment_id": str(journal.id),
+            "amount_minor": body.amount_minor,
+            "cash_account_code": body.cash_account_code,
+        },
     )
     received, outstanding = invoice_balance(db, invoice)
     return {
@@ -307,10 +317,18 @@ def reverse_invoice_payment(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
-        action="invoice.payment.reverse", entity_type="invoice", entity_id=invoice.id,
-        metadata={"payment_id": str(payment_id), "reversal_id": str(reversal.id),
-                  "reason": body.reason},
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="invoice.payment.reverse",
+        entity_type="invoice",
+        entity_id=invoice.id,
+        metadata={
+            "payment_id": str(payment_id),
+            "reversal_id": str(reversal.id),
+            "reason": body.reason,
+        },
     )
     received, outstanding = invoice_balance(db, invoice)
     return {
