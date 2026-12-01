@@ -17,12 +17,16 @@ class BankStatementLineAllocation(Base):
         CheckConstraint("allocated_minor <> 0", name="ck_bank_stmt_alloc_nonzero"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     org_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
     statement_line_id: Mapped[uuid.UUID] = mapped_column(
-        PGUUID(as_uuid=True), ForeignKey("bank_statement_lines.id", ondelete="CASCADE"), nullable=False
+        PGUUID(as_uuid=True),
+        ForeignKey("bank_statement_lines.id", ondelete="CASCADE"),
+        nullable=False
     )
     ledger_entry_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("ledger_entries.id", ondelete="RESTRICT"), nullable=False
