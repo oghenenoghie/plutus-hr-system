@@ -190,6 +190,8 @@ def record_invoice_payment(
     amount_minor: int | None = None,
     actor_account_id: uuid.UUID | None = None,
 ) -> Invoice:
+    # Serialize concurrent receipts so two requests cannot both spend the same balance.
+    db.refresh(invoice, with_for_update=True)
     if invoice.status != InvoiceStatus.SENT:
         raise ValueError(
             f"only a sent invoice can receive a payment (this invoice is {invoice.status.value})"
