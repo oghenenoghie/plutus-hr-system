@@ -1,7 +1,17 @@
 import uuid
 
 import httpx
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,7 +21,6 @@ from app.core.security import TokenClaims
 from app.domain.permissions import Permission
 from app.models.approval import ApprovalRequestType
 from app.models.bill import Bill, BillPayment
-from app.models.bill_attachment import BillAttachment
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
 from app.schemas.bill_attachments import BillAttachmentOut
@@ -26,7 +35,6 @@ from app.schemas.bills import (
 from app.schemas.invoices import VatOptionsOut
 from app.services import approvals
 from app.services.audit import record_audit_event
-from app.services.bill_pdf import render_bill_pdf
 from app.services.bill_attachments import (\n    MAX_BILL_ATTACHMENT_BYTES,\n    InvalidBillAttachmentError,\n    bill_attachment_url,\n    list_bill_attachments,\n    upload_bill_attachment,\n)\nfrom app.services.bills import (
     approve_bill,
     pay_bill,
