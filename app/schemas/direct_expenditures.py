@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class DirectExpenditureCreate(BaseModel):
@@ -14,6 +14,14 @@ class DirectExpenditureCreate(BaseModel):
     reference: str | None = Field(default=None, max_length=100)
     amount_minor: int = Field(gt=0)
     expenditure_date: date
+
+    @model_validator(mode="after")
+    def validate_payment_account(self):
+        if self.payment_method == "bank" and self.bank_account_id is None:
+            raise ValueError("select a company bank account for bank payments")
+        if self.payment_method == "cash" and self.bank_account_id is not None:
+            raise ValueError("cash payments must not include a bank account")
+        return self
 
 
 class DirectExpenditureOut(BaseModel):
