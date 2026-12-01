@@ -16,14 +16,14 @@ from app.schemas.invoices import (
     EmailInvoiceRequest,
     InvoiceCreate,
     InvoiceOut,
-    InvoicePaymentRequest,
+    InvoicePaymentRequest,\n    InvoiceReceiptRequest,\n    InvoiceReceiptReversalRequest,
     NextInvoiceNumberOut,
     VatOptionsOut,
 )
 from app.services.audit import record_audit_event
 from app.services.document_email import email_invoice_pdf
 from app.services.invoice_pdf import render_invoice_pdf
-from app.services.invoices import (
+from app.services.customer_invoice_payments import (\n    invoice_balance, invoice_receipts, record_invoice_receipt, reverse_invoice_receipt,\n)\nfrom app.services.invoices import (
     next_invoice_number,
     record_invoice_payment,
     register_invoice,
@@ -233,3 +233,79 @@ def email_invoice(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail=f"email delivery failed: {exc}"
         ) from exc
+
+
+@router.get("/{invoice_id}/payments")
+def list_invoice_payments(
+    invoice_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_MANAGE),
+) -> dict:
+    invoice = _get_invoice_or_404(db, invoice_id)
+    received, outstanding = invoice_balance(db, invoice)
+    return {
+        "invoice_id": str(invoice.id),
+        "total_minor": invoice.total_minor,
+        "amount_received_minor": received,
+        "balance_due_minor": outstanding,
+        "payments": invoice_receipts(db, invoice),
+    }
+
+
+@router.post("/{invoice_id}/payments", status_code=status.HTTP_201_CREATED)
+def receive_invoice_payment(
+    invoice_id: uuid.UUID,
+    body: InvoiceReceiptRequest,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> dict:
+    invoice = _get_invoice_or_404(db, invoice_id)
+    try:
+        journal = record_invoice_receipt(
+            db, invoice, amount_minor=body.amount_minor,
+            cash_account_code=body.cash_account_code,
+            actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="invoice.payment.record", entity_type="invoice", entity_id=invoice.id,
+        metadata={"payment_id": str(journal.id), "amount_minor": body.amount_minor,
+                  "cash_account_code": body.cash_account_code},
+    )
+    received, outstanding = invoice_balance(db, invoice)
+    return {
+        "payment_id": str(journal.id), "amount_minor": body.amount_minor,
+        "amount_received_minor": received, "balance_due_minor": outstanding,
+        "invoice_status": invoice.status.value,
+    }
+
+
+@router.post("/{invoice_id}/payments/{payment_id}/reverse")
+def reverse_invoice_payment(
+    invoice_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    body: InvoiceReceiptReversalRequest,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> dict:
+    invoice = _get_invoice_or_404(db, invoice_id)
+    try:
+        reversal = reverse_invoice_receipt(
+            db, invoice, payment_id=payment_id, reason=body.reason,
+            actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="invoice.payment.reverse", entity_type="invoice", entity_id=invoice.id,
+        metadata={"payment_id": str(payment_id), "reversal_id": str(reversal.id),
+                  "reason": body.reason},
+    )
+    received, outstanding = invoice_balance(db, invoice)
+    return {
+        "reversal_id": str(reversal.id), "amount_received_minor": received,
+        "balance_due_minor": outstanding, "invoice_status": invoice.status.value,
+    }
