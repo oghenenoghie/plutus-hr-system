@@ -141,6 +141,39 @@ def render_customer_statement_pdf(
     )
     story.append(table)
     story.append(Spacer(1, 6 * mm))
+    story.append(Paragraph("Statement transactions", styles["Heading3"]))
+    transaction_rows = [["Type", "Date", "Reference", "Description", "Debit", "Credit", "Balance"]]
+    for line in lines:
+        transaction_rows.extend(
+            [
+                transaction.transaction_type.replace("_", " ").title(),
+                transaction.transaction_date.isoformat(),
+                transaction.reference,
+                transaction.description,
+                _money(transaction.debit_minor, organisation.currency),
+                _money(transaction.credit_minor, organisation.currency),
+                _money(transaction.balance_minor, organisation.currency),
+            ]
+            for transaction in line.transactions
+        )
+    if len(transaction_rows) > 1:
+        transaction_table = Table(
+            transaction_rows,
+            colWidths=[20 * mm, 16 * mm, 23 * mm, 38 * mm, 22 * mm, 22 * mm, 22 * mm],
+            repeatRows=1,
+        )
+        transaction_table.setStyle(
+            TableStyle(
+                [
+                    ("FONTSIZE", (0, 0), (-1, -1), 7),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.5, colors.grey),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ]
+            )
+        )
+        story.append(transaction_table)
+    story.append(Spacer(1, 6 * mm))
     balance = lines[-1].running_balance_minor if lines else 0
     story.append(
         Paragraph(f"Balance owed: {_money(balance, organisation.currency)}", styles["Heading3"])

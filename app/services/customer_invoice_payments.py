@@ -182,8 +182,13 @@ def reverse_invoice_receipt(
         actor_account_id=actor_account_id,
         line_description=f"reversal of receipt for invoice {invoice.invoice_number}",
     )
-    invoice.status = InvoiceStatus.SENT
-    invoice.paid_at = None
+    _received, outstanding = invoice_balance(db, invoice)
+    if outstanding == 0:
+        invoice.status = InvoiceStatus.PAID
+        invoice.paid_at = invoice.paid_at or reversal.created_at or datetime.now(UTC)
+    else:
+        invoice.status = InvoiceStatus.SENT
+        invoice.paid_at = None
     db.add(invoice)
     db.flush()
     return reversal
