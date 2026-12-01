@@ -436,9 +436,7 @@ def complete_reconciliation(
             actor_account_id=claims.account_id,
         )
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
         db,
         org_id=claims.org_id,
