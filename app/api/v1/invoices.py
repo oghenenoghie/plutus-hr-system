@@ -147,7 +147,7 @@ def send(
 @router.post("/{invoice_id}/pay", response_model=InvoiceOut)
 def pay(
     invoice_id: uuid.UUID,
-    body: InvoicePaymentRequest = InvoicePaymentRequest(),
+    body: InvoicePaymentRequest | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Invoice:
@@ -156,7 +156,7 @@ def pay(
         paid = record_invoice_payment(
             db,
             invoice,
-            cash_account_code=body.cash_account_code,
+            cash_account_code=body.cash_account_code if body is not None else "cash",
             actor_account_id=claims.account_id,
         )
     except ValueError as exc:
@@ -171,7 +171,7 @@ def pay(
         entity_id=paid.id,
         metadata={
             "amount_minor": paid.amount_minor,
-            "cash_account_code": body.cash_account_code,
+            "cash_account_code": body.cash_account_code if body is not None else "cash",
         },
     )
     return paid
