@@ -422,7 +422,6 @@ def test_invoice_payment_rejects_non_asset_or_unknown_account() -> None:
     assert rejected.status_code == 400, rejected.text
 
 
-
 def test_invoice_accepts_partial_receipts_and_reverses_one_receipt() -> None:
     headers, customer_id = _setup("invoice-partial-receipts@example.com")
     invoice = _create_invoice(headers, customer_id, "INV-PARTIAL-1")
