@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.schemas.company_bank_account import BankStatementLineCreate
+from app.services.bank_reconciliation_sessions import ensure_statement_date_editable
 
 _MAX_ROWS = 5000
 _XLSX_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -223,6 +224,7 @@ def import_statement_file(
     imported: list[BankStatementLine] = []
     duplicates = 0
     for item in parsed:
+        ensure_statement_date_editable(db, bank_account, item.statement_date)
         fingerprint = (
             item.statement_date,
             item.description.strip().casefold(),
