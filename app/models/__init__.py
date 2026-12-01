@@ -38,6 +38,7 @@ from app.models.contractor_invoice import ContractorInvoice, ContractorInvoiceSt
 from app.models.credit_note import CreditNote
 from app.models.customer import Customer
 from app.models.department import Department
+from app.models.direct_expenditure import DirectExpenditure
 from app.models.disciplinary_case import (
     DisciplinaryCase,
     DisciplinaryCaseAction,
@@ -195,6 +196,7 @@ __all__ = [
     "CreditNote",
     "Customer",
     "Department",
+    "DirectExpenditure",
     "DisbursementStatus",
     "DisciplinaryCase",
     "DisciplinaryCaseAction",
