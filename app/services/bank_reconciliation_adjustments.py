@@ -225,5 +225,5 @@ def list_reconciliation_adjustments(
                 BankReconciliationAdjustment.session_id == session_id,
             )
             .order_by(BankReconciliationAdjustment.created_at)
-        ).all()
+        ).tuples().all()
     )
