@@ -45,8 +45,8 @@ class InvoiceOut(BaseModel):
     vat_rate_ppm: int
     vat_minor: int
     total_minor: int  # what the customer owes: amount plus VAT
-    amount_paid_minor: int
-    balance_due_minor: int
+    amount_paid_minor: int = 0
+    balance_due_minor: int = 0
     description: str | None
     status: InvoiceStatus
     paid_at: datetime | None
