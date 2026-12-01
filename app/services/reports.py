@@ -153,7 +153,7 @@ def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[Agin
     ).all()
     lines = []
     for invoice, customer_name in rows:
-        _, remaining = invoice_balance(db, invoice)
+        _, remaining = invoice_balance(db, invoice, as_of=as_of)
         if remaining <= 0:
             continue
         lines.append(
@@ -279,7 +279,7 @@ def customer_statement(
         if invoice is None:
             continue
         received, balance_due = (
-            invoice_balance(db, invoice)
+            invoice_balance(db, invoice, as_of=to_date)
             if invoice_status in (InvoiceStatus.SENT, InvoiceStatus.PAID)
             else (0, 0)
         )
