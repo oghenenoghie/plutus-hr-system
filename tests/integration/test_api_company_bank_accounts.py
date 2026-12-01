@@ -416,9 +416,9 @@ def test_import_csv_bank_statement_is_idempotent() -> None:
     headers = _setup("bankrecon-csv-import@example.com")
     bank_account = _create_bank_account(headers)
     csv_content = (
-        "date,description,amount,reference\\n"
-        "2026-10-01,Customer deposit,1250.50,REF-1\\n"
-        "2026-10-02,Bank fee,-25.00,REF-2\\n"
+        "date,description,amount,reference\n"
+        "2026-10-01,Customer deposit,1250.50,REF-1\n"
+        "2026-10-02,Bank fee,-25.00,REF-2\n"
     )
     first = client.post(
         f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
@@ -600,7 +600,7 @@ def test_closed_accounting_period_blocks_statement_changes_and_imports() -> None
         files={
             "file": (
                 "september.csv",
-                "date,description,amount\\n2026-09-03,Late deposit,1000.00\\n",
+                "date,description,amount\n2026-09-03,Late deposit,1000.00\n",
                 "text/csv",
             )
         },
