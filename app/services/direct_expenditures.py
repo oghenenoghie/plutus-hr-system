@@ -102,6 +102,7 @@ def create_direct_expenditure(
         source_type=JournalSourceType.EXPENDITURE,
         source_id=expenditure.id,
         source_event="direct_expenditure.paid",
+        reference=reference,
         description=f"Direct expenditure: {category.strip()} — {description.strip()}",
         actor_account_id=actor_account_id,
         lines=[
