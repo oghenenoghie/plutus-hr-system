@@ -462,6 +462,7 @@ def complete_reconciliation(
     )
     return session
 
+
 @router.get(
     "/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments",
     response_model=list[BankReconciliationAdjustmentOut],
