@@ -7,14 +7,16 @@ from sqlalchemy.orm import Session
 
 from app.domain.aging import AgingBucket, bucket_for
 from app.models.bill import Bill, BillStatus
+from app.models.credit_note import CreditNote
 from app.models.customer import Customer
 from app.models.department import Department
 from app.models.employee import Employee
 from app.models.invoice import Invoice, InvoiceStatus
+from app.models.journal_entry import JournalEntry
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payslip import Payslip
 from app.models.vendor import Vendor
-from app.services.customer_invoice_payments import invoice_balance
+from app.services.customer_invoice_payments import invoice_balance, invoice_receipts
 
 
 @dataclass(frozen=True)
