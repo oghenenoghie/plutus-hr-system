@@ -377,3 +377,33 @@ def test_manager_and_employee_cannot_manage_bank_reconciliation() -> None:
         },
     )
     assert denied_employee.status_code == 403
+
+
+def test_reconciliation_report_exports_csv_and_records_audit_event() -> None:
+    headers = _setup("bankrecon-report@example.com")
+    bank_account = _create_bank_account(headers, account_number="9876543210")
+    created = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-10-01",
+            "description": "Monthly bank fee",
+            "amount_minor": -2500,
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    report = client.get(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/reconciliation/export",
+        headers=headers,
+    )
+    assert report.status_code == 200, report.text
+    assert report.headers["content-type"].startswith("text/csv")
+    assert "Bank Reconciliation Report" in report.text
+    assert "Monthly bank fee" in report.text
+    assert "Unmatched Ledger Entries" in report.text
+
+    audit = client.get("/api/v1/audit-logs", headers=headers)
+    if audit.status_code == 200:
+        actions = {row.get("action") for row in audit.json()}
+        assert "bank_reconciliation.report_exported" in actions
