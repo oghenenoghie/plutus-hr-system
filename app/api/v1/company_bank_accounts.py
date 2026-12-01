@@ -11,9 +11,9 @@ from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
+    BankStatementImportResult,
     BankStatementLineCreate,
     BankStatementLineMatch,
-    BankStatementImportResult,
     BankStatementLineOut,
     CompanyBankAccountCreate,
     CompanyBankAccountOut,
