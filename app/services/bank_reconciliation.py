@@ -14,6 +14,7 @@ from app.schemas.company_bank_account import (
     ReconciliationSummaryOut,
 )
 from app.schemas.general_ledger import LedgerEntryOut
+from app.services.accounting_periods import require_open_period
 
 
 def create_statement_line(
@@ -21,6 +22,7 @@ def create_statement_line(
 ) -> BankStatementLine:
     if body.amount_minor == 0:
         raise ValueError("amount_minor cannot be zero")
+    require_open_period(db, org_id=bank_account.org_id, entry_date=body.statement_date)
     line = BankStatementLine(
         org_id=bank_account.org_id,
         bank_account_id=bank_account.id,
@@ -110,6 +112,7 @@ def split_match_line(
     ledger_entry_ids: list[uuid.UUID],
     matched_by: uuid.UUID | None,
 ) -> BankStatementLine:
+    require_open_period(db, org_id=line.org_id, entry_date=line.statement_date)
     candidates = _validate_allocation_candidates(db, line, bank_account, ledger_entry_ids)
     db.add_all(
         BankStatementAllocation(
@@ -146,6 +149,7 @@ def match_line(
 
 
 def unmatch_line(db: Session, line: BankStatementLine) -> BankStatementLine:
+    require_open_period(db, org_id=line.org_id, entry_date=line.statement_date)
     db.execute(
         delete(BankStatementAllocation).where(
             BankStatementAllocation.org_id == line.org_id,
