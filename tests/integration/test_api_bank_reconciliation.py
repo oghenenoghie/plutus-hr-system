@@ -226,16 +226,22 @@ def test_statement_import_is_idempotent_and_auto_match_is_conservative() -> None
 
     payload = {
         "account_code": "cash",
-        "lines": [{
-            "transaction_date": datetime.now(UTC).date().isoformat(),
-            "description": "Auto Match Vendor payment",
-            "amount_minor": -175_000,
-            "external_reference": "AUTO-REF-1",
-        }],
+        "lines": [
+            {
+                "transaction_date": datetime.now(UTC).date().isoformat(),
+                "description": "Auto Match Vendor payment",
+                "amount_minor": -175_000,
+                "external_reference": "AUTO-REF-1",
+            }
+        ],
     }
-    first = client.post("/api/v1/bank-reconciliation/statement-lines", headers=headers, json=payload)
+    first = client.post(
+        "/api/v1/bank-reconciliation/statement-lines", headers=headers, json=payload
+    )
     assert first.status_code == 201, first.text
-    second = client.post("/api/v1/bank-reconciliation/statement-lines", headers=headers, json=payload)
+    second = client.post(
+        "/api/v1/bank-reconciliation/statement-lines", headers=headers, json=payload
+    )
     assert second.status_code == 201, second.text
     assert second.json() == []
 
