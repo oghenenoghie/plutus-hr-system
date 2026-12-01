@@ -239,7 +239,10 @@ async def import_bank_statement(
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     content = await file.read(10 * 1024 * 1024 + 1)
     if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="statement file exceeds 10 MB")
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="statement file exceeds 10 MB",
+        )
     try:
         imported, duplicates = import_statement_file(
             db, bank_account, filename=file.filename or "", content=content
@@ -260,9 +263,7 @@ async def import_bank_statement(
             "duplicates": duplicates,
         },
     )
-    return BankStatementImportResult(
-        imported=len(imported), duplicates=duplicates, lines=imported
-    )
+    return BankStatementImportResult(imported=len(imported), duplicates=duplicates, lines=imported)
 
 
 @router.get("/{bank_account_id}/reconciliation", response_model=ReconciliationSummaryOut)
