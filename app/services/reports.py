@@ -148,7 +148,10 @@ def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[Agin
     rows = db.execute(
         select(Invoice, Customer.name)
         .join(Customer, Invoice.customer_id == Customer.id)
-        .where(Invoice.org_id == org_id, Invoice.status == InvoiceStatus.SENT)
+        .where(
+            Invoice.org_id == org_id,
+            Invoice.status.in_((InvoiceStatus.SENT, InvoiceStatus.PAID)),
+        )
         .order_by(Invoice.due_date)
     ).all()
     lines = []
