@@ -16,6 +16,7 @@ from app.schemas.invoices import (
     EmailInvoiceRequest,
     InvoiceCreate,
     InvoiceOut,
+    InvoicePaymentRequest,
     NextInvoiceNumberOut,
     VatOptionsOut,
 )
@@ -146,12 +147,18 @@ def send(
 @router.post("/{invoice_id}/pay", response_model=InvoiceOut)
 def pay(
     invoice_id: uuid.UUID,
+    body: InvoicePaymentRequest | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Invoice:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
-        paid = record_invoice_payment(db, invoice, actor_account_id=claims.account_id)
+        paid = record_invoice_payment(
+            db,
+            invoice,
+            cash_account_code=body.cash_account_code if body is not None else "cash",
+            actor_account_id=claims.account_id,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
@@ -162,7 +169,10 @@ def pay(
         action="invoice.pay",
         entity_type="invoice",
         entity_id=paid.id,
-        metadata={"amount_minor": paid.amount_minor},
+        metadata={
+            "amount_minor": paid.amount_minor,
+            "cash_account_code": body.cash_account_code if body is not None else "cash",
+        },
     )
     return paid
 

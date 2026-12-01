@@ -167,11 +167,25 @@ def record_invoice_payment(
     if remaining_minor <= 0:
         raise ValueError("invoice has no remaining balance after credit notes")
 
-    resolved_cash_code = (
-        resolve_default_posting_code(db, org_id=invoice.org_id, default_code="cash")
-        if cash_account_code == "cash"
-        else cash_account_code
-    )
+    if cash_account_code == "cash":
+        resolved_cash_code = resolve_default_posting_code(
+            db, org_id=invoice.org_id, default_code="cash"
+        )
+    else:
+        payment_account = db.scalar(
+            select(ChartAccount).where(
+                ChartAccount.org_id == invoice.org_id,
+                ChartAccount.code == cash_account_code,
+                ChartAccount.type == AccountType.ASSET,
+                ChartAccount.is_active.is_(True),
+                ChartAccount.is_posting.is_(True),
+            )
+        )
+        if payment_account is None:
+            raise ValueError(
+                "payment account must be an active posting asset account in this organisation"
+            )
+        resolved_cash_code = payment_account.code
     accounts_receivable = resolve_default_posting_code(
         db, org_id=invoice.org_id, default_code="accounts_receivable"
     )
