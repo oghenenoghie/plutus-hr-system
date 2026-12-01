@@ -145,8 +145,13 @@ def test_email_customer_statement_with_contact_email_attempts_delivery() -> None
 
 
 def test_customer_statement_and_ar_aging_reflect_partial_receipts() -> None:
-    headers, customer_id = _setup("invoice-partial-report@example.com")
-    invoice = _create_invoice(headers, customer_id, "INV-PARTIAL-REPORT")
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="invoice-partial-report@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    customer_id = client.post(
+        "/api/v1/customers", headers=headers, json={"name": "Partial Receipt Customer"}
+    ).json()["id"]
+    invoice = _create_invoice(headers, customer_id, "INV-PARTIAL-REPORT", "2026-01-01")
     client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
     receipt = client.post(
         f"/api/v1/invoices/{invoice['id']}/payments",
