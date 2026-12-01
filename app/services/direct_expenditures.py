@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,7 +26,7 @@ def create_direct_expenditure(
     payee: str | None,
     reference: str | None,
     amount_minor: int,
-    expenditure_date,
+    expenditure_date: date,
 ) -> DirectExpenditure:
     if amount_minor <= 0:
         raise ValueError("amount_minor must be positive")
