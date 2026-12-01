@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from app.models import Role
 from tests.integration.api_helpers import (
