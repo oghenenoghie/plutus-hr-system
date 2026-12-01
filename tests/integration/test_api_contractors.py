@@ -246,7 +246,11 @@ def test_invoice_lifecycle_from_draft_to_paid_creates_wht_payment() -> None:
     assert resubmit.status_code == 400
 
     # The invoice payment must use the selected company bank account.
-    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    admin_email = "wht-invoice-coa-admin@example.com"
+    admin_id = create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    admin_tokens = login_with_mfa(admin_id, admin_email, Role.ADMIN)
+    admin_headers = auth_headers(admin_tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=admin_headers)
     assert seeded.status_code == 200, seeded.text
     bank_account = client.post(
         "/api/v1/company-bank-accounts",
