@@ -452,7 +452,6 @@ def test_import_rejects_unsupported_statement_file() -> None:
     assert "unsupported file type" in response.json()["detail"]
 
 
-
 def test_import_xlsx_bank_statement() -> None:
     headers = _setup("bankrecon-xlsx-import@example.com")
     bank_account = _create_bank_account(headers)
