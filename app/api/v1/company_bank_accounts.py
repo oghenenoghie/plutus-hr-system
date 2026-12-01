@@ -220,9 +220,7 @@ def allocate_line(
             db,
             line_id=line_id,
             bank_account=bank_account,
-            allocations=[
-                (item.ledger_entry_id, item.allocated_minor) for item in body.allocations
-            ],
+            allocations=[(item.ledger_entry_id, item.allocated_minor) for item in body.allocations],
             actor_account_id=claims.account_id,
         )
     except IntegrityError as exc:
@@ -243,7 +241,10 @@ def allocate_line(
         entity_id=result.id,
         metadata={
             "allocations": [
-                {"ledger_entry_id": str(item.ledger_entry_id), "allocated_minor": item.allocated_minor}
+                {
+                    "ledger_entry_id": str(item.ledger_entry_id),
+                    "allocated_minor": item.allocated_minor,
+                }
                 for item in body.allocations
             ]
         },
