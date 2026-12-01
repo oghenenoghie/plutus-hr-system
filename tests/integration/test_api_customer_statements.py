@@ -160,9 +160,7 @@ def test_customer_statement_and_ar_aging_reflect_partial_receipts() -> None:
     )
     assert receipt.status_code == 201, receipt.text
 
-    statement = client.get(
-        f"/api/v1/reports/customers/{customer_id}/statement", headers=headers
-    )
+    statement = client.get(f"/api/v1/reports/customers/{customer_id}/statement", headers=headers)
     assert statement.status_code == 200, statement.text
     line = next(item for item in statement.json() if item["invoice_id"] == invoice["id"])
     assert line["amount_received_minor"] == 250_000_00
