@@ -199,9 +199,6 @@ def match(
     return matched
 
 
-@router.post(
-    "/{bank_account_id}/statement-lines/{line_id}/unmatch", response_model=BankStatementLineOut
-)
 
 @router.post(
     "/{bank_account_id}/statement-lines/{line_id}/allocate",
@@ -252,6 +249,9 @@ def allocate_line(
     return result
 
 
+@router.post(
+    "/{bank_account_id}/statement-lines/{line_id}/unmatch", response_model=BankStatementLineOut
+)
 def unmatch(
     bank_account_id: uuid.UUID,
     line_id: uuid.UUID,
