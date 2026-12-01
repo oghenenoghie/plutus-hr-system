@@ -385,14 +385,15 @@ def test_bill_rejects_category_when_expense_account_does_not_match() -> None:
     assert "match" in rejected.json()["detail"]
 
 
-
 def test_vendor_bill_attachments_upload_privately_and_are_audited() -> None:
     headers, vendor_id = _setup("bill-attachment-admin@example.com")
     bill = _create_bill(headers, vendor_id, bill_number="ATTACH-001")
     uploaded = client.post(
         f"/api/v1/bills/{bill['id']}/attachments/upload",
         headers=headers,
-        files={"file": ("supplier-invoice.pdf", b"%PDF-1.4 vendor invoice", "application/pdf")},
+        files={
+            "file": ("supplier-invoice.pdf", b"%PDF-1.4 vendor invoice", "application/pdf")
+        },
         data={"title": "Original supplier invoice"},
     )
     assert uploaded.status_code == 201, uploaded.text
