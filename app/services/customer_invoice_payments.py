@@ -35,9 +35,7 @@ def invoice_receipts(
     )
     if through_date is not None:
         query = query.where(JournalEntry.entry_date <= through_date)
-    journals = list(
-        db.scalars(query.order_by(JournalEntry.entry_date, JournalEntry.created_at))
-    )
+    journals = list(db.scalars(query.order_by(JournalEntry.entry_date, JournalEntry.created_at)))
     result: list[InvoiceReceiptRow] = []
     for journal in journals:
         reversed_by = db.scalar(
@@ -75,9 +73,7 @@ def invoice_receipts(
     return result
 
 
-def invoice_balance(
-    db: Session, invoice: Invoice, *, as_of: date | None = None
-) -> tuple[int, int]:
+def invoice_balance(db: Session, invoice: Invoice, *, as_of: date | None = None) -> tuple[int, int]:
     credit_query = select(func.coalesce(func.sum(CreditNote.amount_minor), 0)).where(
         CreditNote.invoice_id == invoice.id
     )
