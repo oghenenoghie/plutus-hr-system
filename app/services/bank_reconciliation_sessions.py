@@ -115,3 +115,11 @@ def complete_reconciliation_session(
     db.add(session)
     db.flush()
     return session
+
+def list_reconciliation_sessions(db: Session, bank_account: CompanyBankAccount) -> list[BankReconciliationSession]:
+    return list(db.scalars(
+        select(BankReconciliationSession).where(
+            BankReconciliationSession.org_id == bank_account.org_id,
+            BankReconciliationSession.bank_account_id == bank_account.id,
+        ).order_by(BankReconciliationSession.statement_start_date.desc())
+    ))
