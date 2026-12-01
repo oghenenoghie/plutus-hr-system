@@ -6,12 +6,23 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_tenant_db, require_roles
 from app.core.security import TokenClaims
+from app.models.bank_reconciliation_adjustment import (
+    BankReconciliationAdjustment,
+    BankReconciliationAdjustmentReversal,
+)
+from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
+    BankReconciliationAdjustmentCreate,
+    BankReconciliationAdjustmentOut,
+    BankReconciliationAdjustmentReversalOut,
+    BankReconciliationAdjustmentReverse,
+    BankReconciliationSessionCreate,
+    BankReconciliationSessionOut,
     BankStatementImportResult,
     BankStatementLineCreate,
     BankStatementLineMatch,
@@ -28,7 +39,17 @@ from app.services.bank_reconciliation import (
     reconciliation_summary,
     unmatch_line,
 )
+from app.services.bank_reconciliation_adjustments import (
+    create_reconciliation_adjustment,
+    list_reconciliation_adjustments,
+    reverse_reconciliation_adjustment,
+)
 from app.services.bank_reconciliation_report import build_reconciliation_csv
+from app.services.bank_reconciliation_sessions import (
+    complete_reconciliation_session,
+    create_reconciliation_session,
+    list_reconciliation_sessions,
+)
 from app.services.bank_statement_import import import_statement_file
 from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.company_bank_accounts import (
@@ -355,3 +376,192 @@ def export_reconciliation(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get(
+    "/{bank_account_id}/reconciliation-sessions",
+    response_model=list[BankReconciliationSessionOut],
+)
+def get_reconciliation_sessions(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_MANAGE),
+) -> list[BankReconciliationSession]:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    return list_reconciliation_sessions(db, bank_account)
+
+
+@router.post(
+    "/{bank_account_id}/reconciliation-sessions",
+    response_model=BankReconciliationSessionOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_reconciliation(
+    bank_account_id: uuid.UUID,
+    body: BankReconciliationSessionCreate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankReconciliationSession:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        session = create_reconciliation_session(
+            db,
+            bank_account,
+            start_date=body.statement_start_date,
+            end_date=body.statement_end_date,
+            opening_balance_minor=body.opening_balance_minor,
+            closing_balance_minor=body.closing_balance_minor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.session_created",
+        entity_type="bank_reconciliation_session",
+        entity_id=session.id,
+        metadata={
+            "start_date": body.statement_start_date.isoformat(),
+            "end_date": body.statement_end_date.isoformat(),
+        },
+    )
+    return session
+
+
+@router.post(
+    "/{bank_account_id}/reconciliation-sessions/{session_id}/complete",
+    response_model=BankReconciliationSessionOut,
+)
+def complete_reconciliation(
+    bank_account_id: uuid.UUID,
+    session_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankReconciliationSession:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        session = complete_reconciliation_session(
+            db,
+            bank_account,
+            session_id=session_id,
+            actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.session_completed",
+        entity_type="bank_reconciliation_session",
+        entity_id=session.id,
+        metadata={"closing_balance_minor": session.closing_balance_minor},
+    )
+    return session
+
+
+@router.get(
+    "/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments",
+    response_model=list[BankReconciliationAdjustmentOut],
+)
+def get_reconciliation_adjustments(
+    bank_account_id: uuid.UUID,
+    session_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_MANAGE),
+) -> list[BankReconciliationAdjustment]:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    rows = list_reconciliation_adjustments(db, bank_account, session_id)
+    return [
+        BankReconciliationAdjustmentOut.model_validate(adjustment).model_copy(
+            update={"reversed": reversed_flag}
+        )
+        for adjustment, reversed_flag in rows
+    ]
+
+
+@router.post(
+    "/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments",
+    response_model=BankReconciliationAdjustmentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_reconciliation_adjustment_route(
+    bank_account_id: uuid.UUID,
+    session_id: uuid.UUID,
+    body: BankReconciliationAdjustmentCreate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankReconciliationAdjustment:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        adjustment = create_reconciliation_adjustment(
+            db,
+            bank_account,
+            session_id=session_id,
+            statement_date=body.statement_date,
+            amount_minor=body.amount_minor,
+            offset_account_code=body.offset_account_code,
+            reason=body.reason,
+            actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.adjustment_created",
+        entity_type="bank_reconciliation_adjustment",
+        entity_id=adjustment.id,
+        metadata={
+            "amount_minor": adjustment.amount_minor,
+            "offset_account_code": adjustment.offset_account_code,
+            "journal_entry_id": str(adjustment.journal_entry_id),
+        },
+    )
+    return adjustment
+
+
+@router.post(
+    "/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments/{adjustment_id}/reverse",
+    response_model=BankReconciliationAdjustmentReversalOut,
+)
+def reverse_reconciliation_adjustment_route(
+    bank_account_id: uuid.UUID,
+    session_id: uuid.UUID,
+    adjustment_id: uuid.UUID,
+    body: BankReconciliationAdjustmentReverse,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankReconciliationAdjustmentReversal:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        reversal = reverse_reconciliation_adjustment(
+            db,
+            bank_account,
+            session_id=session_id,
+            adjustment_id=adjustment_id,
+            reversal_date=body.reversal_date,
+            reason=body.reason,
+            actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.adjustment_reversed",
+        entity_type="bank_reconciliation_adjustment",
+        entity_id=adjustment_id,
+        metadata={
+            "reversal_journal_entry_id": str(reversal.reversal_journal_entry_id),
+            "reason": reversal.reversal_reason,
+        },
+    )
+    return reversal
