@@ -38,9 +38,15 @@ def invoice_receipts(
     journals = list(db.scalars(query.order_by(JournalEntry.entry_date, JournalEntry.created_at)))
     result: list[InvoiceReceiptRow] = []
     for journal in journals:
-        reversed_by = db.scalar(
-            select(JournalEntry.id).where(JournalEntry.reversal_of_id == journal.id)
+        reversal_query = select(JournalEntry.id).where(
+            JournalEntry.org_id == invoice.org_id,
+            JournalEntry.reversal_of_id == journal.id,
         )
+        # A historical statement must not treat a receipt as reversed before
+        # the reversal was actually posted.
+        if through_date is not None:
+            reversal_query = reversal_query.where(JournalEntry.entry_date <= through_date)
+        reversed_by = db.scalar(reversal_query)
         amount = int(
             db.scalar(
                 select(func.coalesce(func.sum(LedgerEntry.debit_minor), 0)).where(
