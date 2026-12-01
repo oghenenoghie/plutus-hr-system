@@ -4,6 +4,8 @@ import io
 from sqlalchemy.orm import Session
 
 from app.models.company_bank_account import CompanyBankAccount
+from app.models.bank_statement_line_allocation import BankStatementLineAllocation
+from sqlalchemy import select
 from app.services.bank_reconciliation import list_statement_lines, reconciliation_summary
 
 
@@ -27,7 +29,7 @@ def build_reconciliation_csv(db: Session, bank_account: CompanyBankAccount) -> s
             "Description",
             "Amount (minor units)",
             "Status",
-            "Matched Ledger Entry ID",
+            "Matched Ledger Entry IDs",
         ]
     )
     for line in lines:
