@@ -473,7 +473,13 @@ def get_reconciliation_adjustments(
     _claims: TokenClaims = Depends(_MANAGE),
 ) -> list[BankReconciliationAdjustment]:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
-    return list_reconciliation_adjustments(db, bank_account, session_id)
+    rows = list_reconciliation_adjustments(db, bank_account, session_id)
+    return [
+        BankReconciliationAdjustmentOut.model_validate(adjustment).model_copy(
+            update={"reversed": reversed_flag}
+        )
+        for adjustment, reversed_flag in rows
+    ]
 
 
 @router.post(
