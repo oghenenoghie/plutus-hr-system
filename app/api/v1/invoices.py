@@ -266,7 +266,7 @@ def receive_invoice_payment(
     body: InvoiceReceiptRequest,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> dict:
+) -> dict[str, object]:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         journal = record_invoice_receipt(
@@ -309,7 +309,7 @@ def reverse_invoice_payment(
     body: InvoiceReceiptReversalRequest,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> dict:
+) -> dict[str, object]:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         reversal = reverse_invoice_receipt(
