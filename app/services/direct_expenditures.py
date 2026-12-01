@@ -117,6 +117,8 @@ def list_direct_expenditures(db: Session, *, org_id: uuid.UUID) -> list[DirectEx
         db.scalars(
             select(DirectExpenditure)
             .where(DirectExpenditure.org_id == org_id)
-            .order_by(DirectExpenditure.expenditure_date.desc(), DirectExpenditure.created_at.desc())
+            .order_by(
+                DirectExpenditure.expenditure_date.desc(), DirectExpenditure.created_at.desc()
+            )
         )
     )
