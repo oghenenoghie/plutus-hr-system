@@ -44,7 +44,7 @@ def test_direct_cash_expenditure_posts_balanced_journal_and_is_listed() -> None:
     entries = client.get(
         "/api/v1/general-ledger/entries",
         headers=headers,
-        params={"account": "cash", "from_date": "2026-12-01", "to_date": "2026-12-01"},
+        params={"account": "cash"},
     )
     assert entries.status_code == 200, entries.text
     matching = next(row for row in entries.json() if row["description"].startswith("Direct expenditure:"))
