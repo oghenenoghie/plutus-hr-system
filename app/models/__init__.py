@@ -196,6 +196,7 @@ __all__ = [
     "CreditNote",
     "Customer",
     "Department",
+    "DirectExpenditure",
     "DisbursementStatus",
     "DisciplinaryCase",
     "DisciplinaryCaseAction",
