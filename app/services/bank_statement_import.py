@@ -36,11 +36,14 @@ def _xlsx_rows(content: bytes) -> list[list[str]]:
             if "xl/sharedStrings.xml" in workbook.namelist():
                 root = ElementTree.fromstring(workbook.read("xl/sharedStrings.xml"))
                 for item in root.findall("m:si", _XLSX_NS):
-                    shared.append("".join(node.text or "" for node in item.findall(".//m:t", _XLSX_NS)))
+                    shared.append(
+                        "".join(node.text or "" for node in item.findall(".//m:t", _XLSX_NS))
+                    )
             sheet_name = "xl/worksheets/sheet1.xml"
             if sheet_name not in workbook.namelist():
                 sheets = sorted(
-                    name for name in workbook.namelist()
+                    name
+                    for name in workbook.namelist()
                     if name.startswith("xl/worksheets/") and name.endswith(".xml")
                 )
                 if not sheets:
@@ -57,7 +60,9 @@ def _xlsx_rows(content: bytes) -> list[list[str]]:
                     if cell.attrib.get("t") == "s" and value:
                         value = shared[int(value)]
                     elif cell.attrib.get("t") == "inlineStr":
-                        value = "".join(node.text or "" for node in cell.findall(".//m:t", _XLSX_NS))
+                        value = "".join(
+                            node.text or "" for node in cell.findall(".//m:t", _XLSX_NS)
+                        )
                     cells[index] = value or ""
                 if cells:
                     rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
@@ -126,7 +131,11 @@ def _rows_from_file(filename: str, content: bytes) -> list[dict[str, str]]:
         if not reader.fieldnames:
             raise ValueError("CSV must include a header row")
         return [
-            {_normalize_header(key or ""): (value or "").strip() for key, value in row.items() if key}
+            {
+                _normalize_header(key or ""): (value or "").strip()
+                for key, value in row.items()
+                if key
+            }
             for row in reader
         ]
     if suffix in {".xlsx", ".xlsm"}:
@@ -135,8 +144,11 @@ def _rows_from_file(filename: str, content: bytes) -> list[dict[str, str]]:
             raise ValueError("Excel workbook must include a header row")
         headers = [_normalize_header(value) for value in rows[0]]
         return [
-            {headers[i]: (values[i] if i < len(values) else "").strip()
-             for i in range(len(headers)) if headers[i]}
+            {
+                headers[i]: (values[i] if i < len(values) else "").strip()
+                for i in range(len(headers))
+                if headers[i]
+            }
             for values in rows[1:]
         ]
     raise ValueError("unsupported file type; upload a .csv or .xlsx file")
@@ -152,8 +164,11 @@ def parse_bank_statement_file(filename: str, content: bytes) -> list[BankStateme
             continue
         date_value = row.get("date") or row.get("statement_date") or row.get("transaction_date")
         description = (
-            row.get("description") or row.get("details") or row.get("narration")
-            or row.get("transaction_details") or row.get("particulars")
+            row.get("description")
+            or row.get("details")
+            or row.get("narration")
+            or row.get("transaction_details")
+            or row.get("particulars")
         )
         if not date_value or not description:
             raise ValueError(f"row {row_number}: date and description columns are required")
