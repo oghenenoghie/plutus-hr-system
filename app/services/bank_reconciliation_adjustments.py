@@ -128,11 +128,13 @@ def reverse_reconciliation_adjustment(
 ) -> BankReconciliationAdjustmentReversal:
     _lock_bank_account(db, bank_account.id, bank_account.org_id)
     session = db.scalar(
-        select(BankReconciliationSession).where(
+        select(BankReconciliationSession)
+        .where(
             BankReconciliationSession.id == session_id,
             BankReconciliationSession.org_id == bank_account.org_id,
             BankReconciliationSession.bank_account_id == bank_account.id,
-        ).with_for_update()
+        )
+        .with_for_update()
     )
     if session is None:
         raise ValueError("reconciliation session not found")
