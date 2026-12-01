@@ -201,7 +201,7 @@ def reverse_reconciliation_adjustment(
 
 def list_reconciliation_adjustments(
     db: Session, bank_account: CompanyBankAccount, session_id: uuid.UUID
- ) -> list[tuple[BankReconciliationAdjustment, bool]]:
+) -> list[tuple[BankReconciliationAdjustment, bool]]:
     return list(
         db.execute(
             select(
