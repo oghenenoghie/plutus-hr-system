@@ -276,81 +276,86 @@ def _customer_invoice_transactions(
     ):
         events.append(
             (
-            invoice.issue_date,
-            0,
-            CustomerStatementTransaction(
-                transaction_type="invoice",
-                transaction_date=invoice.issue_date,
-                reference=invoice.invoice_number,
-                description=f"Invoice {invoice.invoice_number}",
-                debit_minor=invoice.total_minor,
-                credit_minor=0,
-                balance_minor=0,
-            ),
+                invoice.issue_date,
+                0,
+                CustomerStatementTransaction(
+                    transaction_type="invoice",
+                    transaction_date=invoice.issue_date,
+                    reference=invoice.invoice_number,
+                    description=f"Invoice {invoice.invoice_number}",
+                    debit_minor=invoice.total_minor,
+                    credit_minor=0,
+                    balance_minor=0,
+                ),
             )
         )
 
     credit_query = select(CreditNote).where(CreditNote.invoice_id == invoice.id)
     if to_date is not None:
         credit_query = credit_query.where(CreditNote.issue_date <= to_date)
-    for credit in db.scalars(credit_query.order_by(CreditNote.issue_date, CreditNote.created_at)):
+    credit_notes = db.scalars(
+        credit_query.order_by(CreditNote.issue_date, CreditNote.created_at)
+    )
+    for credit in credit_notes:
         if from_date is not None and credit.issue_date < from_date:
             continue
         events.append(
             (
-            credit.issue_date,
-            1,
-            CustomerStatementTransaction(
-                transaction_type="credit_note",
-                transaction_date=credit.issue_date,
-                reference=credit.credit_note_number,
-                description=credit.reason,
-                debit_minor=0,
-                credit_minor=credit.amount_minor,
-                balance_minor=0,
-            ),
+                credit.issue_date,
+                1,
+                CustomerStatementTransaction(
+                    transaction_type="credit_note",
+                    transaction_date=credit.issue_date,
+                    reference=credit.credit_note_number,
+                    description=credit.reason,
+                    debit_minor=0,
+                    credit_minor=credit.amount_minor,
+                    balance_minor=0,
+                ),
             )
         )
 
     for receipt in invoice_receipts(db, invoice, through_date=to_date):
         if from_date is None or receipt["payment_date"] >= from_date:
             events.append(
-            (
-                receipt["payment_date"],
-                2,
-                CustomerStatementTransaction(
-                    transaction_type="receipt",
-                    transaction_date=receipt["payment_date"],
-                    reference=str(receipt["id"]),
-                    description=receipt["description"],
-                    debit_minor=0,
-                    credit_minor=receipt["amount_minor"],
-                    balance_minor=0,
-                ),
-                )
-        )
-        if receipt["reversed"] and receipt["reversal_id"] is not None:
-            reversal = db.get(JournalEntry, receipt["reversal_id"])
-            if reversal is not None and (from_date is None or reversal.entry_date >= from_date):
-                events.append(
-            (
-                    reversal.entry_date,
-                    3,
+                (
+                    receipt["payment_date"],
+                    2,
                     CustomerStatementTransaction(
-                        transaction_type="receipt_reversal",
-                        transaction_date=reversal.entry_date,
-                        reference=str(reversal.id),
-                        description=reversal.description,
-                        debit_minor=receipt["amount_minor"],
-                        credit_minor=0,
+                        transaction_type="receipt",
+                        transaction_date=receipt["payment_date"],
+                        reference=str(receipt["id"]),
+                        description=receipt["description"],
+                        debit_minor=0,
+                        credit_minor=receipt["amount_minor"],
                         balance_minor=0,
                     ),
+                )
+            )
+        if receipt["reversed"] and receipt["reversal_id"] is not None:
+            reversal = db.get(JournalEntry, receipt["reversal_id"])
+            if reversal is not None and (
+                from_date is None or reversal.entry_date >= from_date
+            ):
+                events.append(
+                    (
+                        reversal.entry_date,
+                        3,
+                        CustomerStatementTransaction(
+                            transaction_type="receipt_reversal",
+                            transaction_date=reversal.entry_date,
+                            reference=str(reversal.id),
+                            description=reversal.description,
+                            debit_minor=receipt["amount_minor"],
+                            credit_minor=0,
+                            balance_minor=0,
+                        ),
                     )
-        )
+                )
 
     events.sort(key=lambda item: (item[0], item[1], item[2].reference))
     balance = 0
-    transactions = []
+    transactions: list[CustomerStatementTransaction] = []
     for _event_date, _order, event in events:
         balance += event.debit_minor - event.credit_minor
         transactions.append(
