@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.schemas.company_bank_account import BankStatementLineCreate
+from app.services.accounting_periods import require_open_period
 
 _MAX_ROWS = 5000
 _XLSX_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -208,6 +209,8 @@ def import_statement_file(
     content: bytes,
 ) -> tuple[list[BankStatementLine], int]:
     parsed = parse_bank_statement_file(filename, content)
+    for item in parsed:
+        require_open_period(db, org_id=bank_account.org_id, entry_date=item.statement_date)
     existing = list(
         db.scalars(
             select(BankStatementLine).where(
