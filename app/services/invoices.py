@@ -220,6 +220,7 @@ def record_invoice_payment(
                 ChartAccount.code == cash_account_code,
                 ChartAccount.type == AccountType.ASSET,
                 ChartAccount.category == "current_asset",
+                ChartAccount.account_number.startswith("10"),
                 ChartAccount.code != "accounts_receivable",
                 ChartAccount.is_active.is_(True),
                 ChartAccount.is_posting.is_(True),
