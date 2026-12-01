@@ -263,7 +263,11 @@ async def import_bank_statement(
             "duplicates": duplicates,
         },
     )
-    return BankStatementImportResult(imported=len(imported), duplicates=duplicates, lines=imported)
+    return BankStatementImportResult(
+        imported=len(imported),
+        duplicates=duplicates,
+        lines=[BankStatementLineOut.model_validate(line) for line in imported],
+    )
 
 
 @router.get("/{bank_account_id}/reconciliation", response_model=ReconciliationSummaryOut)
