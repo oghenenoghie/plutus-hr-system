@@ -60,3 +60,9 @@ class ReconciliationSummaryOut(BaseModel):
     difference_minor: int
     unmatched_statement_lines: list[BankStatementLineOut]
     unmatched_ledger_entries: list[LedgerEntryOut]
+
+
+class BankStatementImportResult(BaseModel):
+    imported: int
+    duplicates: int
+    lines: list[BankStatementLineOut]
