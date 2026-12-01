@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.general_ledger import LedgerEntryOut
 
@@ -66,3 +66,6 @@ class BankStatementImportResult(BaseModel):
     imported: int
     duplicates: int
     lines: list[BankStatementLineOut]
+
+class BankStatementSplitMatch(BaseModel):
+    ledger_entry_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
