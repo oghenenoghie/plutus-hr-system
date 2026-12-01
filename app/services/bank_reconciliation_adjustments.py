@@ -200,13 +200,21 @@ def list_reconciliation_adjustments(
     db: Session, bank_account: CompanyBankAccount, session_id: uuid.UUID
 ) -> list[BankReconciliationAdjustment]:
     return list(
-        db.scalars(
-            select(BankReconciliationAdjustment)
+        db.execute(
+            select(
+                BankReconciliationAdjustment,
+                BankReconciliationAdjustmentReversal.id.is_not(None),
+            )
+            .outerjoin(
+                BankReconciliationAdjustmentReversal,
+                BankReconciliationAdjustmentReversal.adjustment_id
+                == BankReconciliationAdjustment.id,
+            )
             .where(
                 BankReconciliationAdjustment.org_id == bank_account.org_id,
                 BankReconciliationAdjustment.bank_account_id == bank_account.id,
                 BankReconciliationAdjustment.session_id == session_id,
             )
             .order_by(BankReconciliationAdjustment.created_at)
-        )
+        ).all()
     )
