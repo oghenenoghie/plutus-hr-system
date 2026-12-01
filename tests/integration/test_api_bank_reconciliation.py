@@ -227,7 +227,7 @@ def test_statement_import_is_idempotent_and_auto_match_is_conservative() -> None
     payload = {
         "account_code": "cash",
         "lines": [{
-            "transaction_date": date.today().isoformat(),
+            "transaction_date": datetime.now(UTC).date().isoformat(),
             "description": "Auto Match Vendor payment",
             "amount_minor": -175_000,
             "external_reference": "AUTO-REF-1",
