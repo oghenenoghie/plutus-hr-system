@@ -400,9 +400,7 @@ def create_reconciliation(
             closing_balance_minor=body.closing_balance_minor,
         )
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
         db,
         org_id=claims.org_id,
