@@ -68,7 +68,9 @@ def allocate_statement_line(
     )
     by_id = {entry.id: entry for entry in entries}
     if len(by_id) != len(allocations):
-        raise ValueError("one or more ledger entries do not belong to this organisation and bank account")
+        raise ValueError(
+            "one or more ledger entries do not belong to this organisation and bank account"
+        )
 
     for entry_id, allocated_minor in allocations:
         entry = by_id[entry_id]
@@ -79,9 +81,7 @@ def allocate_statement_line(
                 f"({signed_entry_amount})"
             )
         try:
-            enforce_period_open(
-                db, org_id=bank_account.org_id, entry_date=line.statement_date
-            )
+            enforce_period_open(db, org_id=bank_account.org_id, entry_date=line.statement_date)
         except PeriodLockedError as exc:
             raise ValueError(str(exc)) from exc
         db.add(
