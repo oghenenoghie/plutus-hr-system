@@ -7,11 +7,14 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_tenant_db, require_roles
 from app.core.security import TokenClaims
 from app.models.bank_statement_line import BankStatementLine
+from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
+    BankReconciliationSessionCreate,
+    BankReconciliationSessionOut,
     BankStatementImportResult,
     BankStatementLineCreate,
     BankStatementLineMatch,
@@ -29,6 +32,7 @@ from app.services.bank_reconciliation import (
     unmatch_line,
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
+from app.services.bank_reconciliation_sessions import create_reconciliation_session, complete_reconciliation_session
 from app.services.bank_statement_import import import_statement_file
 from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.company_bank_accounts import (
@@ -355,3 +359,60 @@ def export_reconciliation(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post(
+    "/{bank_account_id}/reconciliation-sessions",
+    response_model=BankReconciliationSessionOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_reconciliation(
+    bank_account_id: uuid.UUID,
+    body: BankReconciliationSessionCreate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankReconciliationSession:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        session = create_reconciliation_session(
+            db, bank_account,
+            start_date=body.statement_start_date,
+            end_date=body.statement_end_date,
+            opening_balance_minor=body.opening_balance_minor,
+            closing_balance_minor=body.closing_balance_minor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="bank_reconciliation.session_created", entity_type="bank_reconciliation_session",
+        entity_id=session.id,
+        metadata={"start_date": body.statement_start_date.isoformat(), "end_date": body.statement_end_date.isoformat()},
+    )
+    return session
+
+
+@router.post(
+    "/{bank_account_id}/reconciliation-sessions/{session_id}/complete",
+    response_model=BankReconciliationSessionOut,
+)
+def complete_reconciliation(
+    bank_account_id: uuid.UUID,
+    session_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankReconciliationSession:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        session = complete_reconciliation_session(
+            db, bank_account, session_id=session_id, actor_account_id=claims.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="bank_reconciliation.session_completed", entity_type="bank_reconciliation_session",
+        entity_id=session.id,
+        metadata={"closing_balance_minor": session.closing_balance_minor},
+    )
+    return session
