@@ -472,7 +472,7 @@ def get_reconciliation_adjustments(
     session_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     _claims: TokenClaims = Depends(_MANAGE),
-) -> list[BankReconciliationAdjustment]:
+) -> list[BankReconciliationAdjustmentOut]:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     rows = list_reconciliation_adjustments(db, bank_account, session_id)
     return [
