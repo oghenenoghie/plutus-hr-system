@@ -96,9 +96,7 @@ def record_invoice_receipt(
         raise ValueError(f"payment exceeds the outstanding balance ({outstanding})")
 
     if cash_account_code == "cash":
-        cash_code = resolve_default_posting_code(
-            db, org_id=invoice.org_id, default_code="cash"
-        )
+        cash_code = resolve_default_posting_code(db, org_id=invoice.org_id, default_code="cash")
     else:
         account = db.scalar(
             select(ChartAccount).where(
