@@ -489,3 +489,81 @@ def test_import_xlsx_bank_statement() -> None:
     assert response.json()["imported"] == 1
     assert response.json()["lines"][0]["amount_minor"] == 34075
     assert response.json()["lines"][0]["description"] == "Excel customer deposit"
+
+
+def test_split_allocation_matches_multiple_ledger_entries_atomically() -> None:
+    headers = _setup("bankrecon-split-allocation@example.com")
+    bank_account = _create_bank_account(headers)
+    first_entry = _post_journal_entry(headers, cash_debit=200_000_00)
+    second_entry = _post_journal_entry(headers, cash_debit=300_000_00)
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-09-01",
+            "description": "Combined customer settlement",
+            "amount_minor": 500_000_00,
+        },
+    ).json()
+
+    allocated = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/{line['id']}/allocate",
+        headers=headers,
+        json={
+            "allocations": [
+                {"ledger_entry_id": first_entry, "allocated_minor": 200_000_00},
+                {"ledger_entry_id": second_entry, "allocated_minor": 300_000_00},
+            ]
+        },
+    )
+    assert allocated.status_code == 200, allocated.text
+    assert allocated.json()["matched_ledger_entry_id"] is None
+
+    summary = client.get(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/reconciliation",
+        headers=headers,
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["unmatched_statement_lines"] == []
+    assert summary.json()["unmatched_ledger_entries"] == []
+
+
+def test_split_allocation_rejects_non_exact_sum_without_partial_writes() -> None:
+    headers = _setup("bankrecon-split-invalid@example.com")
+    bank_account = _create_bank_account(headers)
+    first_entry = _post_journal_entry(headers, cash_debit=200_000_00)
+    second_entry = _post_journal_entry(headers, cash_debit=300_000_00)
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-09-01",
+            "description": "Invalid combined settlement",
+            "amount_minor": 500_000_00,
+        },
+    ).json()
+
+    rejected = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/{line['id']}/allocate",
+        headers=headers,
+        json={
+            "allocations": [
+                {"ledger_entry_id": first_entry, "allocated_minor": 200_000_00},
+                {"ledger_entry_id": second_entry, "allocated_minor": 200_000_00},
+            ]
+        },
+    )
+    assert rejected.status_code == 400
+    assert "exactly" in rejected.json()["detail"]
+
+    retry = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/{line['id']}/allocate",
+        headers=headers,
+        json={
+            "allocations": [
+                {"ledger_entry_id": first_entry, "allocated_minor": 200_000_00},
+                {"ledger_entry_id": second_entry, "allocated_minor": 300_000_00},
+            ]
+        },
+    )
+    assert retry.status_code == 200, retry.text

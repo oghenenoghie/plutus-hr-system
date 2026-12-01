@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.bank_statement_line import BankStatementLine
+from app.models.bank_statement_line_allocation import BankStatementLineAllocation
 from app.models.chart_account import ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.ledger import LedgerEntry
@@ -13,6 +14,7 @@ from app.schemas.company_bank_account import (
     ReconciliationSummaryOut,
 )
 from app.schemas.general_ledger import LedgerEntryOut
+from app.services.accounting_period_management import enforce_period_open
 
 
 def create_statement_line(
@@ -52,6 +54,13 @@ def match_line(
 ) -> BankStatementLine:
     if line.matched_ledger_entry_id is not None:
         raise ValueError("this statement line is already matched")
+    existing_allocations = db.scalar(
+        select(BankStatementLineAllocation.id).where(
+            BankStatementLineAllocation.statement_line_id == line.id
+        )
+    )
+    if existing_allocations is not None:
+        raise ValueError("this statement line is already allocated")
 
     entry = db.get(LedgerEntry, ledger_entry_id)
     if entry is None or entry.org_id != bank_account.org_id:
@@ -62,6 +71,10 @@ def match_line(
         )
 
     already_matched = db.scalar(
+        select(BankStatementLineAllocation.id).where(
+            BankStatementLineAllocation.ledger_entry_id == ledger_entry_id
+        )
+    ) or db.scalar(
         select(BankStatementLine.id).where(
             BankStatementLine.matched_ledger_entry_id == ledger_entry_id
         )
@@ -75,6 +88,15 @@ def match_line(
             f"amount mismatch: statement line is {line.amount_minor}, ledger entry is {expected}"
         )
 
+    enforce_period_open(db, org_id=bank_account.org_id, entry_date=line.statement_date)
+    db.add(
+        BankStatementLineAllocation(
+            org_id=bank_account.org_id,
+            statement_line_id=line.id,
+            ledger_entry_id=entry.id,
+            allocated_minor=expected,
+        )
+    )
     line.matched_ledger_entry_id = ledger_entry_id
     db.add(line)
     db.flush()
@@ -82,6 +104,9 @@ def match_line(
 
 
 def unmatch_line(db: Session, line: BankStatementLine) -> BankStatementLine:
+    db.query(BankStatementLineAllocation).filter(
+        BankStatementLineAllocation.statement_line_id == line.id
+    ).delete(synchronize_session=False)
     line.matched_ledger_entry_id = None
     db.add(line)
     db.flush()
@@ -93,10 +118,26 @@ def reconciliation_summary(
 ) -> ReconciliationSummaryOut:
     statement_lines = list_statement_lines(db, bank_account)
     bank_balance_minor = sum(line.amount_minor for line in statement_lines)
+
+    allocations = (
+        list(
+            db.scalars(
+                select(BankStatementLineAllocation).where(
+                    BankStatementLineAllocation.org_id == bank_account.org_id,
+                    BankStatementLineAllocation.statement_line_id.in_(
+                        [line.id for line in statement_lines]
+                    ),
+                )
+            )
+        )
+        if statement_lines
+        else []
+    )
+    allocated_line_ids = {allocation.statement_line_id for allocation in allocations}
     unmatched_statement_lines = [
         BankStatementLineOut.model_validate(line)
         for line in statement_lines
-        if line.matched_ledger_entry_id is None
+        if line.id not in allocated_line_ids and line.matched_ledger_entry_id is None
     ]
 
     ledger_entries = list(
@@ -109,7 +150,7 @@ def reconciliation_summary(
     )
     ledger_balance_minor = sum(entry.debit_minor - entry.credit_minor for entry in ledger_entries)
 
-    matched_entry_ids = {
+    matched_entry_ids = {allocation.ledger_entry_id for allocation in allocations} | {
         line.matched_ledger_entry_id
         for line in statement_lines
         if line.matched_ledger_entry_id is not None

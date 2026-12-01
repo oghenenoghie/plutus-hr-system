@@ -9,6 +9,7 @@ from app.core.security import TokenClaims
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
+from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
     BankStatementImportResult,
@@ -29,6 +30,7 @@ from app.services.bank_reconciliation import (
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
 from app.services.bank_statement_import import import_statement_file
+from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
     post_bank_opening_balance,
@@ -195,6 +197,55 @@ def match(
         metadata={"ledger_entry_id": str(body.ledger_entry_id)},
     )
     return matched
+
+
+@router.post(
+    "/{bank_account_id}/statement-lines/{line_id}/allocate",
+    response_model=BankStatementLineOut,
+)
+def allocate_line(
+    bank_account_id: uuid.UUID,
+    line_id: uuid.UUID,
+    body: BankStatementLineAllocate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankStatementLine:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        result = allocate_statement_line(
+            db,
+            line_id=line_id,
+            bank_account=bank_account,
+            allocations=[(item.ledger_entry_id, item.allocated_minor) for item in body.allocations],
+            actor_account_id=claims.account_id,
+        )
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="one or more ledger entries are already allocated to another statement line",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.statement_line_allocated",
+        entity_type="bank_statement_line",
+        entity_id=result.id,
+        metadata={
+            "allocations": [
+                {
+                    "ledger_entry_id": str(item.ledger_entry_id),
+                    "allocated_minor": item.allocated_minor,
+                }
+                for item in body.allocations
+            ]
+        },
+    )
+    return result
 
 
 @router.post(

@@ -1,8 +1,10 @@
 import csv
 import io
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.bank_statement_line_allocation import BankStatementLineAllocation
 from app.models.company_bank_account import CompanyBankAccount
 from app.services.bank_reconciliation import list_statement_lines, reconciliation_summary
 
@@ -27,17 +29,31 @@ def build_reconciliation_csv(db: Session, bank_account: CompanyBankAccount) -> s
             "Description",
             "Amount (minor units)",
             "Status",
-            "Matched Ledger Entry ID",
+            "Matched Ledger Entry IDs",
         ]
     )
+    allocations = list(
+        db.scalars(
+            select(BankStatementLineAllocation).where(
+                BankStatementLineAllocation.org_id == bank_account.org_id,
+                BankStatementLineAllocation.statement_line_id.in_([line.id for line in lines]),
+            )
+        )
+    )
+    allocations_by_line: dict[object, list[BankStatementLineAllocation]] = {}
+    for allocation in allocations:
+        allocations_by_line.setdefault(allocation.statement_line_id, []).append(allocation)
     for line in lines:
+        matched_ids = [str(item.ledger_entry_id) for item in allocations_by_line.get(line.id, [])]
+        if not matched_ids and line.matched_ledger_entry_id is not None:
+            matched_ids = [str(line.matched_ledger_entry_id)]
         writer.writerow(
             [
                 line.statement_date.isoformat(),
                 line.description,
                 line.amount_minor,
-                "Matched" if line.matched_ledger_entry_id else "Unmatched",
-                str(line.matched_ledger_entry_id or ""),
+                "Matched" if matched_ids else "Unmatched",
+                ";".join(matched_ids),
             ]
         )
     writer.writerow([])
