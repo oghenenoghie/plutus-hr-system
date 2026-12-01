@@ -196,6 +196,7 @@ def create_app() -> FastAPI:
     app.include_router(bank_reconciliation_router, prefix="/api/v1")
     app.include_router(attendance_router, prefix="/api/v1")
     app.include_router(departments_router, prefix="/api/v1")
+    app.include_router(direct_expenditures_router, prefix="/api/v1")
     app.include_router(branches_router, prefix="/api/v1")
     app.include_router(job_grades_router, prefix="/api/v1")
     app.include_router(policies_router, prefix="/api/v1")
