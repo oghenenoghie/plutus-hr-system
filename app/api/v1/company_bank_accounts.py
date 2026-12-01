@@ -199,7 +199,6 @@ def match(
     return matched
 
 
-
 @router.post(
     "/{bank_account_id}/statement-lines/{line_id}/allocate",
     response_model=BankStatementLineOut,
