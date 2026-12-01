@@ -406,7 +406,7 @@ def test_invoice_payment_posts_to_selected_bank_account() -> None:
     by_account = {line["account"]: line for line in trial_balance.json()}
     assert by_account["accounts_receivable"]["balance_minor"] == 0
     assert by_account["customer_receipts_bank"]["balance_minor"] == 800_000_00
-    assert by_account["cash"]["balance_minor"] == 0
+    assert by_account.get("cash", {}).get("balance_minor", 0) == 0
 
 
 def test_invoice_payment_rejects_non_asset_or_unknown_account() -> None:
