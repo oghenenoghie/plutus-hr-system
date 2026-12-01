@@ -267,6 +267,10 @@ def void_invoice(
         raise ValueError(
             "a paid invoice cannot be voided; issue a credit note and record any refund"
         )
+    if invoice_payment_totals(db, invoice)["amount_paid_minor"] > 0:
+        raise ValueError(
+            "an invoice with recorded receipts cannot be voided; issue a credit note and record any refund"
+        )
     if invoice.status != InvoiceStatus.SENT:
         raise ValueError(f"invoice is {invoice.status.value} and cannot be voided")
 
