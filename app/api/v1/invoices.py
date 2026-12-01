@@ -66,7 +66,7 @@ def create_invoice(
     body: InvoiceCreate,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     try:
         invoice = register_invoice(db, org_id=claims.org_id, **body.model_dump())
     except IntegrityError as exc:
@@ -114,7 +114,7 @@ def get_vat_options(
 @router.get("", response_model=list[InvoiceOut])
 def list_invoices(
     db: Session = Depends(get_tenant_db), _claims: TokenClaims = Depends(_MANAGE)
-) -> list[Invoice]:
+) -> list[InvoiceOut]:
     invoices = list(db.scalars(select(Invoice).order_by(Invoice.issue_date.desc())))
     return [_invoice_response(db, invoice) for invoice in invoices]
 
@@ -124,7 +124,7 @@ def get_invoice(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     _claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     return _invoice_response(db, _get_invoice_or_404(db, invoice_id))
 
 
@@ -133,7 +133,7 @@ def send(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         sent = send_invoice(db, invoice, actor_account_id=claims.account_id)
@@ -157,7 +157,7 @@ def pay(
     body: InvoicePaymentRequest | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     invoice = _get_invoice_or_404(db, invoice_id)
     paid_before = invoice_payment_totals(db, invoice)["amount_paid_minor"]
     try:
@@ -195,7 +195,7 @@ def void(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         voided = void_invoice(db, invoice, actor_account_id=claims.account_id)
