@@ -420,3 +420,65 @@ def test_invoice_payment_rejects_non_asset_or_unknown_account() -> None:
         json={"cash_account_code": "revenue"},
     )
     assert rejected.status_code == 400, rejected.text
+
+
+def test_invoice_accepts_multiple_partial_payments_and_exposes_balance() -> None:
+    headers, customer_id = _setup("invoice-partial-payments@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-PARTIAL-1")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["amount_paid_minor"] == 0
+    assert sent.json()["balance_due_minor"] == 800_000_00
+
+    first = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 300_000_00},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "sent"
+    assert first.json()["amount_paid_minor"] == 300_000_00
+    assert first.json()["balance_due_minor"] == 500_000_00
+    assert first.json()["paid_at"] is None
+
+    second = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 500_000_00},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["status"] == "paid"
+    assert second.json()["amount_paid_minor"] == 800_000_00
+    assert second.json()["balance_due_minor"] == 0
+    assert second.json()["paid_at"] is not None
+
+    listed = client.get("/api/v1/invoices", headers=headers)
+    assert listed.status_code == 200, listed.text
+    matching = next(row for row in listed.json() if row["id"] == invoice["id"])
+    assert matching["amount_paid_minor"] == 800_000_00
+    assert matching["balance_due_minor"] == 0
+
+
+def test_invoice_partial_payment_cannot_exceed_remaining_balance() -> None:
+    headers, customer_id = _setup("invoice-partial-overpay@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-PARTIAL-2")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+
+    first = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 300_000_00},
+    )
+    assert first.status_code == 200, first.text
+
+    rejected = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 500_000_01},
+    )
+    assert rejected.status_code == 400, rejected.text
+    current = client.get(f"/api/v1/invoices/{invoice['id']}", headers=headers)
+    assert current.status_code == 200, current.text
+    assert current.json()["amount_paid_minor"] == 300_000_00
+    assert current.json()["balance_due_minor"] == 500_000_00
