@@ -254,6 +254,7 @@ def record_invoice_payment(
     db.flush()
     return invoice
 
+
 def void_invoice(
     db: Session,
     invoice: Invoice,
