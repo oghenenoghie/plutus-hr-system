@@ -289,3 +289,70 @@ def test_reconciliation_session_checks_balances_and_prevents_overlapping_periods
     )
     assert invalid_balance.status_code == 400
     assert "closing balance mismatch" in invalid_balance.json()["detail"]
+
+
+def test_reconciliation_adjustment_posts_and_can_only_be_reversed_once() -> None:
+    headers = _headers("reconciliation-adjustment-reversal@example.com")
+    bank = _bank_account(headers)
+    created = client.post(
+        f"/api/v1/company-bank-accounts/{bank['id']}/reconciliation-sessions",
+        headers=headers,
+        json={
+            "statement_start_date": "2026-10-01",
+            "statement_end_date": "2026-10-31",
+            "opening_balance_minor": 1_000_00,
+            "closing_balance_minor": 1_000_00,
+        },
+    )
+    assert created.status_code == 201, created.text
+    session_id = created.json()["id"]
+
+    adjustment = client.post(
+        f"/api/v1/company-bank-accounts/{bank['id']}/reconciliation-sessions/{session_id}/adjustments",
+        headers=headers,
+        json={
+            "statement_date": "2026-10-15",
+            "amount_minor": 100_00,
+            "offset_account_code": "revenue",
+            "reason": "Bank interest credited in statement",
+        },
+    )
+    assert adjustment.status_code == 201, adjustment.text
+    adjustment_id = adjustment.json()["id"]
+    assert adjustment.json()["journal_entry_id"]
+
+    reversal = client.post(
+        f"/api/v1/company-bank-accounts/{bank['id']}/reconciliation-sessions/{session_id}/adjustments/{adjustment_id}/reverse",
+        headers=headers,
+        json={
+            "reversal_date": "2026-10-16",
+            "reason": "Interest entry was duplicated by the bank",
+        },
+    )
+    assert reversal.status_code == 200, reversal.text
+    assert reversal.json()["reversal_journal_entry_id"]
+
+    duplicate_reversal = client.post(
+        f"/api/v1/company-bank-accounts/{bank['id']}/reconciliation-sessions/{session_id}/adjustments/{adjustment_id}/reverse",
+        headers=headers,
+        json={
+            "reversal_date": "2026-10-17",
+            "reason": "Attempted second reversal",
+        },
+    )
+    assert duplicate_reversal.status_code == 400
+    assert "already been reversed" in duplicate_reversal.json()["detail"]
+
+    summary = client.get(
+        f"/api/v1/company-bank-accounts/{bank['id']}/reconciliation", headers=headers
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["unmatched_statement_lines"] == []
+    assert summary.json()["unmatched_ledger_entries"] == []
+
+    completed = client.post(
+        f"/api/v1/company-bank-accounts/{bank['id']}/reconciliation-sessions/{session_id}/complete",
+        headers=headers,
+    )
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["status"] == "completed"
