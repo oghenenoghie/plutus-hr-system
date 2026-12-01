@@ -216,13 +216,15 @@ def record_invoice_payment(
                 ChartAccount.org_id == invoice.org_id,
                 ChartAccount.code == cash_account_code,
                 ChartAccount.type == AccountType.ASSET,
+                ChartAccount.category == "current_asset",
+                ChartAccount.code != "accounts_receivable",
                 ChartAccount.is_active.is_(True),
                 ChartAccount.is_posting.is_(True),
             )
         )
         if payment_account is None:
             raise ValueError(
-                "payment account must be an active posting asset account in this organisation"
+                "payment account must be an active posting cash/bank asset account in this organisation"
             )
         resolved_cash_code = payment_account.code
     accounts_receivable = resolve_default_posting_code(
