@@ -60,7 +60,9 @@ def import_statement_lines(
                 transaction_date=item.transaction_date,
                 description=item.description.strip(),
                 amount_minor=item.amount_minor,
-                external_reference=item.external_reference.strip() if item.external_reference else None,
+                external_reference=item.external_reference.strip()
+                if item.external_reference
+                else None,
             )
         )
     db.add_all(rows)
@@ -117,11 +119,13 @@ def auto_match_statement_lines(
     """
     lines = list(
         db.scalars(
-            select(LedgerStatementLine).where(
+            select(LedgerStatementLine)
+            .where(
                 LedgerStatementLine.org_id == org_id,
                 LedgerStatementLine.account_code == account_code,
                 LedgerStatementLine.matched_ledger_entry_id.is_(None),
-            ).order_by(LedgerStatementLine.transaction_date, LedgerStatementLine.id)
+            )
+            .order_by(LedgerStatementLine.transaction_date, LedgerStatementLine.id)
         )
     )
     matched = ambiguous = unmatched = 0
@@ -141,13 +145,12 @@ def auto_match_statement_lines(
             )
         )
         candidates = [
-            entry for entry in candidates
+            entry
+            for entry in candidates
             if abs((entry.created_at.date() - line.transaction_date).days) <= 3
         ]
         if len(candidates) == 1:
-            match_statement_line(
-                db, line, ledger_entry_id=candidates[0].id, matched_by=matched_by
-            )
+            match_statement_line(db, line, ledger_entry_id=candidates[0].id, matched_by=matched_by)
             matched += 1
         elif len(candidates) > 1:
             ambiguous += 1
