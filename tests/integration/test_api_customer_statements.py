@@ -156,18 +156,18 @@ def test_customer_statement_and_ar_aging_reflect_partial_receipts() -> None:
     receipt = client.post(
         f"/api/v1/invoices/{invoice['id']}/payments",
         headers=headers,
-        json={"amount_minor": 250_000_00},
+        json={"amount_minor": 25_000_00},
     )
     assert receipt.status_code == 201, receipt.text
 
     statement = client.get(f"/api/v1/reports/customers/{customer_id}/statement", headers=headers)
     assert statement.status_code == 200, statement.text
     line = next(item for item in statement.json() if item["invoice_id"] == invoice["id"])
-    assert line["amount_received_minor"] == 250_000_00
-    assert line["balance_due_minor"] == 550_000_00
-    assert line["running_balance_minor"] == 550_000_00
+    assert line["amount_received_minor"] == 25_000_00
+    assert line["balance_due_minor"] == 55_000_00
+    assert line["running_balance_minor"] == 55_000_00
 
     aging = client.get("/api/v1/reports/ar-aging", headers=headers)
     assert aging.status_code == 200, aging.text
     aged_invoice = next(item for item in aging.json() if item["entity_id"] == invoice["id"])
-    assert aged_invoice["amount_minor"] == 550_000_00
+    assert aged_invoice["amount_minor"] == 55_000_00
