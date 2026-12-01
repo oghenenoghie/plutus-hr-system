@@ -36,7 +36,7 @@ def invoice_receipts(db: Session, invoice: Invoice) -> list[InvoiceReceiptRow]:
             .order_by(JournalEntry.entry_date, JournalEntry.created_at)
         )
     )
-    result = []
+    result: list[InvoiceReceiptRow] = []
     for journal in journals:
         reversed_by = db.scalar(
             select(JournalEntry.id).where(JournalEntry.reversal_of_id == journal.id)
