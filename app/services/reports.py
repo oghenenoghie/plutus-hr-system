@@ -247,6 +247,8 @@ class CustomerStatementLine:
     invoice_number: str
     issue_date: date
     amount_minor: int
+    amount_received_minor: int
+    balance_due_minor: int
     status: InvoiceStatus
     running_balance_minor: int
 
