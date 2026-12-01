@@ -78,11 +78,12 @@ def _validate_allocation_candidates(
             raise ValueError(
                 f"ledger entry is on {entry.account!r}, not this account's {bank_account.chart_account_code!r}"
             )
-        if db.scalar(
+        allocated_entry_id = db.scalar(
             select(BankStatementAllocation.id).where(
                 BankStatementAllocation.ledger_entry_id == entry_id
             )
-        ) is not None:
+        )
+        if allocated_entry_id is not None:
             raise ValueError(
                 "a selected ledger entry is already allocated to another statement line"
             )
