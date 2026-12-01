@@ -276,7 +276,11 @@ def customer_statement(
         query
     ).all():
         invoice = db.get(Invoice, invoice_id)
-        received, balance_due = invoice_balance(db, invoice) if invoice_status in (InvoiceStatus.SENT, InvoiceStatus.PAID) else (0, 0)
+        received, balance_due = (
+            invoice_balance(db, invoice)
+            if invoice_status in (InvoiceStatus.SENT, InvoiceStatus.PAID)
+            else (0, 0)
+        )
         running_balance += balance_due
         lines.append(
             CustomerStatementLine(
