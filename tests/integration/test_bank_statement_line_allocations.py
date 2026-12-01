@@ -245,7 +245,7 @@ def test_reconciliation_session_requires_matching_and_locks_completed_period() -
         files={
             "file": (
                 "locked.csv",
-                "date,description,amount\\n2026-10-21,Imported after close,1.00",
+                "date,description,amount\n2026-10-21,Imported after close,1.00",
                 "text/csv",
             )
         },
