@@ -579,6 +579,12 @@ def record_payslip_disbursement_outcome(
     — there's no live bank API in this codebase to confirm settlement
     automatically, so this is where an operator records what actually
     happened after sending it."""
+    pay_run = _get_pay_run_or_404(db, pay_run_id)
+    if pay_run.status != PayRunStatus.LOCKED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="disbursement outcomes can be recorded only for a locked pay run",
+        )
     payslip = db.get(Payslip, payslip_id)
     if payslip is None or payslip.pay_run_id != pay_run_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="payslip not found")
