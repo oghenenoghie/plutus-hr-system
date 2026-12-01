@@ -589,22 +589,16 @@ def test_employee_pension_rates_above_the_minimum_are_used_and_below_it_refused(
     assert lowered.status_code == 400
     assert "statutory minimum (10%)" in lowered.json()["detail"]
 
-
-
 def test_pay_run_disbursement_status_tracks_failed_attempt_and_retry() -> None:
     org_id = create_org()
     headers = _admin_headers(org_id, email="lifecycle-disbursement-status@example.com")
     create_employee(org_id, employee_number="EMP-DISBURSEMENT-1")
     draft = _create_draft(headers)
-    validated = client.post(
-        f"/api/v1/pay-runs/{draft['id']}/validate", headers=headers, json={}
-    )
+    validated = client.post(f"/api/v1/pay-runs/{draft['id']}/validate", headers=headers, json={})
     assert validated.status_code == 200, validated.text
     locked = client.post(f"/api/v1/pay-runs/{draft['id']}/lock", headers=headers)
     assert locked.status_code == 200, locked.text
-    [payslip] = client.get(
-        f"/api/v1/pay-runs/{draft['id']}/payslips", headers=headers
-    ).json()
+    [payslip] = client.get(f"/api/v1/pay-runs/{draft['id']}/payslips", headers=headers).json()
 
     status_url = f"/api/v1/pay-runs/{draft['id']}/disbursement-status"
     pending = client.get(status_url, headers=headers)
@@ -615,13 +609,15 @@ def test_pay_run_disbursement_status_tracks_failed_attempt_and_retry() -> None:
     assert row["attempt_count"] == 0
     assert row["net_minor"] == payslip["net_minor"]
 
-    outcome_url = (
-        f"/api/v1/pay-runs/{draft['id']}/payslips/{payslip['id']}/disbursement-outcome"
-    )
+    outcome_url = f"/api/v1/pay-runs/{draft['id']}/payslips/{payslip['id']}/disbursement-outcome"
     failed = client.post(
         outcome_url,
         headers=headers,
-        json={"status": "failed", "reference": "BANK-REJECT-1", "note": "Invalid account"},
+        json={
+            "status": "failed",
+            "reference": "BANK-REJECT-1",
+            "note": "Invalid account",
+        },
     )
     assert failed.status_code == 201, failed.text
 
