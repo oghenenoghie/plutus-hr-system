@@ -2,7 +2,7 @@ import csv
 import io
 import re
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
@@ -76,7 +76,7 @@ def _parse_date(value: str) -> date:
         pass
     for pattern in ("%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y"):
         try:
-            return date.strptime(raw, pattern)
+            return datetime.strptime(raw, pattern).date()
         except (ValueError, AttributeError):
             continue
     try:
