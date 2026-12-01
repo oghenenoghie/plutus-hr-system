@@ -26,7 +26,7 @@ class BankStatementLineAllocation(Base):
     statement_line_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("bank_statement_lines.id", ondelete="CASCADE"),
-        nullable=False
+        nullable=False,
     )
     ledger_entry_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("ledger_entries.id", ondelete="RESTRICT"), nullable=False
