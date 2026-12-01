@@ -15,7 +15,10 @@ from app.models.company_bank_account import CompanyBankAccount
 from app.models.journal_entry import JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.services.bank_reconciliation import match_line
-from app.services.bank_reconciliation_sessions import _lock_bank_account, ensure_statement_date_editable
+from app.services.bank_reconciliation_sessions import (
+    _lock_bank_account,
+    ensure_statement_date_editable,
+)
 from app.services.posting import post_journal, reverse_journal
 
 
