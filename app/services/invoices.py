@@ -12,7 +12,8 @@ from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.services.accounting_categories import validate_category_for_document
 from app.services.chart_accounts import seed_vat_accounts
-from app.services.credit_notes import total_credited\nfrom app.services.customer_invoice_payments import invoice_balance
+from app.services.credit_notes import total_credited
+from app.services.customer_invoice_payments import invoice_balance
 from app.services.jurisdiction import organisation_country
 from app.services.posting import ensure_journal_header, post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
