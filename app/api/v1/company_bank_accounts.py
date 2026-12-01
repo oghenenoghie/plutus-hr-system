@@ -366,6 +366,7 @@ def export_reconciliation(
 
 
 
+
 @router.get(
     "/{bank_account_id}/reconciliation-sessions",
     response_model=list[BankReconciliationSessionOut],
@@ -393,19 +394,29 @@ def create_reconciliation(
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     try:
         session = create_reconciliation_session(
-            db, bank_account,
+            db,
+            bank_account,
             start_date=body.statement_start_date,
             end_date=body.statement_end_date,
             opening_balance_minor=body.opening_balance_minor,
             closing_balance_minor=body.closing_balance_minor,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
-        action="bank_reconciliation.session_created", entity_type="bank_reconciliation_session",
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.session_created",
+        entity_type="bank_reconciliation_session",
         entity_id=session.id,
-        metadata={"start_date": body.statement_start_date.isoformat(), "end_date": body.statement_end_date.isoformat()},
+        metadata={
+            "start_date": body.statement_start_date.isoformat(),
+            "end_date": body.statement_end_date.isoformat(),
+        },
     )
     return session
 
@@ -423,13 +434,22 @@ def complete_reconciliation(
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     try:
         session = complete_reconciliation_session(
-            db, bank_account, session_id=session_id, actor_account_id=claims.account_id,
+            db,
+            bank_account,
+            session_id=session_id,
+            actor_account_id=claims.account_id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
-        action="bank_reconciliation.session_completed", entity_type="bank_reconciliation_session",
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.session_completed",
+        entity_type="bank_reconciliation_session",
         entity_id=session.id,
         metadata={"closing_balance_minor": session.closing_balance_minor},
     )
