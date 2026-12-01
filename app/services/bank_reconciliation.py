@@ -54,6 +54,13 @@ def match_line(
 ) -> BankStatementLine:
     if line.matched_ledger_entry_id is not None:
         raise ValueError("this statement line is already matched")
+    existing_allocations = db.scalar(
+        select(BankStatementLineAllocation.id).where(
+            BankStatementLineAllocation.statement_line_id == line.id
+        )
+    )
+    if existing_allocations is not None:
+        raise ValueError("this statement line is already allocated")
 
     entry = db.get(LedgerEntry, ledger_entry_id)
     if entry is None or entry.org_id != bank_account.org_id:
@@ -64,6 +71,10 @@ def match_line(
         )
 
     already_matched = db.scalar(
+        select(BankStatementLineAllocation.id).where(
+            BankStatementLineAllocation.ledger_entry_id == ledger_entry_id
+        )
+    ) or db.scalar(
         select(BankStatementLine.id).where(
             BankStatementLine.matched_ledger_entry_id == ledger_entry_id
         )
@@ -77,6 +88,15 @@ def match_line(
             f"amount mismatch: statement line is {line.amount_minor}, ledger entry is {expected}"
         )
 
+    enforce_period_open(db, org_id=bank_account.org_id, entry_date=line.statement_date)
+    db.add(
+        BankStatementLineAllocation(
+            org_id=bank_account.org_id,
+            statement_line_id=line.id,
+            ledger_entry_id=entry.id,
+            allocated_minor=expected,
+        )
+    )
     line.matched_ledger_entry_id = ledger_entry_id
     db.add(line)
     db.flush()
@@ -84,6 +104,9 @@ def match_line(
 
 
 def unmatch_line(db: Session, line: BankStatementLine) -> BankStatementLine:
+    db.query(BankStatementLineAllocation).filter(
+        BankStatementLineAllocation.statement_line_id == line.id
+    ).delete(synchronize_session=False)
     line.matched_ledger_entry_id = None
     db.add(line)
     db.flush()
