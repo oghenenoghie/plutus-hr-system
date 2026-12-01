@@ -114,7 +114,7 @@ def test_direct_bank_expenditure_credits_selected_company_bank_account() -> None
     entries = client.get(
         "/api/v1/general-ledger/entries",
         headers=headers,
-        params={"account": "operating_bank", "from_date": "2026-12-01", "to_date": "2026-12-01"},
+        params={"account": "operating_bank"},
     )
     assert entries.status_code == 200, entries.text
     matching = next(
