@@ -21,6 +21,7 @@ from app.schemas.payroll import (
     DisbursementOut,
     DisbursementOutcomeCreate,
     DisbursementOutcomeOut,
+    DisbursementStatusLineOut,
     PayRunCreate,
     PayRunOut,
     PayRunReadinessIssueOut,
@@ -36,6 +37,7 @@ from app.services.audit import record_audit_event
 from app.services.disbursement import generate_disbursement_file
 from app.services.disbursement_outcomes import (
     list_disbursement_outcomes,
+    list_pay_run_disbursement_status,
     record_disbursement_outcome,
 )
 from app.services.jurisdiction import organisation_currency
@@ -537,6 +539,28 @@ def get_disbursement_file(
         total_minor=result.total_minor,
         skipped_employee_numbers=list(result.skipped_employee_numbers),
     )
+
+
+@router.get(
+    "/{pay_run_id}/disbursement-status",
+    response_model=list[DisbursementStatusLineOut],
+)
+def list_pay_run_disbursement_status_endpoint(
+    pay_run_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_VIEW),
+) -> list[DisbursementStatusLineOut]:
+    """Current settlement state and retry count for every employee in a run."""
+    pay_run = _get_pay_run_or_404(db, pay_run_id)
+    if pay_run.status != PayRunStatus.LOCKED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="disbursement status is available only for a locked pay run",
+        )
+    return [
+        DisbursementStatusLineOut.model_validate(row)
+        for row in list_pay_run_disbursement_status(db, pay_run_id=pay_run_id)
+    ]
 
 
 @router.post(
