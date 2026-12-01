@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.domain.aging import AgingBucket, bucket_for
 from app.models.bill import Bill, BillStatus
-from app.models.credit_note import CreditNote
 from app.models.customer import Customer
 from app.models.department import Department
 from app.models.employee import Employee
@@ -146,14 +145,6 @@ def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[Agin
     ap_aging_report); of those, any amount already returned to the
     customer via a CreditNote no longer counts as outstanding, and an
     invoice fully credited drops out of the report entirely."""
-    credited_by_invoice: dict[uuid.UUID, int] = {
-        invoice_id: int(total)
-        for invoice_id, total in db.execute(
-            select(
-                CreditNote.invoice_id, func.coalesce(func.sum(CreditNote.amount_minor), 0)
-            ).group_by(CreditNote.invoice_id)
-        ).all()
-    }
     rows = db.execute(
         select(Invoice, Customer.name)
         .join(Customer, Invoice.customer_id == Customer.id)
@@ -262,14 +253,6 @@ def customer_statement(
     from_date: date | None = None,
     to_date: date | None = None,
 ) -> list[CustomerStatementLine]:
-    credited_by_invoice: dict[uuid.UUID, int] = {
-        invoice_id: int(total)
-        for invoice_id, total in db.execute(
-            select(
-                CreditNote.invoice_id, func.coalesce(func.sum(CreditNote.amount_minor), 0)
-            ).group_by(CreditNote.invoice_id)
-        ).all()
-    }
 
     query = (
         select(
