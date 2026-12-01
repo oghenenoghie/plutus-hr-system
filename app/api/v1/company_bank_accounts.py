@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ from app.schemas.company_bank_account import (
     BankStatementLineCreate,
     BankStatementLineMatch,
     BankStatementLineOut,
+    BankStatementImportResult,
     CompanyBankAccountCreate,
     CompanyBankAccountOut,
     ReconciliationSummaryOut,
@@ -27,6 +28,7 @@ from app.services.bank_reconciliation import (
     unmatch_line,
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
+from app.services.bank_statement_import import import_statement_file
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
     post_bank_opening_balance,
@@ -222,6 +224,45 @@ def unmatch(
         metadata={"previous_ledger_entry_id": str(previous_ledger_entry_id)},
     )
     return result
+
+
+@router.post(
+    "/{bank_account_id}/statement-lines/import",
+    response_model=BankStatementImportResult,
+)
+async def import_bank_statement(
+    bank_account_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankStatementImportResult:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    content = await file.read(10 * 1024 * 1024 + 1)
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="statement file exceeds 10 MB")
+    try:
+        imported, duplicates = import_statement_file(
+            db, bank_account, filename=file.filename or "", content=content
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.statement_file_imported",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata={
+            "filename": file.filename,
+            "imported": len(imported),
+            "duplicates": duplicates,
+        },
+    )
+    return BankStatementImportResult(
+        imported=len(imported), duplicates=duplicates, lines=imported
+    )
 
 
 @router.get("/{bank_account_id}/reconciliation", response_model=ReconciliationSummaryOut)
