@@ -1,23 +1,29 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class LedgerStatementLineImportRequest(BaseModel):
     transaction_date: date
-    description: str
+    description: str = Field(min_length=1, max_length=500)
     amount_minor: int
-    external_reference: str | None = None
+    external_reference: str | None = Field(default=None, max_length=255)
 
 
 class ImportLedgerStatementLinesRequest(BaseModel):
-    account_code: str
-    lines: list[LedgerStatementLineImportRequest]
+    account_code: str = Field(min_length=1, max_length=64)
+    lines: list[LedgerStatementLineImportRequest] = Field(min_length=1, max_length=5000)
 
 
 class MatchLedgerStatementLineRequest(BaseModel):
     ledger_entry_id: uuid.UUID
+
+
+class AutoMatchResultOut(BaseModel):
+    matched: int
+    ambiguous: int
+    unmatched: int
 
 
 class LedgerStatementLineOut(BaseModel):
@@ -37,10 +43,7 @@ class LedgerStatementLineOut(BaseModel):
 
 
 class LedgerReconciliationLedgerEntryOut(BaseModel):
-    """A slimmer view of LedgerEntry than app.schemas.general_ledger's own
-    LedgerEntryOut — this one is built straight from the ORM row with no
-    account-name enrichment, since all a reconciler needs here is enough
-    to eyeball a match against a bank statement line."""
+    """Compact ledger row used to review a possible bank-statement match."""
 
     id: uuid.UUID
     account: str
