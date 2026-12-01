@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_tenant_db, require_roles
 from app.core.security import TokenClaims
-from app.models.bank_statement_line import BankStatementLine
 from app.models.bank_reconciliation_session import BankReconciliationSession
+from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
@@ -32,7 +32,11 @@ from app.services.bank_reconciliation import (
     unmatch_line,
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
-from app.services.bank_reconciliation_sessions import create_reconciliation_session, complete_reconciliation_session, list_reconciliation_sessions
+from app.services.bank_reconciliation_sessions import (
+    complete_reconciliation_session,
+    create_reconciliation_session,
+    list_reconciliation_sessions,
+)
 from app.services.bank_statement_import import import_statement_file
 from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.company_bank_accounts import (
