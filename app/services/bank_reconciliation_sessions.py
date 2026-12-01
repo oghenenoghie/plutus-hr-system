@@ -24,6 +24,20 @@ def ensure_statement_date_editable(db: Session, bank_account: CompanyBankAccount
         raise ValueError("this statement date belongs to a completed reconciliation and is locked")
 
 
+
+def ensure_statement_line_editable(db: Session, line: BankStatementLine) -> None:
+    locked = db.scalar(
+        select(BankReconciliationSession.id).where(
+            BankReconciliationSession.org_id == line.org_id,
+            BankReconciliationSession.bank_account_id == line.bank_account_id,
+            BankReconciliationSession.status == "completed",
+            BankReconciliationSession.statement_start_date <= line.statement_date,
+            BankReconciliationSession.statement_end_date >= line.statement_date,
+        ).limit(1)
+    )
+    if locked is not None:
+        raise ValueError("this statement line belongs to a completed reconciliation and is locked")
+
 def create_reconciliation_session(
     db: Session, bank_account: CompanyBankAccount, *,
     start_date: date, end_date: date, opening_balance_minor: int,
