@@ -25,17 +25,18 @@ class InvoiceReceiptRow(TypedDict):
     description: str
 
 
-def invoice_receipts(db: Session, invoice: Invoice) -> list[InvoiceReceiptRow]:
+def invoice_receipts(
+    db: Session, invoice: Invoice, *, through_date: date | None = None
+) -> list[InvoiceReceiptRow]:
+    query = select(JournalEntry).where(
+        JournalEntry.org_id == invoice.org_id,
+        JournalEntry.source_type == JournalSourceType.CUSTOMER_PAYMENT,
+        JournalEntry.source_id == invoice.id,
+    )
+    if through_date is not None:
+        query = query.where(JournalEntry.entry_date <= through_date)
     journals = list(
-        db.scalars(
-            select(JournalEntry)
-            .where(
-                JournalEntry.org_id == invoice.org_id,
-                JournalEntry.source_type == JournalSourceType.CUSTOMER_PAYMENT,
-                JournalEntry.source_id == invoice.id,
-            )
-            .order_by(JournalEntry.entry_date, JournalEntry.created_at)
-        )
+        db.scalars(query.order_by(JournalEntry.entry_date, JournalEntry.created_at))
     )
     result: list[InvoiceReceiptRow] = []
     for journal in journals:
@@ -74,16 +75,16 @@ def invoice_receipts(db: Session, invoice: Invoice) -> list[InvoiceReceiptRow]:
     return result
 
 
-def invoice_balance(db: Session, invoice: Invoice) -> tuple[int, int]:
-    credited = int(
-        db.scalar(
-            select(func.coalesce(func.sum(CreditNote.amount_minor), 0)).where(
-                CreditNote.invoice_id == invoice.id
-            )
-        )
-        or 0
+def invoice_balance(
+    db: Session, invoice: Invoice, *, as_of: date | None = None
+) -> tuple[int, int]:
+    credit_query = select(func.coalesce(func.sum(CreditNote.amount_minor), 0)).where(
+        CreditNote.invoice_id == invoice.id
     )
-    receipts = invoice_receipts(db, invoice)
+    if as_of is not None:
+        credit_query = credit_query.where(CreditNote.issue_date <= as_of)
+    credited = int(db.scalar(credit_query) or 0)
+    receipts = invoice_receipts(db, invoice, through_date=as_of)
     received = sum(item["amount_minor"] for item in receipts if not item["reversed"])
     return received, max(0, invoice.total_minor - credited - received)
 
