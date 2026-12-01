@@ -14,7 +14,8 @@ from app.models.employee import Employee
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payslip import Payslip
-from app.models.vendor import Vendor\nfrom app.services.customer_invoice_payments import invoice_balance
+from app.models.vendor import Vendor
+from app.services.customer_invoice_payments import invoice_balance
 
 
 @dataclass(frozen=True)
