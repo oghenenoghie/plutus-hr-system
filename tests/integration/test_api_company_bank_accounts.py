@@ -407,3 +407,43 @@ def test_reconciliation_report_exports_csv_and_records_audit_event() -> None:
     if audit.status_code == 200:
         actions = {row.get("action") for row in audit.json()}
         assert "bank_reconciliation.report_exported" in actions
+
+
+def test_import_csv_bank_statement_is_idempotent() -> None:
+    headers = _setup("bankrecon-csv-import@example.com")
+    bank_account = _create_bank_account(headers)
+    csv_content = (
+        "date,description,amount,reference\\n"
+        "2026-10-01,Customer deposit,1250.50,REF-1\\n"
+        "2026-10-02,Bank fee,-25.00,REF-2\\n"
+    )
+    first = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.csv", csv_content, "text/csv")},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["imported"] == 2
+    assert first.json()["duplicates"] == 0
+    assert [line["amount_minor"] for line in first.json()["lines"]] == [125050, -2500]
+
+    second = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.csv", csv_content, "text/csv")},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["imported"] == 0
+    assert second.json()["duplicates"] == 2
+
+
+def test_import_rejects_unsupported_statement_file() -> None:
+    headers = _setup("bankrecon-bad-import@example.com")
+    bank_account = _create_bank_account(headers)
+    response = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.txt", "not a statement", "text/plain")},
+    )
+    assert response.status_code == 400
+    assert "unsupported file type" in response.json()["detail"]
