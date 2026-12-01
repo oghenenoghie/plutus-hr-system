@@ -248,7 +248,7 @@ def list_invoice_payments(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     _claims: TokenClaims = Depends(_MANAGE),
-) -> dict:
+) -> dict[str, object]:
     invoice = _get_invoice_or_404(db, invoice_id)
     received, outstanding = invoice_balance(db, invoice)
     return {
