@@ -101,15 +101,29 @@ def test_approved_bill_void_posts_a_reversal_and_cannot_be_reversed_twice() -> N
     assert draft_voided.json()["status"] == "void"
 
 
-def test_paid_bill_cannot_be_voided_without_a_payment_reversal_flow() -> None:
+def test_paid_bill_void_reverses_payment_and_approval_journals() -> None:
     headers, vendor_id = _setup("bill-admin-paid-void@example.com")
     bill = _create_bill(headers, vendor_id)
     approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
     assert approved.status_code == 200, approved.text
     paid = client.post(f"/api/v1/bills/{bill['id']}/pay", headers=headers)
     assert paid.status_code == 200, paid.text
-    denied = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
-    assert denied.status_code == 400
+
+    voided = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
+    assert voided.status_code == 200, voided.text
+    assert voided.json()["status"] == "void"
+    assert voided.json()["paid_minor"] == 0
+
+    payments = client.get(f"/api/v1/bills/{bill['id']}/payments", headers=headers)
+    assert payments.status_code == 200, payments.text
+    assert len(payments.json()) == 2
+    assert sum(1 for item in payments.json() if item["reversal_of_id"] is not None) == 1
+
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line for line in trial_balance.json()}
+    assert by_account["contractor_expense"]["balance_minor"] == 0
+    assert by_account["accounts_payable"]["balance_minor"] == 0
+    assert by_account["cash"]["balance_minor"] == 0
 
 
 def test_bill_with_vat_posts_input_vat_and_inflates_the_payable() -> None:
@@ -276,18 +290,33 @@ def test_bill_supports_partial_payments_and_full_payment_reversal() -> None:
     assert by_account["cash"]["balance_minor"] == -300_000_00
 
 
-def test_partially_paid_bill_cannot_be_voided_until_payments_are_reversed() -> None:
+def test_partially_paid_bill_void_reverses_payment_and_approval_journals() -> None:
     headers, vendor_id = _setup("bill-partial-void@example.com")
     bill = _create_bill(headers, vendor_id, "PARTIAL-VOID-001")
-    client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    assert approved.status_code == 200, approved.text
     payment = client.post(
         f"/api/v1/bills/{bill['id']}/pay",
         headers=headers,
         json={"amount_minor": 100_000_00},
     )
-    assert payment.status_code == 200
+    assert payment.status_code == 200, payment.text
+
     voided = client.post(f"/api/v1/bills/{bill['id']}/void", headers=headers)
-    assert voided.status_code == 400
+    assert voided.status_code == 200, voided.text
+    assert voided.json()["status"] == "void"
+    assert voided.json()["paid_minor"] == 0
+
+    payments = client.get(f"/api/v1/bills/{bill['id']}/payments", headers=headers)
+    assert payments.status_code == 200, payments.text
+    assert len(payments.json()) == 2
+    assert payments.json()[1]["reversal_of_id"] is not None
+
+    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
+    by_account = {line["account"]: line for line in trial_balance.json()}
+    assert by_account["contractor_expense"]["balance_minor"] == 0
+    assert by_account["accounts_payable"]["balance_minor"] == 0
+    assert by_account["cash"]["balance_minor"] == 0
 
 
 def test_bill_can_be_classified_by_an_expenditure_category() -> None:
