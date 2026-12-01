@@ -14,6 +14,7 @@ from app.models.ledger import LedgerEntry
 from app.services.posting import post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
 
+
 class InvoiceReceiptRow(TypedDict):
     id: uuid.UUID
     payment_date: date
