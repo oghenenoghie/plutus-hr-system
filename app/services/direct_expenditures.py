@@ -29,6 +29,8 @@ def create_direct_expenditure(
 ) -> DirectExpenditure:
     if amount_minor <= 0:
         raise ValueError("amount_minor must be positive")
+    if not category.strip() or not description.strip():
+        raise ValueError("category and description are required")
     if payment_method not in {"cash", "bank"}:
         raise ValueError("payment_method must be cash or bank")
     if payment_method == "bank" and bank_account_id is None:
