@@ -58,6 +58,7 @@ class ContractorInvoiceCreate(BaseModel):
 class ContractorInvoicePayRequest(BaseModel):
     category: str
     payment_date: date
+    cash_account_code: str | None = None
 
 
 class ContractorInvoiceOut(BaseModel):
