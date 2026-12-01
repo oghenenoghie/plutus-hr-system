@@ -482,3 +482,23 @@ def test_invoice_partial_payment_cannot_exceed_remaining_balance() -> None:
     assert current.status_code == 200, current.text
     assert current.json()["amount_paid_minor"] == 300_000_00
     assert current.json()["balance_due_minor"] == 500_000_00
+
+
+def test_invoice_with_partial_receipt_cannot_be_voided() -> None:
+    headers, customer_id = _setup("invoice-partial-void@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-PARTIAL-VOID")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+    paid = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 100_000_00},
+    )
+    assert paid.status_code == 200, paid.text
+
+    rejected = client.post(f"/api/v1/invoices/{invoice['id']}/void", headers=headers)
+    assert rejected.status_code == 400, rejected.text
+    current = client.get(f"/api/v1/invoices/{invoice['id']}", headers=headers)
+    assert current.status_code == 200, current.text
+    assert current.json()["status"] == "sent"
+    assert current.json()["amount_paid_minor"] == 100_000_00
