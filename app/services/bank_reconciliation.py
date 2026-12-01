@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.bank_statement_line import BankStatementLine
+from app.models.bank_statement_line_allocation import BankStatementLineAllocation
 from app.models.chart_account import ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.ledger import LedgerEntry
