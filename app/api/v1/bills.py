@@ -35,7 +35,14 @@ from app.schemas.bills import (
 from app.schemas.invoices import VatOptionsOut
 from app.services import approvals
 from app.services.audit import record_audit_event
-from app.services.bill_attachments import (\n    MAX_BILL_ATTACHMENT_BYTES,\n    InvalidBillAttachmentError,\n    bill_attachment_url,\n    list_bill_attachments,\n    upload_bill_attachment,\n)\nfrom app.services.bills import (
+from app.services.bill_attachments import (
+    MAX_BILL_ATTACHMENT_BYTES,
+    InvalidBillAttachmentError,
+    bill_attachment_url,
+    list_bill_attachments,
+    upload_bill_attachment,
+)
+from app.services.bills import (
     approve_bill,
     pay_bill,
     register_bill,
