@@ -9,6 +9,7 @@ from app.core.security import TokenClaims
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
+from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
     BankStatementImportResult,
@@ -20,6 +21,7 @@ from app.schemas.company_bank_account import (
     ReconciliationSummaryOut,
 )
 from app.services.audit import record_audit_event
+from app.services.bank_statement_line_allocations import allocate_statement_line
 from app.services.bank_reconciliation import (
     create_statement_line,
     list_statement_lines,
