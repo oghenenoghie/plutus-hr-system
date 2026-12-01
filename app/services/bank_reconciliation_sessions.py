@@ -10,9 +10,22 @@ from app.models.bank_statement_line_allocation import BankStatementLineAllocatio
 from app.models.company_bank_account import CompanyBankAccount
 
 
+
+def _lock_bank_account(db: Session, bank_account_id: uuid.UUID, org_id: uuid.UUID) -> None:
+    db.scalar(
+        select(CompanyBankAccount.id)
+        .where(
+            CompanyBankAccount.id == bank_account_id,
+            CompanyBankAccount.org_id == org_id,
+        )
+        .with_for_update()
+    )
+
+
 def ensure_statement_date_editable(
     db: Session, bank_account: CompanyBankAccount, statement_date: date
-) -> None:
+ ) -> None:
+    _lock_bank_account(db, bank_account.id, bank_account.org_id)
     locked = db.scalar(
         select(BankReconciliationSession.id)
         .where(
@@ -29,6 +42,7 @@ def ensure_statement_date_editable(
 
 
 def ensure_statement_line_editable(db: Session, line: BankStatementLine) -> None:
+    _lock_bank_account(db, line.bank_account_id, line.org_id)
     locked = db.scalar(
         select(BankReconciliationSession.id)
         .where(
@@ -53,6 +67,7 @@ def create_reconciliation_session(
     opening_balance_minor: int,
     closing_balance_minor: int,
 ) -> BankReconciliationSession:
+    _lock_bank_account(db, bank_account.id, bank_account.org_id)
     if start_date > end_date:
         raise ValueError("statement start date must be on or before end date")
     overlap = db.scalar(
@@ -88,6 +103,7 @@ def complete_reconciliation_session(
     session_id: uuid.UUID,
     actor_account_id: uuid.UUID,
 ) -> BankReconciliationSession:
+    _lock_bank_account(db, bank_account.id, bank_account.org_id)
     session = db.scalar(
         select(BankReconciliationSession)
         .where(
