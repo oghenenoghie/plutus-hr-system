@@ -8,6 +8,7 @@ from app.models.bank_statement_line_allocation import BankStatementLineAllocatio
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.ledger import LedgerEntry
 from app.services.accounting_period_management import enforce_period_open
+from app.services.bank_reconciliation_sessions import ensure_statement_line_editable
 from app.services.accounting_periods import PeriodLockedError
 
 
@@ -49,6 +50,7 @@ def allocate_statement_line(
             .with_for_update()
         )
     )
+    ensure_statement_line_editable(db, line)
     if existing or line.matched_ledger_entry_id is not None:
         raise ValueError("this statement line is already allocated; unmatch it first")
 
