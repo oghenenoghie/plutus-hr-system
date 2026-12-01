@@ -276,6 +276,8 @@ def customer_statement(
         query
     ).all():
         invoice = db.get(Invoice, invoice_id)
+        if invoice is None:
+            continue
         received, balance_due = (
             invoice_balance(db, invoice)
             if invoice_status in (InvoiceStatus.SENT, InvoiceStatus.PAID)
