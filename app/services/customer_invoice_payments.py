@@ -1,5 +1,6 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from typing import TypedDict
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -13,8 +14,17 @@ from app.models.ledger import LedgerEntry
 from app.services.posting import post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
 
+class InvoiceReceiptRow(TypedDict):
+    id: uuid.UUID
+    payment_date: date
+    amount_minor: int
+    cash_account_code: str
+    reversed: bool
+    reversal_id: uuid.UUID | None
+    description: str
 
-def invoice_receipts(db: Session, invoice: Invoice) -> list[dict]:
+
+def invoice_receipts(db: Session, invoice: Invoice) -> list[InvoiceReceiptRow]:
     journals = list(
         db.scalars(
             select(JournalEntry)
