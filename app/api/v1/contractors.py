@@ -258,6 +258,7 @@ def pay_contractor_invoice(
             category=body.category,
             payment_date=body.payment_date,
             rules=rules,
+            cash_account_code=body.cash_account_code,
             actor_account_id=claims.account_id,
         )
     except (InvoiceStateError, MissingContractorTinError, ValueError) as exc:
