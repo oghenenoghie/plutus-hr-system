@@ -159,7 +159,7 @@ def render_customer_statement_pdf(
     if len(transaction_rows) > 1:
         transaction_table = Table(
             transaction_rows,
-            colWidths=[22 * mm, 18 * mm, 25 * mm, 43 * mm, 22 * mm, 22 * mm, 23 * mm],
+            colWidths=[20 * mm, 16 * mm, 23 * mm, 38 * mm, 22 * mm, 22 * mm, 22 * mm],
             repeatRows=1,
         )
         transaction_table.setStyle(
