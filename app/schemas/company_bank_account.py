@@ -110,6 +110,7 @@ class BankReconciliationAdjustmentOut(BaseModel):
     reason: str
     created_by: uuid.UUID | None
     created_at: datetime
+    reversed: bool = False
 
     model_config = {"from_attributes": True}
 
