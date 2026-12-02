@@ -143,8 +143,9 @@ def complete_reconciliation_session(
     payroll_allocated_by_line: dict[uuid.UUID, int] = {}
     payroll_line_ids = [line.id for line in lines if line.is_payroll and line.amount_minor < 0]
     if payroll_line_ids:
-        payroll_allocated_by_line = dict(
-            db.execute(
+        payroll_allocated_by_line = {
+            row[0]: row[1]
+            for row in db.execute(
                 select(
                     PayrollStatementAllocation.statement_line_id,
                     func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0),
@@ -154,8 +155,8 @@ def complete_reconciliation_session(
                     PayrollStatementAllocation.statement_line_id.in_(payroll_line_ids),
                 )
                 .group_by(PayrollStatementAllocation.statement_line_id)
-            ).all()
-        )
+            )
+        }
     unmatched = [
         line
         for line in lines
