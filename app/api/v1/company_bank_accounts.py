@@ -88,6 +88,8 @@ from app.services.payroll_reconciliation_exceptions import (
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
+_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+
 
 @router.get(
     "/{bank_account_id}/payroll-audit-history",
