@@ -34,9 +34,7 @@ def allocate_payroll_statement_line(
         raise ValueError("statement line is already matched to a ledger entry")
 
     payslip = db.scalar(
-        select(Payslip)
-        .where(Payslip.id == payslip_id, Payslip.org_id == org_id)
-        .with_for_update()
+        select(Payslip).where(Payslip.id == payslip_id, Payslip.org_id == org_id).with_for_update()
     )
     if payslip is None:
         raise ValueError("payslip not found in this organisation")
@@ -46,18 +44,24 @@ def allocate_payroll_statement_line(
     if payslip.net_minor <= 0:
         raise ValueError("payslip has no positive net amount to settle")
 
-    line_allocated = db.scalar(
-        select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
-            PayrollStatementAllocation.org_id == org_id,
-            PayrollStatementAllocation.statement_line_id == statement_line_id,
+    line_allocated = (
+        db.scalar(
+            select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
+                PayrollStatementAllocation.org_id == org_id,
+                PayrollStatementAllocation.statement_line_id == statement_line_id,
+            )
         )
-    ) or 0
-    payslip_allocated = db.scalar(
-        select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
-            PayrollStatementAllocation.org_id == org_id,
-            PayrollStatementAllocation.payslip_id == payslip_id,
+        or 0
+    )
+    payslip_allocated = (
+        db.scalar(
+            select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
+                PayrollStatementAllocation.org_id == org_id,
+                PayrollStatementAllocation.payslip_id == payslip_id,
+            )
         )
-    ) or 0
+        or 0
+    )
 
     if line_allocated + allocated_minor > abs(line.amount_minor):
         raise ValueError("allocation exceeds the unallocated statement amount")
