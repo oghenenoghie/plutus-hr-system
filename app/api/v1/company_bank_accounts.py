@@ -640,3 +640,37 @@ def get_payroll_reconciliation(
         db, org_id=claims.org_id, bank_account_id=bank_account.id
     )
     return PayrollReconciliationSummaryOut.model_validate(result)
+
+
+
+@router.post(
+    "/{bank_account_id}/statement-lines/{line_id}/classify-payroll",
+    response_model=BankStatementLineOut,
+)
+def classify_payroll_statement_line(
+    bank_account_id: uuid.UUID,
+    line_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankStatementLine:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    line = _get_statement_line_or_404(db, bank_account, line_id)
+    if line.amount_minor >= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="only outgoing bank statement lines can be classified as payroll",
+        )
+    line.is_payroll = True
+    db.add(line)
+    db.flush()
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="payroll_reconciliation.statement_line_classified",
+        entity_type="bank_statement_line",
+        entity_id=line.id,
+        metadata={"bank_account_id": str(bank_account.id), "amount_minor": line.amount_minor},
+    )
+    return line
