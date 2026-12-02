@@ -130,8 +130,8 @@ from app.models.organisation import Organisation
 from app.models.overtime import Overtime, OvertimeStatus
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.pay_run_variance_flag import PayRunVarianceFlag, VarianceFlagType
-from app.models.payslip import Payslip
 from app.models.payroll_statement_allocation import PayrollStatementAllocation
+from app.models.payslip import Payslip
 from app.models.payslip_delivery import PayslipDelivery, PayslipDeliveryStatus
 from app.models.payslip_disbursement_record import DisbursementStatus, PayslipDisbursementRecord
 from app.models.payslip_statutory_line import PayslipStatutoryLine
@@ -294,8 +294,8 @@ __all__ = [
     "PayRun",
     "PayRunStatus",
     "PayRunVarianceFlag",
-    "Payslip",
     "PayrollStatementAllocation",
+    "Payslip",
     "PayslipDelivery",
     "PayslipDeliveryStatus",
     "PayslipDisbursementRecord",
