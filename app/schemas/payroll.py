@@ -180,8 +180,6 @@ class PayRunStatutoryChargesOut(BaseModel):
     note: str | None
 
 
-
-
 class DisbursementStatusLineOut(BaseModel):
     payslip_id: uuid.UUID
     employee_id: uuid.UUID
