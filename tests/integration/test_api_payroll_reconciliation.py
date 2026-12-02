@@ -70,7 +70,10 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
         json={"payslip_id": payslip["id"], "allocated_minor": net_minor},
     )
     assert overpayment.status_code == 400
-    assert "unallocated statement amount" in overpayment.json()["detail"] or "outstanding net amount" in overpayment.json()["detail"]
+    assert (
+        "unallocated statement amount" in overpayment.json()["detail"]
+        or "outstanding net amount" in overpayment.json()["detail"]
+    )
 
     remaining = net_minor - first_amount
     second = client.post(
