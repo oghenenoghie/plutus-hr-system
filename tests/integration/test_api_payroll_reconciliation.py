@@ -145,3 +145,78 @@ def test_payroll_reconciliation_does_not_expose_unclassified_bank_debits() -> No
     assert summary.status_code == 200, summary.text
     assert summary.json()["statement_line_count"] == 0
     assert summary.json()["unallocated_minor"] == 0
+
+
+def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> None:
+    org_id = create_org()
+    email = "payroll-exception-resolution@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
+    tokens = login_with_mfa(account_id, email, Role.ADMIN)
+    headers = auth_headers(tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
+
+    bank = client.post(
+        "/api/v1/company-bank-accounts",
+        headers=headers,
+        json={
+            "bank_name": "Zenith Bank",
+            "account_number": "0199887766",
+            "account_name": "Payroll Exceptions Account",
+            "chart_account_code": "cash",
+        },
+    )
+    assert bank.status_code == 201, bank.text
+    bank_id = bank.json()["id"]
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-12-02",
+            "description": "Payroll transfer awaiting allocation",
+            "amount_minor": -125000,
+        },
+    )
+    assert line.status_code == 201, line.text
+    line_id = line.json()["id"]
+    classified = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/classify-payroll",
+        headers=headers,
+    )
+    assert classified.status_code == 200, classified.text
+
+    refreshed = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/refresh",
+        headers=headers,
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    listed = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions",
+        headers=headers,
+    )
+    assert listed.status_code == 200, listed.text
+    exceptions = listed.json()
+    assert len(exceptions) == 1
+    exception = exceptions[0]
+    assert exception["exception_type"] == "unallocated_statement_balance"
+    assert exception["amount_minor"] == 125000
+    assert exception["status"] == "open"
+
+    resolved = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/{exception['id']}/resolve",
+        headers=headers,
+        json={"resolution_note": "Verified payment against approved payroll evidence."},
+    )
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["status"] == "resolved"
+    assert resolved.json()["resolved_by"] == str(account_id)
+    assert (
+        resolved.json()["resolution_note"] == "Verified payment against approved payroll evidence."
+    )
+
+    repeated = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/{exception['id']}/resolve",
+        headers=headers,
+        json={"resolution_note": "Trying to resolve it again."},
+    )
+    assert repeated.status_code == 400
