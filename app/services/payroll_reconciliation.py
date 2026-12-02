@@ -82,7 +82,9 @@ def allocate_payroll_statement_line(
     return allocation
 
 
-def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID):
+def payroll_reconciliation_summary(
+    db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID
+) -> dict[str, object]:
     lines = list(
         db.scalars(
             select(BankStatementLine)
