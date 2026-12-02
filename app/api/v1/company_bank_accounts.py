@@ -641,7 +641,6 @@ def get_payroll_reconciliation(
     return PayrollReconciliationSummaryOut.model_validate(result)
 
 
-
 @router.post(
     "/{bank_account_id}/statement-lines/{line_id}/classify-payroll",
     response_model=BankStatementLineOut,
