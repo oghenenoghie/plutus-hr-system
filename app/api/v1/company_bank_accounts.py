@@ -32,6 +32,7 @@ from app.schemas.company_bank_account import (
     ReconciliationSummaryOut,
 )
 from app.schemas.payroll_reconciliation import (
+    PayrollAutoMatchResultOut,
     PayrollReconciliationSummaryOut,
     PayrollStatementAllocationCreate,
     PayrollStatementAllocationOut,
@@ -64,6 +65,7 @@ from app.services.company_bank_accounts import (
 )
 from app.services.payroll_reconciliation import (
     allocate_payroll_statement_line,
+    auto_match_payroll_statement_lines,
     payroll_reconciliation_summary,
 )
 
@@ -674,3 +676,32 @@ def classify_payroll_statement_line(
         },
     )
     return line
+
+
+@router.post(
+    "/{bank_account_id}/payroll-reconciliation/auto-match",
+    response_model=PayrollAutoMatchResultOut,
+)
+def auto_match_payroll_lines(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollAutoMatchResultOut:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    result = auto_match_payroll_statement_lines(
+        db,
+        org_id=claims.org_id,
+        bank_account_id=bank_account.id,
+        actor_account_id=claims.account_id,
+    )
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="payroll_reconciliation.auto_match",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata=result,
+    )
+    return PayrollAutoMatchResultOut.model_validate(result)
