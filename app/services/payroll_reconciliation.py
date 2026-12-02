@@ -90,16 +90,20 @@ def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_accou
         )
     )
     line_ids = [line.id for line in lines]
-    allocations = list(
-        db.scalars(
-            select(PayrollStatementAllocation)
-            .where(
-                PayrollStatementAllocation.org_id == org_id,
-                PayrollStatementAllocation.statement_line_id.in_(line_ids),
+    allocations = (
+        list(
+            db.scalars(
+                select(PayrollStatementAllocation)
+                .where(
+                    PayrollStatementAllocation.org_id == org_id,
+                    PayrollStatementAllocation.statement_line_id.in_(line_ids),
+                )
+                .order_by(PayrollStatementAllocation.created_at)
             )
-            .order_by(PayrollStatementAllocation.created_at)
         )
-    ) if line_ids else []
+        if line_ids
+        else []
+    )
     by_line: dict[uuid.UUID, list[PayrollStatementAllocation]] = {}
     for allocation in allocations:
         by_line.setdefault(allocation.statement_line_id, []).append(allocation)
@@ -108,15 +112,17 @@ def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_accou
     for line in lines:
         rows = by_line.get(line.id, [])
         allocated = sum(item.allocated_minor for item in rows)
-        output.append({
-            "statement_line_id": line.id,
-            "statement_date": line.statement_date,
-            "description": line.description,
-            "statement_amount_minor": abs(line.amount_minor),
-            "allocated_minor": allocated,
-            "unallocated_minor": abs(line.amount_minor) - allocated,
-            "allocations": rows,
-        })
+        output.append(
+            {
+                "statement_line_id": line.id,
+                "statement_date": line.statement_date,
+                "description": line.description,
+                "statement_amount_minor": abs(line.amount_minor),
+                "allocated_minor": allocated,
+                "unallocated_minor": abs(line.amount_minor) - allocated,
+                "allocations": rows,
+            }
+        )
     return {
         "bank_account_id": bank_account_id,
         "statement_line_count": len(lines),
