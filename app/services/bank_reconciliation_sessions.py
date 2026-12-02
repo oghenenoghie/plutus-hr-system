@@ -1,13 +1,14 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.bank_statement_line import BankStatementLine
 from app.models.bank_statement_line_allocation import BankStatementLineAllocation
 from app.models.company_bank_account import CompanyBankAccount
+from app.models.payroll_statement_allocation import PayrollStatementAllocation
 
 
 def _lock_bank_account(db: Session, bank_account_id: uuid.UUID, org_id: uuid.UUID) -> None:
@@ -139,11 +140,32 @@ def complete_reconciliation_session(
                 .distinct()
             )
         )
-    unmatched = [
-        line
-        for line in lines
-        if line.id not in allocated_ids and line.matched_ledger_entry_id is None
-    ]
+    payroll_allocated_by_line: dict[uuid.UUID, int] = {}
+    if line_ids:
+        payroll_rows = db.execute(
+            select(
+                PayrollStatementAllocation.statement_line_id,
+                func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0),
+            )
+            .where(
+                PayrollStatementAllocation.org_id == bank_account.org_id,
+                PayrollStatementAllocation.statement_line_id.in_(line_ids),
+            )
+            .group_by(PayrollStatementAllocation.statement_line_id)
+        )
+        payroll_allocated_by_line = {
+            line_id: int(allocated_minor) for line_id, allocated_minor in payroll_rows
+        }
+
+    unmatched = []
+    for line in lines:
+        if line.is_payroll and line.amount_minor < 0:
+            # Payroll lines are settled only by explicit payslip allocations.
+            # A partial allocation must not be mistaken for a completed match.
+            if payroll_allocated_by_line.get(line.id, 0) != abs(line.amount_minor):
+                unmatched.append(line)
+        elif line.id not in allocated_ids and line.matched_ledger_entry_id is None:
+            unmatched.append(line)
     if unmatched:
         raise ValueError(
             f"cannot complete reconciliation: {len(unmatched)} statement line(s) remain unmatched"
