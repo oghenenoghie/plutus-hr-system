@@ -177,8 +177,7 @@ def auto_match_payroll_statement_lines(
     existing = list(
         db.scalars(
             select(PayrollStatementAllocation).where(
-                PayrollStatementAllocation.org_id == org_id,
-                PayrollStatementAllocation.statement_line_id.in_(line_ids),
+                PayrollStatementAllocation.org_id == org_id
             )
         )
     )
@@ -221,14 +220,18 @@ def auto_match_payroll_statement_lines(
                 unmatched += 1
             continue
         payslip, _employee = exact_matches[0]
-        allocate_payroll_statement_line(
-            db,
-            org_id=org_id,
-            statement_line_id=line.id,
-            payslip_id=payslip.id,
-            allocated_minor=remaining,
-            actor_account_id=actor_account_id,
-        )
+        try:
+            allocate_payroll_statement_line(
+                db,
+                org_id=org_id,
+                statement_line_id=line.id,
+                payslip_id=payslip.id,
+                allocated_minor=remaining,
+                actor_account_id=actor_account_id,
+            )
+        except ValueError:
+            unmatched += 1
+            continue
         allocated_by_line[line.id] = allocated_by_line.get(line.id, 0) + remaining
         allocated_by_payslip[payslip.id] = allocated_by_payslip.get(payslip.id, 0) + remaining
         matched += 1
