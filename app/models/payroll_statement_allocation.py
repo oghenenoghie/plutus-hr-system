@@ -29,7 +29,9 @@ class PayrollStatementAllocation(Base):
         PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
     statement_line_id: Mapped[uuid.UUID] = mapped_column(
-        PGUUID(as_uuid=True), ForeignKey("bank_statement_lines.id", ondelete="CASCADE"), nullable=False
+        PGUUID(as_uuid=True),
+        ForeignKey("bank_statement_lines.id", ondelete="CASCADE"),
+        nullable=False,
     )
     payslip_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("payslips.id", ondelete="RESTRICT"), nullable=False
