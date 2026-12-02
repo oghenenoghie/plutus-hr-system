@@ -35,6 +35,13 @@ def list_payroll_reconciliation_exceptions(
                 description="Payroll statement transaction has an unallocated balance.",
                 amount_minor=remaining,
             )
+        elif remaining < 0:
+            _ensure_exception(
+                db, org_id=org_id, bank_account_id=bank_account_id, line=line,
+                exception_type="overallocated_statement_balance",
+                description="Payroll statement allocations exceed the bank statement transaction amount.",
+                amount_minor=abs(remaining),
+            )
         allocations = list(db.scalars(select(PayrollStatementAllocation).where(
             PayrollStatementAllocation.org_id == org_id,
             PayrollStatementAllocation.statement_line_id == line.id,
