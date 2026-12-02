@@ -230,6 +230,11 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert report.json()["total_count"] == 1
     assert report.json()["resolved_count"] == 1
     assert report.json()["open_exposure_minor"] == 0
+    assert report.json()["payroll_statement_line_count"] == 1
+    assert report.json()["unmatched_statement_line_count"] == 1
+    assert report.json()["unallocated_minor"] == 125000
+    assert report.json()["partial_settlement_count"] == 0
+    assert report.json()["overallocated_exception_count"] == 0
 
     invalid_range = client.get(
         f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",
