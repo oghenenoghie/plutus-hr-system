@@ -204,13 +204,14 @@ def auto_match_payroll_statement_lines(
         remaining = abs(line.amount_minor) - allocated_by_line.get(line.id, 0)
         if remaining <= 0:
             continue
-        description = line.description.casefold()
+        description = line.description
         exact_matches = [
             (payslip, employee)
             for payslip, employee in candidates
             if re.search(
                 rf"(?<![A-Za-z0-9]){re.escape(employee.employee_number)}(?![A-Za-z0-9])",
                 description,
+                re.IGNORECASE,
             )
             and payslip.net_minor - allocated_by_payslip.get(payslip.id, 0) == remaining
         ]
