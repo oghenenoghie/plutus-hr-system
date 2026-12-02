@@ -80,7 +80,6 @@ from app.services.payroll_reconciliation_exceptions import (
     resolve_payroll_reconciliation_exception,
 )
 
-
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
 _MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
