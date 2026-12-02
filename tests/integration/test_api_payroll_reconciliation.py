@@ -234,3 +234,81 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
         entry["event_metadata"]["bank_account_id"] == bank_id
         for entry in audit_events
     )
+
+
+
+def test_payroll_operational_report_is_date_scoped_and_exports_csv() -> None:
+    org_id = create_org()
+    email = "payroll-operational-report@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
+    tokens = login_with_mfa(account_id, email, Role.ADMIN)
+    headers = auth_headers(tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
+    bank = client.post(
+        "/api/v1/company-bank-accounts",
+        headers=headers,
+        json={
+            "bank_name": "Zenith Bank",
+            "account_number": "0112233499",
+            "account_name": "Payroll Operating Account",
+            "chart_account_code": "cash",
+        },
+    )
+    assert bank.status_code == 201, bank.text
+    bank_id = bank.json()["id"]
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-12-01",
+            "description": "=Payroll batch 001",
+            "amount_minor": -125_000,
+        },
+    )
+    assert line.status_code == 201, line.text
+    line_id = line.json()["id"]
+    classified = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/classify-payroll",
+        headers=headers,
+    )
+    assert classified.status_code == 200, classified.text
+
+    report = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report",
+        headers=headers,
+        params={"start_date": "2026-12-01", "end_date": "2026-12-31"},
+    )
+    assert report.status_code == 200, report.text
+    body = report.json()
+    assert body["statement_line_count"] == 1
+    assert body["unmatched_line_count"] == 1
+    assert body["partially_settled_line_count"] == 0
+    assert body["statement_amount_minor"] == 125_000
+    assert body["allocated_minor"] == 0
+    assert body["unallocated_minor"] == 125_000
+    assert body["lines"][0]["settlement_status"] == "unmatched"
+
+    outside_range = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report",
+        headers=headers,
+        params={"start_date": "2026-12-02", "end_date": "2026-12-31"},
+    )
+    assert outside_range.status_code == 200, outside_range.text
+    assert outside_range.json()["statement_line_count"] == 0
+
+    invalid_range = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report",
+        headers=headers,
+        params={"start_date": "2026-12-31", "end_date": "2026-12-01"},
+    )
+    assert invalid_range.status_code == 422
+
+    exported = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report/export",
+        headers=headers,
+        params={"start_date": "2026-12-01", "end_date": "2026-12-31"},
+    )
+    assert exported.status_code == 200, exported.text
+    assert exported.headers["content-type"].startswith("text/csv")
+    assert "'=Payroll batch 001" in exported.text
