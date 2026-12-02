@@ -162,6 +162,7 @@ def get_payroll_audit_history(
                     "payroll_reconciliation.statement_line_allocated",
                     "payroll_reconciliation.exception_resolved",
                     "payroll_reconciliation.exceptions_exported",
+                    "payroll_reconciliation.operations_report_exported",
                     "bank_reconciliation.session_completed",
                 ]
             ),
