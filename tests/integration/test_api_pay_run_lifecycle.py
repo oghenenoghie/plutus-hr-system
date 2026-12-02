@@ -589,6 +589,7 @@ def test_employee_pension_rates_above_the_minimum_are_used_and_below_it_refused(
     assert lowered.status_code == 400
     assert "statutory minimum (10%)" in lowered.json()["detail"]
 
+
 def test_pay_run_disbursement_status_tracks_failed_attempt_and_retry() -> None:
     org_id = create_org()
     headers = _admin_headers(org_id, email="lifecycle-disbursement-status@example.com")
