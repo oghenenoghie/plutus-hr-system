@@ -725,6 +725,7 @@ def export_payroll_exceptions(
         },
     )
 
+
 @router.post(
     "/{bank_account_id}/payroll-exceptions/refresh",
     response_model=list[PayrollReconciliationExceptionOut],
@@ -739,6 +740,7 @@ def refresh_payroll_exceptions(
         db, org_id=claims.org_id, bank_account_id=bank_account.id
     )
     return [PayrollReconciliationExceptionOut.model_validate(item) for item in exceptions]
+
 
 @router.post(
     "/{bank_account_id}/payroll-exceptions/{exception_id}/resolve",
