@@ -33,3 +33,10 @@ class PayrollReconciliationExceptionSummaryOut(BaseModel):
     open_exposure_minor: int
     resolved_amount_minor: int
     exception_type_counts: dict[str, int]
+    payroll_statement_line_count: int
+    unmatched_statement_line_count: int
+    allocation_count: int
+    allocated_minor: int
+    unallocated_minor: int
+    partial_settlement_count: int
+    overallocated_exception_count: int
