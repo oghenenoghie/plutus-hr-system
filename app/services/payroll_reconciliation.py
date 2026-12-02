@@ -97,6 +97,7 @@ def payroll_reconciliation_summary(
             .order_by(BankStatementLine.statement_date.desc(), BankStatementLine.id)
         )
     )
+    line_ids = [line.id for line in lines]
     allocations = (
         list(
             db.scalars(
@@ -172,7 +173,6 @@ def auto_match_payroll_statement_lines(
     if not lines:
         return {"matched": 0, "ambiguous": 0, "unmatched": 0}
 
-    line_ids = [line.id for line in lines]
     existing = list(
         db.scalars(
             select(PayrollStatementAllocation).where(
