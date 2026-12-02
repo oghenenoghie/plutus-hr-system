@@ -43,6 +43,7 @@ class BankStatementLineOut(BaseModel):
     statement_date: date
     description: str
     amount_minor: int
+    is_payroll: bool = False
     matched_ledger_entry_id: uuid.UUID | None
     created_at: datetime
 
