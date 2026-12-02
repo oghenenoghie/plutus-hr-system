@@ -73,9 +73,9 @@ def refresh_payroll_reconciliation_exceptions(
             if pay_run and pay_run.org_id == org_id and pay_run.status == PayRunStatus.REVERSED:
                 _ensure_exception(
                     db,
-                org_id=org_id,
-                bank_account_id=bank_account_id,
-                line=line,
+                    org_id=org_id,
+                    bank_account_id=bank_account_id,
+                    line=line,
                     exception_type="reversed_pay_run_allocation",
                     description="A payroll statement allocation is linked to a reversed pay run.",
                     amount_minor=allocation.allocated_minor,
