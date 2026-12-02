@@ -97,7 +97,6 @@ def payroll_reconciliation_summary(
             .order_by(BankStatementLine.statement_date.desc(), BankStatementLine.id)
         )
     )
-    line_ids = [line.id for line in lines]
     allocations = (
         list(
             db.scalars(
