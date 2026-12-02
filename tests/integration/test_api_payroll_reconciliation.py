@@ -371,17 +371,10 @@ def test_payroll_allocations_are_required_to_close_bank_reconciliation_session()
     session_id = reconciliation.json()["id"]
 
     partial = client.post(
-        f"/api/v1/company-bank-accounts/{bank_id}/payroll-allocations",
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-allocations",
         headers=headers,
-        json={"statement_line_id": line_id, "payslip_id": payslip["id"], "allocated_minor": net_minor // 2},
+        json={"payslip_id": payslip["id"], "allocated_minor": net_minor // 2},
     )
-    # Payroll allocations are made against the statement-line resource.
-    if partial.status_code == 404:
-        partial = client.post(
-            f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-allocations",
-            headers=headers,
-            json={"payslip_id": payslip["id"], "allocated_minor": net_minor // 2},
-        )
     assert partial.status_code == 201, partial.text
 
     incomplete = client.post(
