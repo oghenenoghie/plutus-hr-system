@@ -182,6 +182,19 @@ class PayRunStatutoryChargesOut(BaseModel):
 
 
 
+class DisbursementStatusLineOut(BaseModel):
+    payslip_id: uuid.UUID
+    employee_id: uuid.UUID
+    employee_number: str
+    employee_name: str
+    net_minor: int
+    status: DisbursementStatus | None
+    attempt_count: int
+    latest_reference: str | None
+    latest_note: str | None
+    last_recorded_at: datetime | None
+
+
 class PayRunDisbursementReconciliationOut(BaseModel):
     pay_run_id: uuid.UUID
     employee_count: int
@@ -195,15 +208,3 @@ class PayRunDisbursementReconciliationOut(BaseModel):
     pending_count: int
     reconciliation_status: str
     exceptions: list[DisbursementStatusLineOut]
-
-class DisbursementStatusLineOut(BaseModel):
-    payslip_id: uuid.UUID
-    employee_id: uuid.UUID
-    employee_number: str
-    employee_name: str
-    net_minor: int
-    status: DisbursementStatus | None
-    attempt_count: int
-    latest_reference: str | None
-    latest_note: str | None
-    last_recorded_at: datetime | None
