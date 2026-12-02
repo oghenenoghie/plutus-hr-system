@@ -652,6 +652,51 @@ def get_payroll_reconciliation(
 
 
 @router.get(
+    "/{bank_account_id}/payroll-exceptions",
+    response_model=list[PayrollReconciliationExceptionOut],
+)
+def get_payroll_exceptions(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> list[PayrollReconciliationExceptionOut]:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    exceptions = list_payroll_reconciliation_exceptions(
+        db, org_id=claims.org_id, bank_account_id=bank_account.id
+    )
+    return [PayrollReconciliationExceptionOut.model_validate(item) for item in exceptions]
+
+
+@router.post(
+    "/{bank_account_id}/payroll-exceptions/{exception_id}/resolve",
+    response_model=PayrollReconciliationExceptionOut,
+)
+def resolve_payroll_exception(
+    bank_account_id: uuid.UUID,
+    exception_id: uuid.UUID,
+    body: PayrollReconciliationExceptionResolve,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollReconciliationExceptionOut:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    try:
+        exception = resolve_payroll_reconciliation_exception(
+            db, org_id=claims.org_id, bank_account_id=bank_account.id,
+            exception_id=exception_id, actor_account_id=claims.account_id,
+            resolution_note=body.resolution_note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="payroll_reconciliation.exception_resolved",
+        entity_type="payroll_reconciliation_exception", entity_id=exception.id,
+        metadata={"exception_type": exception.exception_type, "resolution_note": exception.resolution_note},
+    )
+    return PayrollReconciliationExceptionOut.model_validate(exception)
+
+
+@router.get(
     "/{bank_account_id}/statement-lines/{line_id}/payroll-match-suggestions",
     response_model=list[PayrollMatchSuggestionOut],
 )
