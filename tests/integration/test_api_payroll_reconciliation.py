@@ -48,6 +48,19 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
     assert line.status_code == 201, line.text
     line_id = line.json()["id"]
 
+    reconciliation = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/reconciliation-sessions",
+        headers=headers,
+        json={
+            "statement_start_date": "2026-12-01",
+            "statement_end_date": "2026-12-01",
+            "opening_balance_minor": 1_000_000,
+            "closing_balance_minor": 1_000_000 - net_minor,
+        },
+    )
+    assert reconciliation.status_code == 201, reconciliation.text
+    reconciliation_id = reconciliation.json()["id"]
+
     classified = client.post(
         f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/classify-payroll",
         headers=headers,
@@ -76,6 +89,13 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
     assert first.status_code == 201, first.text
     assert first.json()["allocated_minor"] == first_amount
 
+    incomplete_closeout = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/reconciliation-sessions/{reconciliation_id}/complete",
+        headers=headers,
+    )
+    assert incomplete_closeout.status_code == 400
+    assert "remain unmatched" in incomplete_closeout.json()["detail"]
+
     overpayment = client.post(
         f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-allocations",
         headers=headers,
@@ -94,6 +114,13 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
         json={"payslip_id": payslip["id"], "allocated_minor": remaining},
     )
     assert second.status_code == 201, second.text
+
+    completed = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/reconciliation-sessions/{reconciliation_id}/complete",
+        headers=headers,
+    )
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["status"] == "completed"
 
     summary = client.get(
         f"/api/v1/company-bank-accounts/{bank_id}/payroll-reconciliation",
