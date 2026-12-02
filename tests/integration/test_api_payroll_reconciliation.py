@@ -55,6 +55,18 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
     assert classified.status_code == 200, classified.text
     assert classified.json()["is_payroll"] is True
 
+    suggestions = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-match-suggestions",
+        headers=headers,
+    )
+    assert suggestions.status_code == 200, suggestions.text
+    candidates = suggestions.json()
+    assert len(candidates) == 1
+    assert candidates[0]["payslip_id"] == payslip["id"]
+    assert candidates[0]["exact_amount_match"] is True
+    assert candidates[0]["confidence_score"] == 110
+    assert "employee number in bank description" in candidates[0]["evidence"]
+
     first_amount = net_minor // 2
     first = client.post(
         f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-allocations",
