@@ -4,8 +4,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.bank_statement_line import BankStatementLine
-from app.models.employee import Employee
 from app.models.payslip import Payslip
+from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payroll_statement_allocation import PayrollStatementAllocation
 
 
@@ -40,6 +40,9 @@ def allocate_payroll_statement_line(
     )
     if payslip is None:
         raise ValueError("payslip not found in this organisation")
+    pay_run = db.get(PayRun, payslip.pay_run_id)
+    if pay_run is None or pay_run.org_id != org_id or pay_run.status != PayRunStatus.LOCKED:
+        raise ValueError("payroll reconciliation is available only for locked, unreversed pay runs")
     if payslip.net_minor <= 0:
         raise ValueError("payslip has no positive net amount to settle")
 
