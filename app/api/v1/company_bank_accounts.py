@@ -2,12 +2,14 @@ import csv
 import io
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_tenant_db, require_roles
 from app.core.security import TokenClaims
+from app.models.audit_log import AuditLog
 from app.models.bank_reconciliation_adjustment import (
     BankReconciliationAdjustment,
     BankReconciliationAdjustmentReversal,
@@ -16,6 +18,7 @@ from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
+from app.schemas.audit import AuditLogOut
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
@@ -81,6 +84,40 @@ from app.services.payroll_reconciliation_exceptions import (
 )
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
+
+
+@router.get(
+    "/{bank_account_id}/payroll-audit-history",
+    response_model=list[AuditLogOut],
+)
+def get_payroll_audit_history(
+    bank_account_id: uuid.UUID,
+    limit: int = Query(default=100, gt=0, le=500),
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> list[AuditLog]:
+    """Return payroll reconciliation events for one tenant-owned bank account."""
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    bounded_limit = max(1, min(limit, 500))
+    query = (
+        select(AuditLog)
+        .where(
+            AuditLog.org_id == claims.org_id,
+            AuditLog.event_metadata.contains({"bank_account_id": str(bank_account.id)}),
+            AuditLog.action.in_(
+                [
+                    "payroll_reconciliation.statement_line_classified",
+                    "payroll_reconciliation.statement_line_allocated",
+                    "payroll_reconciliation.exception_resolved",
+                    "payroll_reconciliation.exceptions_exported",
+                    "bank_reconciliation.session_completed",
+                ]
+            ),
+        )
+        .order_by(AuditLog.created_at.desc())
+        .limit(bounded_limit)
+    )
+    return list(db.scalars(query))
 
 _MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
 
@@ -480,7 +517,7 @@ def complete_reconciliation(
         action="bank_reconciliation.session_completed",
         entity_type="bank_reconciliation_session",
         entity_id=session.id,
-        metadata={"closing_balance_minor": session.closing_balance_minor},
+        metadata={"bank_account_id": str(bank_account.id), "closing_balance_minor": session.closing_balance_minor},
     )
     return session
 
@@ -715,7 +752,7 @@ def export_payroll_exceptions(
         action="payroll_reconciliation.exceptions_exported",
         entity_type="company_bank_account",
         entity_id=bank_account.id,
-        metadata={"format": "csv", "row_count": len(exceptions)},
+        metadata={"format": "csv", "row_count": len(exceptions), "bank_account_id": str(bank_account.id)},
     )
     return Response(
         content=output.getvalue(),
@@ -776,6 +813,7 @@ def resolve_payroll_exception(
         metadata={
             "exception_type": exception.exception_type,
             "resolution_note": exception.resolution_note,
+            "bank_account_id": str(bank_account.id),
         },
     )
     return PayrollReconciliationExceptionOut.model_validate(exception)
