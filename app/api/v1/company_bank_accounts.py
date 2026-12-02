@@ -656,9 +656,7 @@ def get_payroll_match_suggestions(
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     line = _get_statement_line_or_404(db, bank_account, line_id)
     try:
-        suggestions = payroll_match_suggestions(
-            db, org_id=claims.org_id, statement_line=line
-        )
+        suggestions = payroll_match_suggestions(db, org_id=claims.org_id, statement_line=line)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return [PayrollMatchSuggestionOut.model_validate(item) for item in suggestions]
