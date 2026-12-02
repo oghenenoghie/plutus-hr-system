@@ -99,6 +99,7 @@ def list_payroll_reconciliation_exceptions(
         PayrollReconciliationException.created_at.desc(),
     )))
 
+
 def resolve_payroll_reconciliation_exception(
     db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID,
     exception_id: uuid.UUID, actor_account_id: uuid.UUID, resolution_note: str,
