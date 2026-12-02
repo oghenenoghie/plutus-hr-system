@@ -204,7 +204,7 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     )
     assert resolved.status_code == 200, resolved.text
     assert resolved.json()["status"] == "resolved"
-    assert resolved.json()["resolved_by"] == account_id
+    assert resolved.json()["resolved_by"] == str(account_id)
     assert resolved.json()["resolution_note"] == "Verified payment against approved payroll evidence."
 
     repeated = client.post(
