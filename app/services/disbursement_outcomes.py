@@ -1,4 +1,5 @@
 import uuid
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -107,3 +108,38 @@ def list_pay_run_disbursement_status(
             }
         )
     return result
+
+
+def pay_run_disbursement_reconciliation(db: Session, *, pay_run_id: uuid.UUID) -> dict[str, object]:
+    """Build a read-only settlement summary and exception list for a locked pay run."""
+    rows = list_pay_run_disbursement_status(db, pay_run_id=pay_run_id)
+    settled_rows = [row for row in rows if row["status"] == DisbursementStatus.SETTLED]
+    failed_rows = [row for row in rows if row["status"] == DisbursementStatus.FAILED]
+    pending_rows = [row for row in rows if row["status"] is None]
+
+    expected_total = sum(cast(int, row["net_minor"]) for row in rows)
+    settled_total = sum(cast(int, row["net_minor"]) for row in settled_rows)
+    failed_total = sum(cast(int, row["net_minor"]) for row in failed_rows)
+    pending_total = sum(cast(int, row["net_minor"]) for row in pending_rows)
+
+    if not failed_rows and not pending_rows:
+        reconciliation_status = "settled"
+    elif failed_rows:
+        reconciliation_status = "exceptions"
+    else:
+        reconciliation_status = "pending"
+
+    return {
+        "pay_run_id": pay_run_id,
+        "employee_count": len(rows),
+        "expected_total_minor": expected_total,
+        "settled_total_minor": settled_total,
+        "failed_total_minor": failed_total,
+        "pending_total_minor": pending_total,
+        "outstanding_total_minor": failed_total + pending_total,
+        "settled_count": len(settled_rows),
+        "failed_count": len(failed_rows),
+        "pending_count": len(pending_rows),
+        "reconciliation_status": reconciliation_status,
+        "exceptions": [row for row in rows if row["status"] != DisbursementStatus.SETTLED],
+    }

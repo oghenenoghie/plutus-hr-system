@@ -638,3 +638,44 @@ def test_pay_run_disbursement_status_tracks_failed_attempt_and_retry() -> None:
     assert settled_row["status"] == "settled"
     assert settled_row["attempt_count"] == 2
     assert settled_row["latest_reference"] == "BANK-SETTLED-2"
+
+
+def test_pay_run_disbursement_reconciliation_summarises_settled_and_failed_payments() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="lifecycle-disbursement-reconciliation@example.com")
+    create_employee(org_id, employee_number="EMP-RECON-1")
+    create_employee(org_id, employee_number="EMP-RECON-2", basic_minor=200_000_00)
+    draft = _create_draft(headers)
+    validated = client.post(f"/api/v1/pay-runs/{draft['id']}/validate", headers=headers, json={})
+    assert validated.status_code == 200, validated.text
+    locked = client.post(f"/api/v1/pay-runs/{draft['id']}/lock", headers=headers)
+    assert locked.status_code == 200, locked.text
+    payslips = client.get(f"/api/v1/pay-runs/{draft['id']}/payslips", headers=headers).json()
+    assert len(payslips) == 2
+
+    for payslip, outcome in zip(payslips, ("settled", "failed"), strict=True):
+        response = client.post(
+            f"/api/v1/pay-runs/{draft['id']}/payslips/{payslip['id']}/disbursement-outcome",
+            headers=headers,
+            json={"status": outcome, "reference": f"RECON-{outcome.upper()}"},
+        )
+        assert response.status_code == 201, response.text
+
+    response = client.get(
+        f"/api/v1/pay-runs/{draft['id']}/disbursement-reconciliation", headers=headers
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    settled_net = payslips[0]["net_minor"]
+    failed_net = payslips[1]["net_minor"]
+    assert result["employee_count"] == 2
+    assert result["expected_total_minor"] == settled_net + failed_net
+    assert result["settled_total_minor"] == settled_net
+    assert result["failed_total_minor"] == failed_net
+    assert result["pending_total_minor"] == 0
+    assert result["outstanding_total_minor"] == failed_net
+    assert result["settled_count"] == 1
+    assert result["failed_count"] == 1
+    assert result["pending_count"] == 0
+    assert result["reconciliation_status"] == "exceptions"
+    assert [row["status"] for row in result["exceptions"]] == ["failed"]
