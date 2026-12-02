@@ -1,3 +1,4 @@
+import re
 import uuid
 
 from sqlalchemy import func, select
@@ -207,7 +208,10 @@ def auto_match_payroll_statement_lines(
         exact_matches = [
             (payslip, employee)
             for payslip, employee in candidates
-            if employee.employee_number.casefold() in description
+            if re.search(
+                rf"(?<![A-Za-z0-9]){re.escape(employee.employee_number)}(?![A-Za-z0-9])",
+                description,
+            )
             and payslip.net_minor - allocated_by_payslip.get(payslip.id, 0) == remaining
         ]
         if len(exact_matches) != 1:
