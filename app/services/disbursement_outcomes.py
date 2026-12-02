@@ -1,4 +1,5 @@
 import uuid
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -118,10 +119,10 @@ def pay_run_disbursement_reconciliation(
     failed_rows = [row for row in rows if row["status"] == DisbursementStatus.FAILED]
     pending_rows = [row for row in rows if row["status"] is None]
 
-    expected_total = sum(int(row["net_minor"]) for row in rows)
-    settled_total = sum(int(row["net_minor"]) for row in settled_rows)
-    failed_total = sum(int(row["net_minor"]) for row in failed_rows)
-    pending_total = sum(int(row["net_minor"]) for row in pending_rows)
+    expected_total = sum(cast(int, row["net_minor"]) for row in rows)
+    settled_total = sum(cast(int, row["net_minor"]) for row in settled_rows)
+    failed_total = sum(cast(int, row["net_minor"]) for row in failed_rows)
+    pending_total = sum(cast(int, row["net_minor"]) for row in pending_rows)
 
     if not failed_rows and not pending_rows:
         reconciliation_status = "settled"
