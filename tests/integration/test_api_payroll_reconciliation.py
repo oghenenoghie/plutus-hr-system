@@ -133,3 +133,59 @@ def test_payroll_reconciliation_does_not_expose_unclassified_bank_debits() -> No
     assert summary.status_code == 200, summary.text
     assert summary.json()["statement_line_count"] == 0
     assert summary.json()["unallocated_minor"] == 0
+
+
+def test_payroll_auto_match_requires_unique_employee_reference_and_exact_net_amount() -> None:
+    org_id = create_org()
+    email = "payroll-reconcile-auto-match@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
+    tokens = login_with_mfa(account_id, email, Role.ADMIN)
+    headers = auth_headers(tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
+    create_employee(org_id, employee_number="PAY-AUTO-001")
+    run = create_and_lock_pay_run(headers)
+    payslip = client.get(f"/api/v1/pay-runs/{run['id']}/payslips", headers=headers).json()[0]
+    bank = client.post(
+        "/api/v1/company-bank-accounts",
+        headers=headers,
+        json={
+            "bank_name": "GTBank",
+            "account_number": "0112233447",
+            "account_name": "Payroll Account",
+            "chart_account_code": "cash",
+        },
+    )
+    assert bank.status_code == 201, bank.text
+    bank_id = bank.json()["id"]
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-12-01",
+            "description": "Salary payment PAY-AUTO-001",
+            "amount_minor": -payslip["net_minor"],
+        },
+    )
+    assert line.status_code == 201, line.text
+    line_id = line.json()["id"]
+    classified = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/classify-payroll",
+        headers=headers,
+    )
+    assert classified.status_code == 200, classified.text
+
+    result = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-reconciliation/auto-match",
+        headers=headers,
+    )
+    assert result.status_code == 200, result.text
+    assert result.json() == {"matched": 1, "ambiguous": 0, "unmatched": 0}
+
+    summary = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-reconciliation",
+        headers=headers,
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["allocated_minor"] == payslip["net_minor"]
+    assert summary.json()["unallocated_minor"] == 0
