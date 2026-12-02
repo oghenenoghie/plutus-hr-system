@@ -38,3 +38,9 @@ class PayrollReconciliationSummaryOut(BaseModel):
     allocated_minor: int
     unallocated_minor: int
     lines: list[PayrollReconciliationLineOut]
+
+
+class PayrollAutoMatchResultOut(BaseModel):
+    matched: int
+    ambiguous: int
+    unmatched: int
