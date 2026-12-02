@@ -622,7 +622,7 @@ def allocate_payroll_payment(
             "allocated_minor": body.allocated_minor,
         },
     )
-    return allocation
+    return PayrollStatementAllocationOut.model_validate(allocation)
 
 
 @router.get(
