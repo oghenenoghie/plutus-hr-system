@@ -13,7 +13,7 @@ from app.models.payroll_statement_allocation import PayrollStatementAllocation
 from app.models.payslip import Payslip
 
 
-def list_payroll_reconciliation_exceptions(
+def refresh_payroll_reconciliation_exceptions(
     db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID
 ) -> list[PayrollReconciliationException]:
     lines = list(db.scalars(select(BankStatementLine).where(
@@ -87,6 +87,17 @@ def _ensure_exception(
         existing.amount_minor = amount_minor
         existing.description = description
 
+
+def list_payroll_reconciliation_exceptions(
+    db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID
+) -> list[PayrollReconciliationException]:
+    return list(db.scalars(select(PayrollReconciliationException).where(
+        PayrollReconciliationException.org_id == org_id,
+        PayrollReconciliationException.bank_account_id == bank_account_id,
+    ).order_by(
+        PayrollReconciliationException.status,
+        PayrollReconciliationException.created_at.desc(),
+    )))
 
 def resolve_payroll_reconciliation_exception(
     db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID,
