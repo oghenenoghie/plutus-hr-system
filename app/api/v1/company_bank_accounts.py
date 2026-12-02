@@ -15,11 +15,6 @@ from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
-from app.schemas.payroll_reconciliation import (
-    PayrollReconciliationSummaryOut,
-    PayrollStatementAllocationCreate,
-    PayrollStatementAllocationOut,
-)
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
     BankReconciliationAdjustmentCreate,
@@ -35,6 +30,11 @@ from app.schemas.company_bank_account import (
     CompanyBankAccountCreate,
     CompanyBankAccountOut,
     ReconciliationSummaryOut,
+)
+from app.schemas.payroll_reconciliation import (
+    PayrollReconciliationSummaryOut,
+    PayrollStatementAllocationCreate,
+    PayrollStatementAllocationOut,
 )
 from app.services.audit import record_audit_event
 from app.services.bank_reconciliation import (
@@ -57,10 +57,6 @@ from app.services.bank_reconciliation_sessions import (
 )
 from app.services.bank_statement_import import import_statement_file
 from app.services.bank_statement_line_allocations import allocate_statement_line
-from app.services.payroll_reconciliation import (
-    allocate_payroll_statement_line,
-    payroll_reconciliation_summary,
-)
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
     post_bank_opening_balance,
