@@ -1,3 +1,5 @@
+import csv
+import io
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
@@ -666,6 +668,37 @@ def get_payroll_exceptions(
     )
     return [PayrollReconciliationExceptionOut.model_validate(item) for item in exceptions]
 
+
+@router.get("/{bank_account_id}/payroll-exceptions/export")
+def export_payroll_exceptions(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> Response:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    exceptions = list_payroll_reconciliation_exceptions(
+        db, org_id=claims.org_id, bank_account_id=bank_account.id
+    )
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["exception_id", "statement_line_id", "type", "description", "amount_minor", "status", "resolution_note", "resolved_at"])
+    for item in exceptions:
+        writer.writerow([
+            str(item.id), str(item.statement_line_id), item.exception_type,
+            item.description, item.amount_minor, item.status,
+            item.resolution_note or "", item.resolved_at.isoformat() if item.resolved_at else "",
+        ])
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="payroll_reconciliation.exceptions_exported",
+        entity_type="company_bank_account", entity_id=bank_account.id,
+        metadata={"format": "csv", "row_count": len(exceptions)},
+    )
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=payroll-exceptions-{bank_account.id}.csv"},
+    )
 
 @router.post(
     "/{bank_account_id}/payroll-exceptions/{exception_id}/resolve",
