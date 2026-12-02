@@ -22,10 +22,20 @@ class PayrollStatementAllocation(Base):
         CheckConstraint("allocated_minor > 0", name="ck_payroll_stmt_alloc_positive"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False)
-    statement_line_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("bank_statement_lines.id", ondelete="CASCADE"), nullable=False)
-    payslip_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("payslips.id", ondelete="RESTRICT"), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    statement_line_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("bank_statement_lines.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    payslip_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("payslips.id", ondelete="RESTRICT"), nullable=False
+    )
     allocated_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="SET NULL")
