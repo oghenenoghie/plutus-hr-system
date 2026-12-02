@@ -1,6 +1,7 @@
 import csv
 import io
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy.exc import IntegrityError
@@ -42,6 +43,7 @@ from app.schemas.payroll_reconciliation import (
 from app.schemas.payroll_reconciliation_exceptions import (
     PayrollReconciliationExceptionOut,
     PayrollReconciliationExceptionResolve,
+    PayrollReconciliationExceptionSummaryOut,
 )
 from app.services.audit import record_audit_event
 from app.services.bank_reconciliation import (
@@ -78,6 +80,7 @@ from app.services.payroll_reconciliation_exceptions import (
     list_payroll_reconciliation_exceptions,
     refresh_payroll_reconciliation_exceptions,
     resolve_payroll_reconciliation_exception,
+    summarize_payroll_reconciliation_exceptions,
 )
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
@@ -670,16 +673,54 @@ def get_payroll_exceptions(
     return [PayrollReconciliationExceptionOut.model_validate(item) for item in exceptions]
 
 
+@router.get(
+    "/{bank_account_id}/payroll-exceptions/summary",
+    response_model=PayrollReconciliationExceptionSummaryOut,
+)
+def get_payroll_exception_summary(
+    bank_account_id: uuid.UUID,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollReconciliationExceptionSummaryOut:
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="start_date must be on or before end_date",
+        )
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    summary = summarize_payroll_reconciliation_exceptions(
+        db,
+        org_id=claims.org_id,
+        bank_account_id=bank_account.id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return PayrollReconciliationExceptionSummaryOut.model_validate(summary)
+
+
 @router.get("/{bank_account_id}/payroll-exceptions/export")
 def export_payroll_exceptions(
     bank_account_id: uuid.UUID,
+    start_date: date | None = None,
+    end_date: date | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Response:
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="start_date must be on or before end_date",
+        )
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     exceptions = list_payroll_reconciliation_exceptions(
         db, org_id=claims.org_id, bank_account_id=bank_account.id
     )
+    if start_date is not None:
+        exceptions = [item for item in exceptions if item.created_at.date() >= start_date]
+    if end_date is not None:
+        exceptions = [item for item in exceptions if item.created_at.date() <= end_date]
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(

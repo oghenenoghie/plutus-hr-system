@@ -220,3 +220,34 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
         json={"resolution_note": "Trying to resolve it again."},
     )
     assert repeated.status_code == 400
+
+    report = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",
+        headers=headers,
+        params={"start_date": "2026-12-02", "end_date": "2026-12-02"},
+    )
+    assert report.status_code == 200, report.text
+    assert report.json()["total_count"] == 1
+    assert report.json()["resolved_count"] == 1
+    assert report.json()["open_exposure_minor"] == 0
+    assert report.json()["payroll_statement_line_count"] == 1
+    assert report.json()["unmatched_statement_line_count"] == 1
+    assert report.json()["unallocated_minor"] == 125000
+    assert report.json()["partial_settlement_count"] == 0
+    assert report.json()["overallocated_exception_count"] == 0
+
+    invalid_range = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",
+        headers=headers,
+        params={"start_date": "2026-12-03", "end_date": "2026-12-02"},
+    )
+    assert invalid_range.status_code == 422
+
+    exported = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/export",
+        headers=headers,
+        params={"start_date": "2026-12-02", "end_date": "2026-12-02"},
+    )
+    assert exported.status_code == 200, exported.text
+    assert "exception_id" in exported.text
+    assert str(exception["id"]) in exported.text
