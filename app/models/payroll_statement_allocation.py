@@ -27,5 +27,9 @@ class PayrollStatementAllocation(Base):
     statement_line_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("bank_statement_lines.id", ondelete="CASCADE"), nullable=False)
     payslip_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("payslips.id", ondelete="RESTRICT"), nullable=False)
     allocated_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    created_by: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="SET NULL"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
