@@ -1,13 +1,14 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.bank_statement_line import BankStatementLine
 from app.models.bank_statement_line_allocation import BankStatementLineAllocation
 from app.models.company_bank_account import CompanyBankAccount
+from app.models.payroll_statement_allocation import PayrollStatementAllocation
 
 
 def _lock_bank_account(db: Session, bank_account_id: uuid.UUID, org_id: uuid.UUID) -> None:
@@ -139,10 +140,39 @@ def complete_reconciliation_session(
                 .distinct()
             )
         )
+    payroll_allocated_by_line: dict[uuid.UUID, int] = {}
+    payroll_line_ids = [line.id for line in lines if line.is_payroll and line.amount_minor < 0]
+    if payroll_line_ids:
+        payroll_allocated_by_line = dict(
+            db.execute(
+                select(
+                    PayrollStatementAllocation.statement_line_id,
+                    func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0),
+                )
+                .where(
+                    PayrollStatementAllocation.org_id == bank_account.org_id,
+                    PayrollStatementAllocation.statement_line_id.in_(payroll_line_ids),
+                )
+                .group_by(PayrollStatementAllocation.statement_line_id)
+            ).all()
+        )
     unmatched = [
         line
         for line in lines
-        if line.id not in allocated_ids and line.matched_ledger_entry_id is None
+        if (
+            (
+                line.is_payroll
+                and (
+                    line.amount_minor >= 0
+                    or payroll_allocated_by_line.get(line.id, 0) != abs(line.amount_minor)
+                )
+            )
+            or (
+                not line.is_payroll
+                and line.id not in allocated_ids
+                and line.matched_ledger_entry_id is None
+            )
+        )
     ]
     if unmatched:
         raise ValueError(
