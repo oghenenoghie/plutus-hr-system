@@ -4,9 +4,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.bank_statement_line import BankStatementLine
-from app.models.payslip import Payslip
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payroll_statement_allocation import PayrollStatementAllocation
+from app.models.payslip import Payslip
 
 
 def allocate_payroll_statement_line(
