@@ -31,6 +31,7 @@ from app.schemas.company_bank_account import (
     CompanyBankAccountOut,
     ReconciliationSummaryOut,
 )
+from app.schemas.payroll_match_suggestions import PayrollMatchSuggestionOut
 from app.schemas.payroll_reconciliation import (
     PayrollReconciliationSummaryOut,
     PayrollStatementAllocationCreate,
@@ -62,6 +63,7 @@ from app.services.company_bank_accounts import (
     post_bank_opening_balance,
     register_company_bank_account,
 )
+from app.services.payroll_match_suggestions import payroll_match_suggestions
 from app.services.payroll_reconciliation import (
     allocate_payroll_statement_line,
     payroll_reconciliation_summary,
@@ -639,6 +641,27 @@ def get_payroll_reconciliation(
         db, org_id=claims.org_id, bank_account_id=bank_account.id
     )
     return PayrollReconciliationSummaryOut.model_validate(result)
+
+
+@router.get(
+    "/{bank_account_id}/statement-lines/{line_id}/payroll-match-suggestions",
+    response_model=list[PayrollMatchSuggestionOut],
+)
+def get_payroll_match_suggestions(
+    bank_account_id: uuid.UUID,
+    line_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> list[PayrollMatchSuggestionOut]:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    line = _get_statement_line_or_404(db, bank_account, line_id)
+    try:
+        suggestions = payroll_match_suggestions(
+            db, org_id=claims.org_id, statement_line=line
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return [PayrollMatchSuggestionOut.model_validate(item) for item in suggestions]
 
 
 @router.post(
