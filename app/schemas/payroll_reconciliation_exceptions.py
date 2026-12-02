@@ -24,3 +24,12 @@ class PayrollReconciliationExceptionOut(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class PayrollReconciliationExceptionSummaryOut(BaseModel):
+    total_count: int
+    open_count: int
+    resolved_count: int
+    open_exposure_minor: int
+    resolved_amount_minor: int
+    exception_type_counts: dict[str, int]
