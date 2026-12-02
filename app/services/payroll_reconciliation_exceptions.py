@@ -182,7 +182,6 @@ def resolve_payroll_reconciliation_exception(
     return exception
 
 
-
 def summarize_payroll_reconciliation_exceptions(
     db: Session,
     *,
