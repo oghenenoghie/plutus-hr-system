@@ -62,6 +62,10 @@ from app.services.company_bank_accounts import (
     post_bank_opening_balance,
     register_company_bank_account,
 )
+from app.services.payroll_reconciliation import (
+    allocate_payroll_statement_line,
+    payroll_reconciliation_summary,
+)
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
