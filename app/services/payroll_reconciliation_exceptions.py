@@ -207,7 +207,8 @@ def summarize_payroll_reconciliation_exceptions(
         db, org_id=org_id, bank_account_id=bank_account_id
     )
     reconciliation_lines = [
-        line for line in reconciliation["lines"]
+        line
+        for line in reconciliation["lines"]
         if (start_date is None or line["statement_date"] >= start_date)
         and (end_date is None or line["statement_date"] <= end_date)
     ]
@@ -222,12 +223,14 @@ def summarize_payroll_reconciliation_exceptions(
         )
     )
     statement_lines = [
-        line for line in statement_lines
+        line
+        for line in statement_lines
         if (start_date is None or line.statement_date >= start_date)
         and (end_date is None or line.statement_date <= end_date)
     ]
     partial_count = sum(
-        1 for line in reconciliation_lines
+        1
+        for line in reconciliation_lines
         if line["allocated_minor"] > 0 and line["unallocated_minor"] > 0
     )
     allocation_count = sum(len(line["allocations"]) for line in reconciliation_lines)
