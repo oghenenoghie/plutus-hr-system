@@ -81,6 +81,7 @@ def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_accou
                 BankStatementLine.org_id == org_id,
                 BankStatementLine.bank_account_id == bank_account_id,
                 BankStatementLine.amount_minor < 0,
+                BankStatementLine.is_payroll.is_(True),
             )
             .order_by(BankStatementLine.statement_date.desc(), BankStatementLine.id)
         )
