@@ -185,6 +185,11 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     )
     assert classified.status_code == 200, classified.text
 
+    refreshed = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/refresh",
+        headers=headers,
+    )
+    assert refreshed.status_code == 200, refreshed.text
     listed = client.get(
         f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions",
         headers=headers,
