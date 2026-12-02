@@ -120,7 +120,7 @@ def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_accou
     return {
         "bank_account_id": bank_account_id,
         "statement_line_count": len(lines),
-        "payroll_statement_line_count": sum(bool(by_line.get(line.id)) for line in lines),
+        "payroll_statement_line_count": len(lines),
         "allocated_minor": sum(row["allocated_minor"] for row in output),
         "unallocated_minor": sum(row["unallocated_minor"] for row in output),
         "lines": output,
