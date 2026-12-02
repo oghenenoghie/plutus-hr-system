@@ -15,6 +15,11 @@ from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.membership import Role
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
+from app.schemas.payroll_reconciliation import (
+    PayrollReconciliationSummaryOut,
+    PayrollStatementAllocationCreate,
+    PayrollStatementAllocationOut,
+)
 from app.schemas.company_bank_account import (
     BankOpeningBalanceCreate,
     BankReconciliationAdjustmentCreate,
@@ -52,6 +57,10 @@ from app.services.bank_reconciliation_sessions import (
 )
 from app.services.bank_statement_import import import_statement_file
 from app.services.bank_statement_line_allocations import allocate_statement_line
+from app.services.payroll_reconciliation import (
+    allocate_payroll_statement_line,
+    payroll_reconciliation_summary,
+)
 from app.services.company_bank_accounts import (
     list_company_bank_accounts,
     post_bank_opening_balance,
@@ -565,3 +574,81 @@ def reverse_reconciliation_adjustment_route(
         },
     )
     return reversal
+
+
+@router.post(
+    "/{bank_account_id}/statement-lines/{line_id}/payroll-allocations",
+    response_model=PayrollStatementAllocationOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def allocate_payroll_payment(
+    bank_account_id: uuid.UUID,
+    line_id: uuid.UUID,
+    body: PayrollStatementAllocationCreate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollStatementAllocationOut:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    line = _get_statement_line_or_404(db, bank_account, line_id)
+    try:
+        allocation = allocate_payroll_statement_line(
+            db,
+            org_id=claims.org_id,
+            statement_line_id=line.id,
+            payslip_id=body.payslip_id,
+            allocated_minor=body.allocated_minor,
+            actor_account_id=claims.account_id,
+        )
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="allocation conflict") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="payroll_reconciliation.statement_line_allocated",
+        entity_type="payroll_statement_allocation", entity_id=allocation.id,
+        metadata={"bank_account_id": str(bank_account.id), "statement_line_id": str(line.id),
+                  "payslip_id": str(body.payslip_id), "allocated_minor": body.allocated_minor},
+    )
+    return allocation
+
+
+@router.get(
+    "/{bank_account_id}/payroll-reconciliation",
+    response_model=PayrollReconciliationSummaryOut,
+)
+def get_payroll_reconciliation(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollReconciliationSummaryOut:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    result = payroll_reconciliation_summary(db, org_id=claims.org_id, bank_account_id=bank_account.id)
+    return PayrollReconciliationSummaryOut.model_validate(result)
+
+
+@router.post(
+    "/{bank_account_id}/statement-lines/{line_id}/classify-payroll",
+    response_model=BankStatementLineOut,
+)
+def classify_payroll_statement_line(
+    bank_account_id: uuid.UUID,
+    line_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankStatementLine:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    line = _get_statement_line_or_404(db, bank_account, line_id)
+    if line.amount_minor >= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="only outgoing bank statement lines can be classified as payroll")
+    line.is_payroll = True
+    db.add(line)
+    db.flush()
+    record_audit_event(
+        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        action="payroll_reconciliation.statement_line_classified",
+        entity_type="bank_statement_line", entity_id=line.id,
+        metadata={"bank_account_id": str(bank_account.id), "amount_minor": line.amount_minor},
+    )
+    return line
