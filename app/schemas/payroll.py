@@ -180,6 +180,22 @@ class PayRunStatutoryChargesOut(BaseModel):
     note: str | None
 
 
+
+
+class PayRunDisbursementReconciliationOut(BaseModel):
+    pay_run_id: uuid.UUID
+    employee_count: int
+    expected_total_minor: int
+    settled_total_minor: int
+    failed_total_minor: int
+    pending_total_minor: int
+    outstanding_total_minor: int
+    settled_count: int
+    failed_count: int
+    pending_count: int
+    reconciliation_status: str
+    exceptions: list[DisbursementStatusLineOut]
+
 class DisbursementStatusLineOut(BaseModel):
     payslip_id: uuid.UUID
     employee_id: uuid.UUID
