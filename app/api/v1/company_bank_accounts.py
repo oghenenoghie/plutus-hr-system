@@ -576,7 +576,6 @@ def reverse_reconciliation_adjustment_route(
     return reversal
 
 
-
 @router.post(
     "/{bank_account_id}/statement-lines/{line_id}/payroll-allocations",
     response_model=PayrollStatementAllocationOut,
