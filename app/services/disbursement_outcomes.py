@@ -110,9 +110,7 @@ def list_pay_run_disbursement_status(
     return result
 
 
-def pay_run_disbursement_reconciliation(
-    db: Session, *, pay_run_id: uuid.UUID
-) -> dict[str, object]:
+def pay_run_disbursement_reconciliation(db: Session, *, pay_run_id: uuid.UUID) -> dict[str, object]:
     """Build a read-only settlement summary and exception list for a locked pay run."""
     rows = list_pay_run_disbursement_status(db, pay_run_id=pay_run_id)
     settled_rows = [row for row in rows if row["status"] == DisbursementStatus.SETTLED]
