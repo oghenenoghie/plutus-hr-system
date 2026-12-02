@@ -682,23 +682,47 @@ def export_payroll_exceptions(
     )
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["exception_id", "statement_line_id", "type", "description", "amount_minor", "status", "resolution_note", "resolved_at"])
+    writer.writerow(
+        [
+            "exception_id",
+            "statement_line_id",
+            "type",
+            "description",
+            "amount_minor",
+            "status",
+            "resolution_note",
+            "resolved_at",
+        ]
+    )
     for item in exceptions:
-        writer.writerow([
-            str(item.id), str(item.statement_line_id), item.exception_type,
-            item.description, item.amount_minor, item.status,
-            item.resolution_note or "", item.resolved_at.isoformat() if item.resolved_at else "",
-        ])
+        writer.writerow(
+            [
+                str(item.id),
+                str(item.statement_line_id),
+                item.exception_type,
+                item.description,
+                item.amount_minor,
+                item.status,
+                item.resolution_note or "",
+                item.resolved_at.isoformat() if item.resolved_at else "",
+            ]
+        )
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
         action="payroll_reconciliation.exceptions_exported",
-        entity_type="company_bank_account", entity_id=bank_account.id,
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
         metadata={"format": "csv", "row_count": len(exceptions)},
     )
     return Response(
         content=output.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename=payroll-exceptions-{bank_account.id}.csv"},
+        headers={
+            "Content-Disposition": f"attachment; filename=payroll-exceptions-{bank_account.id}.csv"
+        },
     )
 
 @router.post(
@@ -730,17 +754,27 @@ def resolve_payroll_exception(
     bank_account = _get_bank_account_or_404(db, bank_account_id)
     try:
         exception = resolve_payroll_reconciliation_exception(
-            db, org_id=claims.org_id, bank_account_id=bank_account.id,
-            exception_id=exception_id, actor_account_id=claims.account_id,
+            db,
+            org_id=claims.org_id,
+            bank_account_id=bank_account.id,
+            exception_id=exception_id,
+            actor_account_id=claims.account_id,
             resolution_note=body.resolution_note,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
         action="payroll_reconciliation.exception_resolved",
-        entity_type="payroll_reconciliation_exception", entity_id=exception.id,
-        metadata={"exception_type": exception.exception_type, "resolution_note": exception.resolution_note},
+        entity_type="payroll_reconciliation_exception",
+        entity_id=exception.id,
+        metadata={
+            "exception_type": exception.exception_type,
+            "resolution_note": exception.resolution_note,
+        },
     )
     return PayrollReconciliationExceptionOut.model_validate(exception)
 
