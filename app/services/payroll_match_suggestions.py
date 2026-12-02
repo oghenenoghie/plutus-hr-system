@@ -61,9 +61,9 @@ def payroll_match_suggestions(
         outstanding = payslip.net_minor - allocated_by_payslip.get(payslip.id, 0)
         if outstanding <= 0:
             continue
-        number = (employee.employee_number or "").strip().casefold()
+        number = re.sub(r"[^a-z0-9]+", " ", (employee.employee_number or "").casefold()).strip()
         name = re.sub(r"[^a-z0-9]+", " ", employee.full_name.casefold()).strip()
-        number_match = bool(number and re.search(rf"(?<![a-z0-9]){re.escape(number)}(?![a-z0-9])", description))
+        number_match = bool(number and f" {number} " in f" {description} ")
         name_match = bool(name and len(name) >= 5 and f" {name} " in f" {description} ")
         if not number_match and not name_match:
             continue
