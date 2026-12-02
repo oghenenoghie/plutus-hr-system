@@ -1,3 +1,5 @@
+"""Payroll reconciliation exception detection and resolution services."""
+
 import uuid
 from datetime import UTC, datetime
 
