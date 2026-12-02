@@ -39,6 +39,8 @@ class BankStatementLine(Base):
     statement_date: Mapped[date] = mapped_column(Date, nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=False)
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    is_payroll: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    is_payroll: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
