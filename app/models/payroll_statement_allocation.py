@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, UniqueConstraint, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, func
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,7 +20,6 @@ class PayrollStatementAllocation(Base):
     __tablename__ = "payroll_statement_allocations"
     __table_args__ = (
         CheckConstraint("allocated_minor > 0", name="ck_payroll_stmt_alloc_positive"),
-        UniqueConstraint("statement_line_id", "payslip_id", name="uq_payroll_stmt_alloc_line_payslip"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
