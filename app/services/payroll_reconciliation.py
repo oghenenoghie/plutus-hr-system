@@ -141,3 +141,96 @@ def payroll_reconciliation_summary(
         "unallocated_minor": unallocated_total,
         "lines": output,
     }
+
+
+def auto_match_payroll_statement_lines(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    bank_account_id: uuid.UUID,
+    actor_account_id: uuid.UUID,
+) -> dict[str, int]:
+    """Allocate only unique employee-number matches with an exact outstanding amount.
+
+    This is an explicit operator-triggered action. Batch lines, ambiguous employee
+    references, partial amounts and any non-exact match remain for manual review.
+    """
+    from app.models.employee import Employee
+
+    lines = list(
+        db.scalars(
+            select(BankStatementLine)
+            .where(
+                BankStatementLine.org_id == org_id,
+                BankStatementLine.bank_account_id == bank_account_id,
+                BankStatementLine.is_payroll.is_(True),
+                BankStatementLine.amount_minor < 0,
+            )
+            .order_by(BankStatementLine.statement_date, BankStatementLine.id)
+            .with_for_update()
+        )
+    )
+    if not lines:
+        return {"matched": 0, "ambiguous": 0, "unmatched": 0}
+
+    line_ids = [line.id for line in lines]
+    existing = list(
+        db.scalars(
+            select(PayrollStatementAllocation).where(
+                PayrollStatementAllocation.org_id == org_id,
+                PayrollStatementAllocation.statement_line_id.in_(line_ids),
+            )
+        )
+    )
+    allocated_by_line: dict[uuid.UUID, int] = {}
+    allocated_by_payslip: dict[uuid.UUID, int] = {}
+    for allocation in existing:
+        allocated_by_line[allocation.statement_line_id] = (
+            allocated_by_line.get(allocation.statement_line_id, 0) + allocation.allocated_minor
+        )
+        allocated_by_payslip[allocation.payslip_id] = (
+            allocated_by_payslip.get(allocation.payslip_id, 0) + allocation.allocated_minor
+        )
+
+    candidates = list(
+        db.execute(
+            select(Payslip, Employee)
+            .join(Employee, Employee.id == Payslip.employee_id)
+            .join(PayRun, PayRun.id == Payslip.pay_run_id)
+            .where(Payslip.org_id == org_id, PayRun.status == PayRunStatus.LOCKED)
+        ).all()
+    )
+    matched = 0
+    ambiguous = 0
+    unmatched = 0
+    for line in lines:
+        remaining = abs(line.amount_minor) - allocated_by_line.get(line.id, 0)
+        if remaining <= 0:
+            continue
+        description = line.description.casefold()
+        exact_matches = [
+            (payslip, employee)
+            for payslip, employee in candidates
+            if employee.employee_number.casefold() in description
+            and payslip.net_minor - allocated_by_payslip.get(payslip.id, 0) == remaining
+        ]
+        if len(exact_matches) != 1:
+            if len(exact_matches) > 1:
+                ambiguous += 1
+            else:
+                unmatched += 1
+            continue
+        payslip, _employee = exact_matches[0]
+        allocate_payroll_statement_line(
+            db,
+            org_id=org_id,
+            statement_line_id=line.id,
+            payslip_id=payslip.id,
+            allocated_minor=remaining,
+            actor_account_id=actor_account_id,
+        )
+        allocated_by_line[line.id] = allocated_by_line.get(line.id, 0) + remaining
+        allocated_by_payslip[payslip.id] = allocated_by_payslip.get(payslip.id, 0) + remaining
+        matched += 1
+
+    return {"matched": matched, "ambiguous": ambiguous, "unmatched": unmatched}
