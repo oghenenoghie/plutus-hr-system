@@ -16,6 +16,8 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
     account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
     tokens = login_with_mfa(account_id, email, Role.ADMIN)
     headers = auth_headers(tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
     create_employee(org_id, employee_number="PAY-REC-001")
     run = create_and_lock_pay_run(headers)
     payslip = client.get(f"/api/v1/pay-runs/{run['id']}/payslips", headers=headers).json()[0]
@@ -96,6 +98,8 @@ def test_payroll_reconciliation_does_not_expose_unclassified_bank_debits() -> No
     account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
     tokens = login_with_mfa(account_id, email, Role.ADMIN)
     headers = auth_headers(tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
     bank = client.post(
         "/api/v1/company-bank-accounts",
         headers=headers,
