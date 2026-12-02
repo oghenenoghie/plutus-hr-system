@@ -36,9 +36,7 @@ def allocate_payroll_statement_line(
         raise ValueError("statement line is already matched to a ledger entry")
 
     payslip = db.scalar(
-        select(Payslip)
-        .where(Payslip.id == payslip_id, Payslip.org_id == org_id)
-        .with_for_update()
+        select(Payslip).where(Payslip.id == payslip_id, Payslip.org_id == org_id).with_for_update()
     )
     if payslip is None:
         raise ValueError("payslip not found in this organisation")
@@ -48,18 +46,24 @@ def allocate_payroll_statement_line(
     if payslip.net_minor <= 0:
         raise ValueError("payslip has no positive net amount to settle")
 
-    line_allocated = db.scalar(
-        select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
-            PayrollStatementAllocation.org_id == org_id,
-            PayrollStatementAllocation.statement_line_id == statement_line_id,
+    line_allocated = (
+        db.scalar(
+            select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
+                PayrollStatementAllocation.org_id == org_id,
+                PayrollStatementAllocation.statement_line_id == statement_line_id,
+            )
         )
-    ) or 0
-    payslip_allocated = db.scalar(
-        select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
-            PayrollStatementAllocation.org_id == org_id,
-            PayrollStatementAllocation.payslip_id == payslip_id,
+        or 0
+    )
+    payslip_allocated = (
+        db.scalar(
+            select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
+                PayrollStatementAllocation.org_id == org_id,
+                PayrollStatementAllocation.payslip_id == payslip_id,
+            )
         )
-    ) or 0
+        or 0
+    )
 
     if line_allocated + allocated_minor > abs(line.amount_minor):
         raise ValueError("allocation exceeds the unallocated statement amount")
@@ -92,16 +96,20 @@ def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_accou
         )
     )
     line_ids = [line.id for line in lines]
-    allocations = list(
-        db.scalars(
-            select(PayrollStatementAllocation)
-            .where(
-                PayrollStatementAllocation.org_id == org_id,
-                PayrollStatementAllocation.statement_line_id.in_(line_ids),
+    allocations = (
+        list(
+            db.scalars(
+                select(PayrollStatementAllocation)
+                .where(
+                    PayrollStatementAllocation.org_id == org_id,
+                    PayrollStatementAllocation.statement_line_id.in_(line_ids),
+                )
+                .order_by(PayrollStatementAllocation.created_at)
             )
-            .order_by(PayrollStatementAllocation.created_at)
         )
-    ) if line_ids else []
+        if line_ids
+        else []
+    )
     by_line: dict[uuid.UUID, list[PayrollStatementAllocation]] = {}
     for allocation in allocations:
         by_line.setdefault(allocation.statement_line_id, []).append(allocation)
