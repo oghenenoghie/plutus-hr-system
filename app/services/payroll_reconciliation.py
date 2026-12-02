@@ -175,9 +175,7 @@ def auto_match_payroll_statement_lines(
 
     existing = list(
         db.scalars(
-            select(PayrollStatementAllocation).where(
-                PayrollStatementAllocation.org_id == org_id
-            )
+            select(PayrollStatementAllocation).where(PayrollStatementAllocation.org_id == org_id)
         )
     )
     allocated_by_line: dict[uuid.UUID, int] = {}
