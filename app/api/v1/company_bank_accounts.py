@@ -70,14 +70,15 @@ from app.services.company_bank_accounts import (
     register_company_bank_account,
 )
 from app.services.payroll_match_suggestions import payroll_match_suggestions
-from app.services.payroll_reconciliation_exceptions import (
-    list_payroll_reconciliation_exceptions,
-    resolve_payroll_reconciliation_exception,
-)
 from app.services.payroll_reconciliation import (
     allocate_payroll_statement_line,
     payroll_reconciliation_summary,
 )
+from app.services.payroll_reconciliation_exceptions import (
+    list_payroll_reconciliation_exceptions,
+    resolve_payroll_reconciliation_exception,
+)
+
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
