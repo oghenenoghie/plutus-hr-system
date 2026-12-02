@@ -880,8 +880,8 @@ def classify_payroll_statement_line(
 )
 def get_payroll_operational_report(
     bank_account_id: uuid.UUID,
-    start_date: date = Query(...),
-    end_date: date = Query(...),
+    start_date: date,
+    end_date: date,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> PayrollOperationalReportOut:
@@ -904,8 +904,8 @@ def get_payroll_operational_report(
 @router.get("/{bank_account_id}/payroll-operational-report/export")
 def export_payroll_operational_report(
     bank_account_id: uuid.UUID,
-    start_date: date = Query(...),
-    end_date: date = Query(...),
+    start_date: date,
+    end_date: date,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Response:
