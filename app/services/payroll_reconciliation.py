@@ -110,15 +110,17 @@ def payroll_reconciliation_summary(db: Session, *, org_id: uuid.UUID, bank_accou
     for line in lines:
         rows = by_line.get(line.id, [])
         allocated = sum(item.allocated_minor for item in rows)
-        output.append({
-            "statement_line_id": line.id,
-            "statement_date": line.statement_date,
-            "description": line.description,
-            "statement_amount_minor": abs(line.amount_minor),
-            "allocated_minor": allocated,
-            "unallocated_minor": abs(line.amount_minor) - allocated,
-            "allocations": rows,
-        })
+        output.append(
+            {
+                "statement_line_id": line.id,
+                "statement_date": line.statement_date,
+                "description": line.description,
+                "statement_amount_minor": abs(line.amount_minor),
+                "allocated_minor": allocated,
+                "unallocated_minor": abs(line.amount_minor) - allocated,
+                "allocations": rows,
+            }
+        )
     return {
         "bank_account_id": bank_account_id,
         "statement_line_count": len(lines),
