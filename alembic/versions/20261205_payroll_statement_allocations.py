@@ -30,7 +30,6 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["payslip_id"], ["payslips.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["created_by"], ["accounts.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("statement_line_id", "payslip_id", name="uq_payroll_stmt_alloc_line_payslip"),
     )
     op.create_index("ix_payroll_stmt_alloc_org_line", "payroll_statement_allocations", ["org_id", "statement_line_id"])
     op.create_index("ix_payroll_stmt_alloc_org_payslip", "payroll_statement_allocations", ["org_id", "payslip_id"])
