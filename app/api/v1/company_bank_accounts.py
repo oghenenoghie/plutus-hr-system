@@ -76,6 +76,7 @@ from app.services.payroll_reconciliation import (
 )
 from app.services.payroll_reconciliation_exceptions import (
     list_payroll_reconciliation_exceptions,
+    refresh_payroll_reconciliation_exceptions,
     resolve_payroll_reconciliation_exception,
 )
 
@@ -700,6 +701,21 @@ def export_payroll_exceptions(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename=payroll-exceptions-{bank_account.id}.csv"},
     )
+
+@router.post(
+    "/{bank_account_id}/payroll-exceptions/refresh",
+    response_model=list[PayrollReconciliationExceptionOut],
+)
+def refresh_payroll_exceptions(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> list[PayrollReconciliationExceptionOut]:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    exceptions = refresh_payroll_reconciliation_exceptions(
+        db, org_id=claims.org_id, bank_account_id=bank_account.id
+    )
+    return [PayrollReconciliationExceptionOut.model_validate(item) for item in exceptions]
 
 @router.post(
     "/{bank_account_id}/payroll-exceptions/{exception_id}/resolve",
