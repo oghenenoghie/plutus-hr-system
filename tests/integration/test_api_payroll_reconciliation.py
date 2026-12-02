@@ -251,4 +251,3 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert exported.status_code == 200, exported.text
     assert "exception_id" in exported.text
     assert str(exception["id"]) in exported.text
-
