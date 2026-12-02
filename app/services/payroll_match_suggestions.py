@@ -21,12 +21,15 @@ def payroll_match_suggestions(
     if statement_line.amount_minor >= 0 or statement_line.matched_ledger_entry_id is not None:
         raise ValueError("suggestions require an unmatched outgoing payroll statement line")
 
-    allocated_to_line = db.scalar(
-        select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
-            PayrollStatementAllocation.org_id == org_id,
-            PayrollStatementAllocation.statement_line_id == statement_line.id,
+    allocated_to_line = (
+        db.scalar(
+            select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0)).where(
+                PayrollStatementAllocation.org_id == org_id,
+                PayrollStatementAllocation.statement_line_id == statement_line.id,
+            )
         )
-    ) or 0
+        or 0
+    )
     remaining_line_minor = abs(statement_line.amount_minor) - allocated_to_line
     if remaining_line_minor <= 0:
         return []
@@ -68,22 +71,28 @@ def payroll_match_suggestions(
         if not number_match and not name_match:
             continue
         exact_amount = outstanding == remaining_line_minor
-        evidence = ["employee number in bank description"] if number_match else ["employee full name in bank description"]
+        evidence = (
+            ["employee number in bank description"]
+            if number_match
+            else ["employee full name in bank description"]
+        )
         if exact_amount:
             evidence.append("exact outstanding amount match")
-        candidates.append({
-            "payslip_id": payslip.id,
-            "pay_run_id": pay_run.id,
-            "employee_name": employee.full_name,
-            "employee_number": employee.employee_number,
-            "period_start": pay_run.period_start,
-            "period_end": pay_run.period_end,
-            "net_minor": payslip.net_minor,
-            "outstanding_minor": outstanding,
-            "statement_remaining_minor": remaining_line_minor,
-            "exact_amount_match": exact_amount,
-            "confidence_score": (100 if number_match else 90) + (10 if exact_amount else 0),
-            "evidence": evidence,
-        })
+        candidates.append(
+            {
+                "payslip_id": payslip.id,
+                "pay_run_id": pay_run.id,
+                "employee_name": employee.full_name,
+                "employee_number": employee.employee_number,
+                "period_start": pay_run.period_start,
+                "period_end": pay_run.period_end,
+                "net_minor": payslip.net_minor,
+                "outstanding_minor": outstanding,
+                "statement_remaining_minor": remaining_line_minor,
+                "exact_amount_match": exact_amount,
+                "confidence_score": (100 if number_match else 90) + (10 if exact_amount else 0),
+                "evidence": evidence,
+            }
+        )
     candidates.sort(key=lambda item: (-item["confidence_score"], item["employee_name"]))
     return candidates[: max(1, min(limit, 25))]
