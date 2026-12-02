@@ -1,7 +1,7 @@
 """Payroll reconciliation exception detection and resolution services."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
