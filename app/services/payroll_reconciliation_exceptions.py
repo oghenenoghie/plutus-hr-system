@@ -179,3 +179,34 @@ def resolve_payroll_reconciliation_exception(
     exception.resolved_at = datetime.now(UTC)
     db.flush()
     return exception
+
+
+
+def summarize_payroll_reconciliation_exceptions(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    bank_account_id: uuid.UUID,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> dict[str, object]:
+    exceptions = list_payroll_reconciliation_exceptions(
+        db, org_id=org_id, bank_account_id=bank_account_id
+    )
+    if start_date is not None:
+        exceptions = [item for item in exceptions if item.created_at.date() >= start_date]
+    if end_date is not None:
+        exceptions = [item for item in exceptions if item.created_at.date() <= end_date]
+    open_items = [item for item in exceptions if item.status == "open"]
+    resolved_items = [item for item in exceptions if item.status == "resolved"]
+    type_counts: dict[str, int] = {}
+    for item in exceptions:
+        type_counts[item.exception_type] = type_counts.get(item.exception_type, 0) + 1
+    return {
+        "total_count": len(exceptions),
+        "open_count": len(open_items),
+        "resolved_count": len(resolved_items),
+        "open_exposure_minor": sum(item.amount_minor for item in open_items),
+        "resolved_amount_minor": sum(item.amount_minor for item in resolved_items),
+        "exception_type_counts": type_counts,
+    }
