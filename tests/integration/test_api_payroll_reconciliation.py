@@ -55,7 +55,6 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
     assert classified.status_code == 200, classified.text
     assert classified.json()["is_payroll"] is True
 
-
     suggestions = client.get(
         f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-match-suggestions",
         headers=headers,
