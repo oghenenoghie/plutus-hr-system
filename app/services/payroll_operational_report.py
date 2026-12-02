@@ -1,6 +1,7 @@
 """Read-only payroll reconciliation operations reporting."""
 
 import uuid
+from typing import Any
 from datetime import date
 
 from sqlalchemy import select
@@ -19,7 +20,7 @@ def build_payroll_operational_report(
     bank_account_id: uuid.UUID,
     start_date: date,
     end_date: date,
-) -> dict:
+) -> dict[str, Any]:
     """Build a date-scoped, tenant-safe report from statement dates."""
     lines = list(
         db.scalars(
