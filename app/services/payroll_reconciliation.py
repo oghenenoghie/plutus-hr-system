@@ -131,11 +131,13 @@ def payroll_reconciliation_summary(
                 "allocations": rows,
             }
         )
+    allocated_total = sum(item.allocated_minor for item in allocations)
+    unallocated_total = sum(abs(line.amount_minor) for line in lines) - allocated_total
     return {
         "bank_account_id": bank_account_id,
         "statement_line_count": len(lines),
         "payroll_statement_line_count": sum(bool(by_line.get(line.id)) for line in lines),
-        "allocated_minor": sum(row["allocated_minor"] for row in output),
-        "unallocated_minor": sum(row["unallocated_minor"] for row in output),
+        "allocated_minor": allocated_total,
+        "unallocated_minor": unallocated_total,
         "lines": output,
     }
