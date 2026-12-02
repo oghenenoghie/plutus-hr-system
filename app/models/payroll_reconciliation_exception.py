@@ -30,12 +30,12 @@ class PayrollReconciliationException(Base):
     bank_account_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("company_bank_accounts.id", ondelete="CASCADE"),
-        nullable=False
+        nullable=False,
     )
     statement_line_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("bank_statement_lines.id", ondelete="CASCADE"),
-        nullable=False
+        nullable=False,
     )
     exception_type: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=False)
