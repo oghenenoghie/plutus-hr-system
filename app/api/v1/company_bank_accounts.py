@@ -34,14 +34,14 @@ from app.schemas.company_bank_account import (
     ReconciliationSummaryOut,
 )
 from app.schemas.payroll_match_suggestions import PayrollMatchSuggestionOut
-from app.schemas.payroll_reconciliation_exceptions import (
-    PayrollReconciliationExceptionOut,
-    PayrollReconciliationExceptionResolve,
-)
 from app.schemas.payroll_reconciliation import (
     PayrollReconciliationSummaryOut,
     PayrollStatementAllocationCreate,
     PayrollStatementAllocationOut,
+)
+from app.schemas.payroll_reconciliation_exceptions import (
+    PayrollReconciliationExceptionOut,
+    PayrollReconciliationExceptionResolve,
 )
 from app.services.audit import record_audit_event
 from app.services.bank_reconciliation import (
