@@ -51,7 +51,10 @@ def refresh_payroll_reconciliation_exceptions(
             )
         elif remaining < 0:
             _ensure_exception(
-                db, org_id=org_id, bank_account_id=bank_account_id, line=line,
+                db,
+                org_id=org_id,
+                bank_account_id=bank_account_id,
+                line=line,
                 exception_type="overallocated_statement_balance",
                 description="Payroll statement allocations exceed the bank statement transaction amount.",
                 amount_minor=abs(remaining),
@@ -69,7 +72,10 @@ def refresh_payroll_reconciliation_exceptions(
             pay_run = db.get(PayRun, payslip.pay_run_id) if payslip else None
             if pay_run and pay_run.org_id == org_id and pay_run.status == PayRunStatus.REVERSED:
                 _ensure_exception(
-                    db, org_id=org_id, bank_account_id=bank_account_id, line=line,
+                    db,
+                org_id=org_id,
+                bank_account_id=bank_account_id,
+                line=line,
                     exception_type="reversed_pay_run_allocation",
                     description="A payroll statement allocation is linked to a reversed pay run.",
                     amount_minor=allocation.allocated_minor,
@@ -127,13 +133,19 @@ def _ensure_exception(
 def list_payroll_reconciliation_exceptions(
     db: Session, *, org_id: uuid.UUID, bank_account_id: uuid.UUID
 ) -> list[PayrollReconciliationException]:
-    return list(db.scalars(select(PayrollReconciliationException).where(
-        PayrollReconciliationException.org_id == org_id,
-        PayrollReconciliationException.bank_account_id == bank_account_id,
-    ).order_by(
-        PayrollReconciliationException.status,
-        PayrollReconciliationException.created_at.desc(),
-    )))
+    return list(
+        db.scalars(
+            select(PayrollReconciliationException)
+            .where(
+                PayrollReconciliationException.org_id == org_id,
+                PayrollReconciliationException.bank_account_id == bank_account_id,
+            )
+            .order_by(
+                PayrollReconciliationException.status,
+                PayrollReconciliationException.created_at.desc(),
+            )
+        )
+    )
 
 
 def resolve_payroll_reconciliation_exception(
