@@ -45,19 +45,22 @@ def payroll_operations_report(
             BankStatementLine.amount_minor < 0,
         )
     ) or 0
-    allocated_minor = db.scalar(
-        select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0))
-        .join(
-            BankStatementLine,
-            BankStatementLine.id == PayrollStatementAllocation.statement_line_id,
+    allocated_minor = (
+        db.scalar(
+            select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0))
+            .join(
+                BankStatementLine,
+                BankStatementLine.id == PayrollStatementAllocation.statement_line_id,
+            )
+            .where(
+                PayrollStatementAllocation.org_id == org_id,
+                BankStatementLine.org_id == org_id,
+                BankStatementLine.bank_account_id == bank_account_id,
+                BankStatementLine.is_payroll.is_(True),
+            )
         )
-        .where(
-            PayrollStatementAllocation.org_id == org_id,
-            BankStatementLine.org_id == org_id,
-            BankStatementLine.bank_account_id == bank_account_id,
-            BankStatementLine.is_payroll.is_(True),
-        )
-    ) or 0
+        or 0
+    )
 
     exception_counts = db.execute(
         select(
