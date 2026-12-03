@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from app.models import Role
 from tests.integration.api_helpers import (
     auth_headers,
@@ -198,3 +200,63 @@ def test_non_admin_cannot_manage_reconciliation() -> None:
         "/api/v1/bank-reconciliation/status", headers=headers, params={"account_code": "cash"}
     )
     assert denied.status_code == 403
+
+
+def test_statement_import_is_idempotent_and_auto_match_is_conservative() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="recon-auto-match@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    vendor_id = client.post(
+        "/api/v1/vendors", headers=headers, json={"name": "Auto Match Vendor"}
+    ).json()["id"]
+    bill = client.post(
+        "/api/v1/bills",
+        headers=headers,
+        json={
+            "vendor_id": vendor_id,
+            "bill_number": "AUTO-RECON-1",
+            "bill_date": datetime.now(UTC).date().isoformat(),
+            "due_date": datetime.now(UTC).date().isoformat(),
+            "expense_account_code": "contractor_expense",
+            "amount_minor": 175_000,
+        },
+    ).json()
+    client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
+    client.post(f"/api/v1/bills/{bill['id']}/pay", headers=headers)
+
+    payload = {
+        "account_code": "cash",
+        "lines": [
+            {
+                "transaction_date": datetime.now(UTC).date().isoformat(),
+                "description": "Auto Match Vendor payment",
+                "amount_minor": -175_000,
+                "external_reference": "AUTO-REF-1",
+            }
+        ],
+    }
+    first = client.post(
+        "/api/v1/bank-reconciliation/statement-lines", headers=headers, json=payload
+    )
+    assert first.status_code == 201, first.text
+    second = client.post(
+        "/api/v1/bank-reconciliation/statement-lines", headers=headers, json=payload
+    )
+    assert second.status_code == 201, second.text
+    assert second.json() == []
+
+    result = client.post(
+        "/api/v1/bank-reconciliation/auto-match",
+        headers=headers,
+        params={"account_code": "cash"},
+    )
+    assert result.status_code == 200, result.text
+    assert result.json() == {"matched": 1, "ambiguous": 0, "unmatched": 0}
+
+    status_after = client.get(
+        "/api/v1/bank-reconciliation/status",
+        headers=headers,
+        params={"account_code": "cash"},
+    )
+    assert status_after.json()["unmatched_statement_lines"] == []
+    assert status_after.json()["unmatched_ledger_entries"] == []

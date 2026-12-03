@@ -178,3 +178,16 @@ class PayRunStatutoryChargesOut(BaseModel):
     employee_deductions_minor: int
     employer_costs_minor: int
     note: str | None
+
+
+class DisbursementStatusLineOut(BaseModel):
+    payslip_id: uuid.UUID
+    employee_id: uuid.UUID
+    employee_number: str
+    employee_name: str
+    net_minor: int
+    status: DisbursementStatus | None
+    attempt_count: int
+    latest_reference: str | None
+    latest_note: str | None
+    last_recorded_at: datetime | None

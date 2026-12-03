@@ -8,6 +8,7 @@ from app.core.security import TokenClaims
 from app.models.ledger_statement_line import LedgerStatementLine
 from app.models.membership import Role
 from app.schemas.bank_reconciliation import (
+    AutoMatchResultOut,
     ImportLedgerStatementLinesRequest,
     LedgerReconciliationStatusOut,
     LedgerStatementLineOut,
@@ -16,6 +17,7 @@ from app.schemas.bank_reconciliation import (
 from app.services.audit import record_audit_event
 from app.services.ledger_reconciliation import (
     LedgerStatementLineImport,
+    auto_match_statement_lines,
     import_statement_lines,
     match_statement_line,
     reconciliation_status,
@@ -57,9 +59,34 @@ def create_statement_lines(
         role=claims.role,
         action="bank_reconciliation.import_statement_lines",
         entity_type="ledger_statement_line",
-        metadata={"account_code": body.account_code, "count": len(imported)},
+        metadata={
+            "account_code": body.account_code,
+            "imported": len(imported),
+            "submitted": len(lines),
+        },
     )
     return imported
+
+
+@router.post("/auto-match", response_model=AutoMatchResultOut)
+def auto_match(
+    account_code: str,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> dict[str, int]:
+    result = auto_match_statement_lines(
+        db, org_id=claims.org_id, account_code=account_code, matched_by=claims.account_id
+    )
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.auto_match",
+        entity_type="ledger_statement_line",
+        metadata={"account_code": account_code, **result},
+    )
+    return result
 
 
 @router.post("/statement-lines/{line_id}/match", response_model=LedgerStatementLineOut)

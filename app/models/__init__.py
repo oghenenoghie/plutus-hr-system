@@ -16,7 +16,13 @@ from app.models.asset_category import AssetCategory
 from app.models.attendance_record import AttendanceRecord
 from app.models.audit_log import AuditLog
 from app.models.bank_account import BankAccount
+from app.models.bank_reconciliation_adjustment import (
+    BankReconciliationAdjustment,
+    BankReconciliationAdjustmentReversal,
+)
+from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.bank_statement_line import BankStatementLine
+from app.models.bank_statement_line_allocation import BankStatementLineAllocation
 from app.models.base import Base
 from app.models.benefit import (
     Benefit,
@@ -124,6 +130,8 @@ from app.models.organisation import Organisation
 from app.models.overtime import Overtime, OvertimeStatus
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.pay_run_variance_flag import PayRunVarianceFlag, VarianceFlagType
+from app.models.payroll_reconciliation_exception import PayrollReconciliationException
+from app.models.payroll_statement_allocation import PayrollStatementAllocation
 from app.models.payslip import Payslip
 from app.models.payslip_delivery import PayslipDelivery, PayslipDeliveryStatus
 from app.models.payslip_disbursement_record import DisbursementStatus, PayslipDisbursementRecord
@@ -169,7 +177,11 @@ __all__ = [
     "AttendanceRecord",
     "AuditLog",
     "BankAccount",
+    "BankReconciliationAdjustment",
+    "BankReconciliationAdjustmentReversal",
+    "BankReconciliationSession",
     "BankStatementLine",
+    "BankStatementLineAllocation",
     "Base",
     "Benefit",
     "BenefitApplication",
@@ -283,6 +295,8 @@ __all__ = [
     "PayRun",
     "PayRunStatus",
     "PayRunVarianceFlag",
+    "PayrollReconciliationException",
+    "PayrollStatementAllocation",
     "Payslip",
     "PayslipDelivery",
     "PayslipDeliveryStatus",

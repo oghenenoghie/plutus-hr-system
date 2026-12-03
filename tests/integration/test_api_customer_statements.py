@@ -142,3 +142,39 @@ def test_email_customer_statement_with_contact_email_attempts_delivery() -> None
         f"/api/v1/reports/customers/{customer_id}/statement/email", headers=headers, json={}
     )
     assert response.status_code == 502
+
+
+def test_customer_statement_and_ar_aging_reflect_partial_receipts() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="invoice-partial-report@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    customer_id = client.post(
+        "/api/v1/customers", headers=headers, json={"name": "Partial Receipt Customer"}
+    ).json()["id"]
+    invoice = _create_invoice(headers, customer_id, "INV-PARTIAL-REPORT", "2026-01-01")
+    client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    receipt = client.post(
+        f"/api/v1/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={"amount_minor": 25_000_00},
+    )
+    assert receipt.status_code == 201, receipt.text
+
+    statement = client.get(f"/api/v1/reports/customers/{customer_id}/statement", headers=headers)
+    assert statement.status_code == 200, statement.text
+    line = next(item for item in statement.json() if item["invoice_id"] == invoice["id"])
+    assert line["amount_received_minor"] == 25_000_00
+    assert line["balance_due_minor"] == 55_000_00
+    assert line["running_balance_minor"] == 55_000_00
+    assert [event["transaction_type"] for event in line["transactions"]] == [
+        "invoice",
+        "receipt",
+    ]
+    assert line["transactions"][0]["debit_minor"] == 80_000_00
+    assert line["transactions"][1]["credit_minor"] == 25_000_00
+    assert line["transactions"][-1]["balance_minor"] == 55_000_00
+
+    aging = client.get("/api/v1/reports/ar-aging", headers=headers)
+    assert aging.status_code == 200, aging.text
+    aged_invoice = next(item for item in aging.json() if item["entity_id"] == invoice["id"])
+    assert aged_invoice["amount_minor"] == 55_000_00

@@ -17,20 +17,54 @@ class LedgerStatementLineImport:
     external_reference: str | None = None
 
 
+def _is_duplicate(
+    db: Session, *, org_id: uuid.UUID, account_code: str, line: LedgerStatementLineImport
+) -> bool:
+    query = select(LedgerStatementLine.id).where(
+        LedgerStatementLine.org_id == org_id,
+        LedgerStatementLine.account_code == account_code,
+        LedgerStatementLine.transaction_date == line.transaction_date,
+        LedgerStatementLine.amount_minor == line.amount_minor,
+    )
+    if line.external_reference:
+        query = query.where(LedgerStatementLine.external_reference == line.external_reference)
+    else:
+        query = query.where(
+            LedgerStatementLine.description == line.description,
+            LedgerStatementLine.external_reference.is_(None),
+        )
+    return db.scalar(query.limit(1)) is not None
+
+
 def import_statement_lines(
     db: Session, *, org_id: uuid.UUID, account_code: str, lines: list[LedgerStatementLineImport]
 ) -> list[LedgerStatementLine]:
-    rows = [
-        LedgerStatementLine(
-            org_id=org_id,
-            account_code=account_code,
-            transaction_date=line.transaction_date,
-            description=line.description,
-            amount_minor=line.amount_minor,
-            external_reference=line.external_reference,
+    rows: list[LedgerStatementLine] = []
+    seen: set[tuple[date, int, str, str | None]] = set()
+    for item in lines:
+        fingerprint = (
+            item.transaction_date,
+            item.amount_minor,
+            item.description.strip().casefold(),
+            item.external_reference.strip() if item.external_reference else None,
         )
-        for line in lines
-    ]
+        if fingerprint in seen or _is_duplicate(
+            db, org_id=org_id, account_code=account_code, line=item
+        ):
+            continue
+        seen.add(fingerprint)
+        rows.append(
+            LedgerStatementLine(
+                org_id=org_id,
+                account_code=account_code,
+                transaction_date=item.transaction_date,
+                description=item.description.strip(),
+                amount_minor=item.amount_minor,
+                external_reference=item.external_reference.strip()
+                if item.external_reference
+                else None,
+            )
+        )
     db.add_all(rows)
     db.flush()
     return rows
@@ -74,6 +108,55 @@ def match_statement_line(
     db.add(line)
     db.flush()
     return line
+
+
+def auto_match_statement_lines(
+    db: Session, *, org_id: uuid.UUID, account_code: str, matched_by: uuid.UUID | None
+) -> dict[str, int]:
+    """Match only unambiguous exact-amount candidates within a three-day window.
+
+    Ambiguous and unmatched rows are deliberately left for human review.
+    """
+    lines = list(
+        db.scalars(
+            select(LedgerStatementLine)
+            .where(
+                LedgerStatementLine.org_id == org_id,
+                LedgerStatementLine.account_code == account_code,
+                LedgerStatementLine.matched_ledger_entry_id.is_(None),
+            )
+            .order_by(LedgerStatementLine.transaction_date, LedgerStatementLine.id)
+        )
+    )
+    matched = ambiguous = unmatched = 0
+    for line in lines:
+        candidates = list(
+            db.scalars(
+                select(LedgerEntry).where(
+                    LedgerEntry.org_id == org_id,
+                    LedgerEntry.account == account_code,
+                    (LedgerEntry.debit_minor - LedgerEntry.credit_minor) == line.amount_minor,
+                    LedgerEntry.id.not_in(
+                        select(LedgerStatementLine.matched_ledger_entry_id).where(
+                            LedgerStatementLine.matched_ledger_entry_id.is_not(None)
+                        )
+                    ),
+                )
+            )
+        )
+        candidates = [
+            entry
+            for entry in candidates
+            if abs((entry.created_at.date() - line.transaction_date).days) <= 3
+        ]
+        if len(candidates) == 1:
+            match_statement_line(db, line, ledger_entry_id=candidates[0].id, matched_by=matched_by)
+            matched += 1
+        elif len(candidates) > 1:
+            ambiguous += 1
+        else:
+            unmatched += 1
+    return {"matched": matched, "ambiguous": ambiguous, "unmatched": unmatched}
 
 
 def unmatch_statement_line(db: Session, line: LedgerStatementLine) -> LedgerStatementLine:

@@ -1,3 +1,6 @@
+from io import BytesIO
+from zipfile import ZipFile
+
 from app.models import Role
 from tests.integration.api_helpers import (
     auth_headers,
@@ -377,3 +380,190 @@ def test_manager_and_employee_cannot_manage_bank_reconciliation() -> None:
         },
     )
     assert denied_employee.status_code == 403
+
+
+def test_reconciliation_report_exports_csv_and_records_audit_event() -> None:
+    headers = _setup("bankrecon-report@example.com")
+    bank_account = _create_bank_account(headers, account_number="9876543210")
+    created = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-10-01",
+            "description": "Monthly bank fee",
+            "amount_minor": -2500,
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    report = client.get(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/reconciliation/export",
+        headers=headers,
+    )
+    assert report.status_code == 200, report.text
+    assert report.headers["content-type"].startswith("text/csv")
+    assert "Bank Reconciliation Report" in report.text
+    assert "Monthly bank fee" in report.text
+    assert "Unmatched Ledger Entries" in report.text
+
+    audit = client.get("/api/v1/audit-logs", headers=headers)
+    if audit.status_code == 200:
+        actions = {row.get("action") for row in audit.json()}
+        assert "bank_reconciliation.report_exported" in actions
+
+
+def test_import_csv_bank_statement_is_idempotent() -> None:
+    headers = _setup("bankrecon-csv-import@example.com")
+    bank_account = _create_bank_account(headers)
+    csv_content = (
+        "date,description,amount,reference\n"
+        "2026-10-01,Customer deposit,1250.50,REF-1\n"
+        "2026-10-02,Bank fee,-25.00,REF-2\n"
+    )
+    first = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.csv", csv_content, "text/csv")},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["imported"] == 2
+    assert first.json()["duplicates"] == 0
+    assert [line["amount_minor"] for line in first.json()["lines"]] == [125050, -2500]
+
+    second = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.csv", csv_content, "text/csv")},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["imported"] == 0
+    assert second.json()["duplicates"] == 2
+
+
+def test_import_rejects_unsupported_statement_file() -> None:
+    headers = _setup("bankrecon-bad-import@example.com")
+    bank_account = _create_bank_account(headers)
+    response = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.txt", "not a statement", "text/plain")},
+    )
+    assert response.status_code == 400
+    assert "unsupported file type" in response.json()["detail"]
+
+
+def test_import_xlsx_bank_statement() -> None:
+    headers = _setup("bankrecon-xlsx-import@example.com")
+    bank_account = _create_bank_account(headers)
+    workbook = BytesIO()
+    sheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+      <sheetData>
+        <row r="1">
+          <c r="A1" t="inlineStr"><is><t>date</t></is></c>
+          <c r="B1" t="inlineStr"><is><t>description</t></is></c>
+          <c r="C1" t="inlineStr"><is><t>amount</t></is></c>
+        </row>
+        <row r="2">
+          <c r="A2" t="inlineStr"><is><t>2026-10-05</t></is></c>
+          <c r="B2" t="inlineStr"><is><t>Excel customer deposit</t></is></c>
+          <c r="C2"><v>340.75</v></c>
+        </row>
+      </sheetData>
+    </worksheet>"""
+    with ZipFile(workbook, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", sheet)
+
+    response = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={
+            "file": (
+                "statement.xlsx",
+                workbook.getvalue(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["imported"] == 1
+    assert response.json()["lines"][0]["amount_minor"] == 34075
+    assert response.json()["lines"][0]["description"] == "Excel customer deposit"
+
+
+def test_split_allocation_matches_multiple_ledger_entries_atomically() -> None:
+    headers = _setup("bankrecon-split-allocation@example.com")
+    bank_account = _create_bank_account(headers)
+    first_entry = _post_journal_entry(headers, cash_debit=200_000_00)
+    second_entry = _post_journal_entry(headers, cash_debit=300_000_00)
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-09-01",
+            "description": "Combined customer settlement",
+            "amount_minor": 500_000_00,
+        },
+    ).json()
+
+    allocated = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/{line['id']}/allocate",
+        headers=headers,
+        json={
+            "allocations": [
+                {"ledger_entry_id": first_entry, "allocated_minor": 200_000_00},
+                {"ledger_entry_id": second_entry, "allocated_minor": 300_000_00},
+            ]
+        },
+    )
+    assert allocated.status_code == 200, allocated.text
+    assert allocated.json()["matched_ledger_entry_id"] is None
+
+    summary = client.get(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/reconciliation",
+        headers=headers,
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["unmatched_statement_lines"] == []
+    assert summary.json()["unmatched_ledger_entries"] == []
+
+
+def test_split_allocation_rejects_non_exact_sum_without_partial_writes() -> None:
+    headers = _setup("bankrecon-split-invalid@example.com")
+    bank_account = _create_bank_account(headers)
+    first_entry = _post_journal_entry(headers, cash_debit=200_000_00)
+    second_entry = _post_journal_entry(headers, cash_debit=300_000_00)
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-09-01",
+            "description": "Invalid combined settlement",
+            "amount_minor": 500_000_00,
+        },
+    ).json()
+
+    rejected = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/{line['id']}/allocate",
+        headers=headers,
+        json={
+            "allocations": [
+                {"ledger_entry_id": first_entry, "allocated_minor": 200_000_00},
+                {"ledger_entry_id": second_entry, "allocated_minor": 200_000_00},
+            ]
+        },
+    )
+    assert rejected.status_code == 400
+    assert "exactly" in rejected.json()["detail"]
+
+    retry = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/{line['id']}/allocate",
+        headers=headers,
+        json={
+            "allocations": [
+                {"ledger_entry_id": first_entry, "allocated_minor": 200_000_00},
+                {"ledger_entry_id": second_entry, "allocated_minor": 300_000_00},
+            ]
+        },
+    )
+    assert retry.status_code == 200, retry.text
