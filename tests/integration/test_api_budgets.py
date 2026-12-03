@@ -1,8 +1,17 @@
+import uuid
+from datetime import date, timedelta
+
+from app.core.db import tenant_session
+from app.core.security import decode_token
+from app.domain.accounting.posting_rules import PostingLine
 from app.models import Role
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal, today_lagos
 from tests.integration.api_helpers import (
     auth_headers,
     client,
     create_account_with_membership,
+    create_department,
     create_employee,
     create_org,
     login,
@@ -198,3 +207,103 @@ def test_manager_and_employee_cannot_manage_budgets() -> None:
         },
     )
     assert denied_employee.status_code == 403
+
+
+def _setup_org(email: str) -> tuple[uuid.UUID, dict[str, str]]:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email=email)
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
+    return org_id, headers
+
+
+def _post_dated(
+    headers: dict[str, str],
+    entry_date: date,
+    amount: int,
+    *,
+    department_id: uuid.UUID | None = None,
+) -> None:
+    """A contractor expense dated `entry_date`, posted now."""
+    claims = decode_token(headers["Authorization"].removeprefix("Bearer "), expected_type="access")
+    with tenant_session(claims.org_id, claims.account_id, claims.role) as db:
+        post_journal(
+            db,
+            org_id=claims.org_id,
+            entry_date=entry_date,
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_id=uuid.uuid4(),
+            source_event="test.manual_journal",
+            description="Contractor expense",
+            lines=[
+                PostingLine(
+                    account="contractor_expense",
+                    debit_minor=amount,
+                    department_id=department_id,
+                ),
+                PostingLine(account="cash", credit_minor=amount),
+            ],
+            actor_account_id=claims.account_id,
+        )
+
+
+def _actual(headers: dict[str, str], budget: dict) -> int:
+    actuals = client.get(f"/api/v1/budgets/{budget['id']}/actuals", headers=headers)
+    assert actuals.status_code == 200, actuals.text
+    by_code = {line["account_code"]: line for line in actuals.json()["lines"]}
+    return int(by_code["contractor_expense"]["actual_minor"])
+
+
+def _month_budget(
+    headers: dict[str, str],
+    name: str,
+    start: date,
+    end: date,
+    department_id: uuid.UUID | None = None,
+) -> dict:
+    response = client.post(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "name": name,
+            "department_id": str(department_id) if department_id else None,
+            "period_start": start.isoformat(),
+            "period_end": end.isoformat(),
+            "lines": [{"account_code": "contractor_expense", "amount_minor": 100_000_00}],
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_budget_actuals_follow_the_accounting_date_not_the_posting_date() -> None:
+    _, headers = _setup_org("budget-dates@example.com")
+    this_month = today_lagos().replace(day=1)
+    last_month_end = this_month - timedelta(days=1)
+    last_month = last_month_end.replace(day=1)
+    next_month = (this_month + timedelta(days=32)).replace(day=1)
+    last_budget = _month_budget(headers, "Last month", last_month, last_month_end)
+    this_budget = _month_budget(headers, "This month", this_month, next_month - timedelta(days=1))
+
+    # Entered today, but dated the last day of last month.
+    _post_dated(headers, last_month_end, 30_000_00)
+
+    assert _actual(headers, last_budget) == 30_000_00
+    assert _actual(headers, this_budget) == 0
+
+
+def test_a_department_budget_counts_only_that_departments_spend() -> None:
+    org_id, headers = _setup_org("budget-department@example.com")
+    ops = create_department(org_id, name="Ops")
+    sales = create_department(org_id, name="Sales")
+    today = today_lagos()
+    start, end = today.replace(day=1), today + timedelta(days=1)
+    ops_budget = _month_budget(headers, "Ops", start, end, department_id=ops)
+    org_budget = _month_budget(headers, "Whole organisation", start, end)
+
+    _post_dated(headers, today, 40_000_00, department_id=ops)
+    _post_dated(headers, today, 25_000_00, department_id=sales)
+    _post_dated(headers, today, 10_000_00)
+
+    assert _actual(headers, ops_budget) == 40_000_00
+    assert _actual(headers, org_budget) == 75_000_00
