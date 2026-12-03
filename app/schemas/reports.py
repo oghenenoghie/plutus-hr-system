@@ -36,6 +36,7 @@ class VendorStatementLineOut(BaseModel):
     amount_minor: int
     status: BillStatus
     running_balance_minor: int
+    outstanding_minor: int
 
 
 class CustomerStatementTransactionOut(BaseModel):

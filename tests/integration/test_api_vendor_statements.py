@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from typing import Any
 
 from app.models import Role
@@ -116,3 +117,45 @@ def test_email_vendor_statement_with_contact_email_attempts_delivery() -> None:
     # RESEND_API_KEY is unset in tests, so delivery itself fails — this
     # proves the request otherwise succeeded.
     assert response.status_code == 502
+
+
+def test_vendor_statement_shows_only_the_unpaid_remainder_of_a_partly_paid_bill() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="statement-partial@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    vendor_id = client.post(
+        "/api/v1/vendors", headers=headers, json={"name": "Partly Paid Vendor"}
+    ).json()["id"]
+
+    partly_paid = _create_bill(headers, vendor_id, "STMT-PART-1", "2026-01-01")
+    client.post(f"/api/v1/bills/{partly_paid['id']}/approve", headers=headers)
+    paid = client.post(
+        f"/api/v1/bills/{partly_paid['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 30_000_00},
+    )
+    assert paid.status_code == 200, paid.text
+    unpaid = _create_bill(headers, vendor_id, "STMT-PART-2", "2026-01-05")
+    client.post(f"/api/v1/bills/{unpaid['id']}/approve", headers=headers)
+
+    statement = client.get(f"/api/v1/reports/vendors/{vendor_id}/statement", headers=headers)
+    assert statement.status_code == 200, statement.text
+    lines = statement.json()
+    assert lines[0]["status"] == "partially_paid"
+    assert lines[0]["amount_minor"] == 100_000_00
+    assert lines[0]["outstanding_minor"] == 70_000_00
+    assert lines[0]["running_balance_minor"] == 70_000_00
+    assert lines[1]["outstanding_minor"] == 100_000_00
+    assert lines[1]["running_balance_minor"] == 170_000_00
+
+    payments = client.get(f"/api/v1/bills/{partly_paid['id']}/payments", headers=headers).json()
+    day_before = date.fromisoformat(payments[0]["payment_date"]) - timedelta(days=1)
+    earlier = client.get(
+        f"/api/v1/reports/vendors/{vendor_id}/statement",
+        headers=headers,
+        params={"to_date": day_before.isoformat()},
+    )
+    assert earlier.status_code == 200, earlier.text
+    # Before the payment was made the whole bill was still owed.
+    assert earlier.json()[0]["outstanding_minor"] == 100_000_00
+    assert earlier.json()[1]["running_balance_minor"] == 200_000_00

@@ -16,7 +16,9 @@ from app.models.journal_entry import JournalEntry
 from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payslip import Payslip
 from app.models.vendor import Vendor
+from app.services.bills import bill_balance
 from app.services.customer_invoice_payments import invoice_balance, invoice_receipts
+from app.services.posting import today_lagos
 
 
 @dataclass(frozen=True)
@@ -122,24 +124,37 @@ class AgingLine:
     bucket: AgingBucket
 
 
+# Bills that have posted a payable. PAID is included so that a report run
+# for an earlier date still shows what was owed before the bill was settled.
+_POSTED_BILL_STATUSES = (BillStatus.APPROVED, BillStatus.PARTIALLY_PAID, BillStatus.PAID)
+
+
 def ap_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[AgingLine]:
+    """What is still owed to vendors at `as_of`: each posted bill's net
+    payable (amount + VAT - WHT) less payments made by then, by due date.
+    Bills with nothing left to pay are left out. Mirrors ar_aging_report."""
     rows = db.execute(
-        select(Bill.id, Vendor.name, Bill.bill_number, Bill.due_date, Bill.amount_minor)
+        select(Bill, Vendor.name)
         .join(Vendor, Bill.vendor_id == Vendor.id)
-        .where(Bill.org_id == org_id, Bill.status == BillStatus.APPROVED)
+        .where(Bill.org_id == org_id, Bill.status.in_(_POSTED_BILL_STATUSES))
         .order_by(Bill.due_date)
     ).all()
-    return [
-        AgingLine(
-            entity_id=bill_id,
-            counterparty_name=vendor_name,
-            reference_number=bill_number,
-            due_date=due_date,
-            amount_minor=amount_minor,
-            bucket=bucket_for(due_date, as_of),
+    lines = []
+    for bill, vendor_name in rows:
+        _, outstanding = bill_balance(db, bill, as_of=as_of)
+        if outstanding <= 0:
+            continue
+        lines.append(
+            AgingLine(
+                entity_id=bill.id,
+                counterparty_name=vendor_name,
+                reference_number=bill.bill_number,
+                due_date=bill.due_date,
+                amount_minor=outstanding,
+                bucket=bucket_for(bill.due_date, as_of),
+            )
         )
-        for bill_id, vendor_name, bill_number, due_date, amount_minor in rows
-    ]
+    return lines
 
 
 def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[AgingLine]:
@@ -176,14 +191,14 @@ def ar_aging_report(db: Session, org_id: uuid.UUID, *, as_of: date) -> list[Agin
 
 @dataclass(frozen=True)
 class VendorStatementLine:
-    """One bill on a vendor's statement, in bill_date order, with the
-    running balance still owed to them after this bill. Since Bill has no
-    separate partial-payment records — approval posts the full amount as
-    payable, payment clears the full amount at once — "still owed" per
-    line is simply the cumulative amount_minor of every bill up to and
-    including this one that is currently APPROVED (posted, not yet paid);
-    a PAID bill contributes nothing to the running balance and a DRAFT/
-    VOID bill never posted a payable to begin with.
+    """One bill on a vendor's statement, in bill_date order. amount_minor
+    is the bill amount before VAT and WHT. outstanding_minor is what is
+    still owed on this bill as at the statement's end date (today when it
+    has none): its net payable (amount + VAT - WHT) less payments made by
+    then, so a partly paid bill shows only the remainder.
+    running_balance_minor is the sum of outstanding_minor for this line and
+    every line before it. DRAFT and VOID bills never posted a payable, so
+    they owe nothing.
     """
 
     bill_id: uuid.UUID
@@ -192,6 +207,7 @@ class VendorStatementLine:
     amount_minor: int
     status: BillStatus
     running_balance_minor: int
+    outstanding_minor: int
 
 
 def vendor_statement(
@@ -203,7 +219,7 @@ def vendor_statement(
     to_date: date | None = None,
 ) -> list[VendorStatementLine]:
     query = (
-        select(Bill.id, Bill.bill_number, Bill.bill_date, Bill.amount_minor, Bill.status)
+        select(Bill)
         .where(Bill.org_id == org_id, Bill.vendor_id == vendor_id)
         .order_by(Bill.bill_date, Bill.bill_number)
     )
@@ -212,19 +228,23 @@ def vendor_statement(
     if to_date is not None:
         query = query.where(Bill.bill_date <= to_date)
 
+    as_of = to_date if to_date is not None else today_lagos()
     lines = []
     running_balance = 0
-    for bill_id, bill_number, bill_date, amount_minor, bill_status in db.execute(query).all():
-        if bill_status == BillStatus.APPROVED:
-            running_balance += amount_minor
+    for bill in db.scalars(query).all():
+        outstanding = 0
+        if bill.status in _POSTED_BILL_STATUSES:
+            _, outstanding = bill_balance(db, bill, as_of=as_of)
+        running_balance += outstanding
         lines.append(
             VendorStatementLine(
-                bill_id=bill_id,
-                bill_number=bill_number,
-                bill_date=bill_date,
-                amount_minor=amount_minor,
-                status=bill_status,
+                bill_id=bill.id,
+                bill_number=bill.bill_number,
+                bill_date=bill.bill_date,
+                amount_minor=bill.amount_minor,
+                status=bill.status,
                 running_balance_minor=running_balance,
+                outstanding_minor=outstanding,
             )
         )
     return lines
