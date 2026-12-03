@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -87,7 +87,7 @@ def payroll_operations_report(
 
     return {
         "bank_account_id": bank_account_id,
-        "generated_at": datetime.now(timezone.utc),
+        "generated_at": datetime.now(UTC),
         "sessions_total": int(session_counts[0] or 0),
         "sessions_open": int(session_counts[1] or 0),
         "sessions_completed": int(session_counts[2] or 0),
