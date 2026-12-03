@@ -40,6 +40,7 @@ from app.schemas.company_bank_account import (
 )
 from app.schemas.payroll_match_suggestions import PayrollMatchSuggestionOut
 from app.schemas.payroll_operational_report import PayrollOperationalReportOut
+from app.schemas.payroll_operations_report import PayrollOperationsReportOut
 from app.schemas.payroll_reconciliation import (
     PayrollReconciliationSummaryOut,
     PayrollStatementAllocationCreate,
@@ -77,6 +78,7 @@ from app.services.company_bank_accounts import (
 )
 from app.services.payroll_match_suggestions import payroll_match_suggestions
 from app.services.payroll_operational_report import build_payroll_operational_report
+from app.services.payroll_operations_report import payroll_operations_report
 from app.services.payroll_reconciliation import (
     allocate_payroll_statement_line,
     payroll_reconciliation_summary,
@@ -90,6 +92,52 @@ from app.services.payroll_reconciliation_exceptions import (
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
 _MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+
+
+@router.get(
+    "/{bank_account_id}/payroll-operations-report",
+    response_model=PayrollOperationsReportOut,
+)
+def get_payroll_operations_report(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollOperationsReportOut:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    report = payroll_operations_report(db, org_id=claims.org_id, bank_account_id=bank_account.id)
+    return PayrollOperationsReportOut.model_validate(report)
+
+
+@router.get("/{bank_account_id}/payroll-operations-report/export")
+def export_payroll_operations_report(
+    bank_account_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> Response:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    report = payroll_operations_report(db, org_id=claims.org_id, bank_account_id=bank_account.id)
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["metric", "value"])
+    for key, value in report.items():
+        writer.writerow([key, value.isoformat() if hasattr(value, "isoformat") else value])
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="payroll_reconciliation.operations_report_exported",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata={"format": "csv", "bank_account_id": str(bank_account.id)},
+    )
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f"attachment; filename=payroll-operations-{bank_account.id}.csv"
+        },
+    )
 
 
 @router.get(
@@ -116,6 +164,7 @@ def get_payroll_audit_history(
                     "payroll_reconciliation.statement_line_allocated",
                     "payroll_reconciliation.exception_resolved",
                     "payroll_reconciliation.exceptions_exported",
+                    "payroll_reconciliation.operations_report_exported",
                     "bank_reconciliation.session_completed",
                 ]
             ),

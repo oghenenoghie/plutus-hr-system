@@ -232,6 +232,38 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert "payroll_reconciliation.exception_resolved" in audit_actions
     assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
 
+    audit_history = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-audit-history",
+        headers=headers,
+    )
+    assert audit_history.status_code == 200, audit_history.text
+    audit_events = audit_history.json()
+    audit_actions = {entry["action"] for entry in audit_events}
+    assert "payroll_reconciliation.statement_line_classified" in audit_actions
+    assert "payroll_reconciliation.exception_resolved" in audit_actions
+    assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
+
+    operations = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operations-report",
+        headers=headers,
+    )
+    assert operations.status_code == 200, operations.text
+    report = operations.json()
+    assert report["payroll_statement_line_count"] == 1
+    assert report["payroll_debit_minor"] == 125000
+    assert report["allocated_minor"] == 0
+    assert report["outstanding_minor"] == 125000
+    assert report["open_exception_count"] == 0
+    assert report["resolved_exception_count"] == 1
+    assert report["resolved_exception_amount_minor"] == 125000
+
+    operations_export = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operations-report/export",
+        headers=headers,
+    )
+    assert operations_export.status_code == 200, operations_export.text
+    assert "outstanding_minor,125000" in operations_export.text
+
 
 def test_payroll_operational_report_is_date_scoped_and_exports_csv() -> None:
     org_id = create_org()
