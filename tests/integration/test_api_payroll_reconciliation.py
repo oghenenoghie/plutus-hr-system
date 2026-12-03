@@ -264,6 +264,56 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert operations_export.status_code == 200, operations_export.text
     assert "outstanding_minor,125000" in operations_export.text
 
+    report = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",
+        headers=headers,
+        params={"start_date": "2026-12-02", "end_date": "2026-12-02"},
+    )
+    assert report.status_code == 200, report.text
+    assert report.json()["total_count"] == 1
+    assert report.json()["resolved_count"] == 1
+    assert report.json()["open_exposure_minor"] == 0
+    assert report.json()["payroll_statement_line_count"] == 1
+    assert report.json()["unmatched_statement_line_count"] == 1
+    assert report.json()["unallocated_minor"] == 125000
+    assert report.json()["partial_settlement_count"] == 0
+    assert report.json()["overallocated_exception_count"] == 0
+
+    # The range is on the statement line's date, so a window after it is empty.
+    later = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",
+        headers=headers,
+        params={"start_date": "2026-12-03", "end_date": "2026-12-31"},
+    )
+    assert later.status_code == 200, later.text
+    assert later.json()["total_count"] == 0
+    assert later.json()["payroll_statement_line_count"] == 0
+    assert later.json()["unallocated_minor"] == 0
+
+    invalid_range = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",
+        headers=headers,
+        params={"start_date": "2026-12-03", "end_date": "2026-12-02"},
+    )
+    assert invalid_range.status_code == 422
+
+    exported = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/export",
+        headers=headers,
+        params={"start_date": "2026-12-02", "end_date": "2026-12-02"},
+    )
+    assert exported.status_code == 200, exported.text
+    assert "exception_id" in exported.text
+    assert str(exception["id"]) in exported.text
+
+    exported_later = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/export",
+        headers=headers,
+        params={"start_date": "2026-12-03", "end_date": "2026-12-31"},
+    )
+    assert exported_later.status_code == 200, exported_later.text
+    assert str(exception["id"]) not in exported_later.text
+
 
 def test_payroll_operational_report_is_date_scoped_and_exports_csv() -> None:
     org_id = create_org()

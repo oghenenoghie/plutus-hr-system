@@ -1,7 +1,7 @@
 """Payroll reconciliation exception detection and resolution services."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.models.pay_run import PayRun, PayRunStatus
 from app.models.payroll_reconciliation_exception import PayrollReconciliationException
 from app.models.payroll_statement_allocation import PayrollStatementAllocation
 from app.models.payslip import Payslip
+from app.services.payroll_reconciliation import payroll_reconciliation_summary
 
 
 def refresh_payroll_reconciliation_exceptions(
@@ -179,3 +180,89 @@ def resolve_payroll_reconciliation_exception(
     exception.resolved_at = datetime.now(UTC)
     db.flush()
     return exception
+
+
+def summarize_payroll_reconciliation_exceptions(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    bank_account_id: uuid.UUID,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> dict[str, object]:
+    exceptions_query = (
+        select(PayrollReconciliationException)
+        .join(
+            BankStatementLine,
+            BankStatementLine.id == PayrollReconciliationException.statement_line_id,
+        )
+        .where(
+            PayrollReconciliationException.org_id == org_id,
+            PayrollReconciliationException.bank_account_id == bank_account_id,
+        )
+    )
+    if start_date is not None:
+        exceptions_query = exceptions_query.where(BankStatementLine.statement_date >= start_date)
+    if end_date is not None:
+        exceptions_query = exceptions_query.where(BankStatementLine.statement_date <= end_date)
+    exceptions = list(
+        db.scalars(
+            exceptions_query.order_by(
+                PayrollReconciliationException.status,
+                PayrollReconciliationException.created_at.desc(),
+            )
+        )
+    )
+    open_items = [item for item in exceptions if item.status == "open"]
+    resolved_items = [item for item in exceptions if item.status == "resolved"]
+    type_counts: dict[str, int] = {}
+    for item in exceptions:
+        type_counts[item.exception_type] = type_counts.get(item.exception_type, 0) + 1
+    reconciliation = payroll_reconciliation_summary(
+        db, org_id=org_id, bank_account_id=bank_account_id
+    )
+    reconciliation_lines = [
+        line
+        for line in reconciliation["lines"]
+        if (start_date is None or line["statement_date"] >= start_date)
+        and (end_date is None or line["statement_date"] <= end_date)
+    ]
+    statement_lines = list(
+        db.scalars(
+            select(BankStatementLine).where(
+                BankStatementLine.org_id == org_id,
+                BankStatementLine.bank_account_id == bank_account_id,
+                BankStatementLine.is_payroll.is_(True),
+                BankStatementLine.amount_minor < 0,
+            )
+        )
+    )
+    statement_lines = [
+        line
+        for line in statement_lines
+        if (start_date is None or line.statement_date >= start_date)
+        and (end_date is None or line.statement_date <= end_date)
+    ]
+    partial_count = sum(
+        1
+        for line in reconciliation_lines
+        if line["allocated_minor"] > 0 and line["unallocated_minor"] > 0
+    )
+    allocation_count = sum(len(line["allocations"]) for line in reconciliation_lines)
+    return {
+        "total_count": len(exceptions),
+        "open_count": len(open_items),
+        "resolved_count": len(resolved_items),
+        "open_exposure_minor": sum(item.amount_minor for item in open_items),
+        "resolved_amount_minor": sum(item.amount_minor for item in resolved_items),
+        "exception_type_counts": type_counts,
+        "payroll_statement_line_count": len(reconciliation_lines),
+        "unmatched_statement_line_count": sum(
+            1 for line in statement_lines if line.matched_ledger_entry_id is None
+        ),
+        "allocation_count": allocation_count,
+        "allocated_minor": sum(line["allocated_minor"] for line in reconciliation_lines),
+        "unallocated_minor": sum(line["unallocated_minor"] for line in reconciliation_lines),
+        "partial_settlement_count": partial_count,
+        "overallocated_exception_count": type_counts.get("overallocated_statement_balance", 0),
+    }
