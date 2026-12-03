@@ -2,6 +2,7 @@ import csv
 import io
 import uuid
 from datetime import date
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import select
@@ -929,6 +930,7 @@ def export_payroll_operational_report(
         start_date=start_date,
         end_date=end_date,
     )
+    report_lines = cast(list[dict[str, Any]], report["lines"])
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(
@@ -943,7 +945,7 @@ def export_payroll_operational_report(
             "open_exception_count",
         ]
     )
-    for line in report["lines"]:
+    for line in report_lines:
         description = str(line["description"] or "")
         if description[:1] in ("=", "+", "-", "@", "\t", "\r"):
             description = "'" + description
@@ -969,7 +971,7 @@ def export_payroll_operational_report(
         entity_id=bank_account.id,
         metadata={
             "format": "csv",
-            "row_count": len(report["lines"]),
+            "row_count": len(report_lines),
             "bank_account_id": str(bank_account.id),
             "start_date": start_date.isoformat(),
             "end_date": end_date.isoformat(),
