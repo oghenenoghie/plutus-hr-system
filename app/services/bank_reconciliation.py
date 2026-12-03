@@ -93,9 +93,7 @@ def _validate_allocation_candidates(
             )
         )
         if legacy_match is not None:
-            raise ValueError(
-                "a selected ledger entry is already matched to another statement line"
-            )
+            raise ValueError("a selected ledger entry is already matched to another statement line")
         amount = entry.debit_minor - entry.credit_minor
         if amount == 0 or (amount > 0) != (line.amount_minor > 0):
             raise ValueError(
@@ -178,9 +176,9 @@ def reconciliation_summary(
         db.scalars(
             select(BankStatementAllocation).where(
                 BankStatementAllocation.org_id == bank_account.org_id,
-                BankStatementAllocation.statement_line_id.in_(
-                    [line.id for line in statement_lines]
-                ) if statement_lines else BankStatementAllocation.statement_line_id.is_(None),
+                BankStatementAllocation.statement_line_id.in_([line.id for line in statement_lines])
+                if statement_lines
+                else BankStatementAllocation.statement_line_id.is_(None),
             )
         )
     )
@@ -200,9 +198,7 @@ def reconciliation_summary(
         )
     )
     ledger_balance_minor = sum(entry.debit_minor - entry.credit_minor for entry in ledger_entries)
-    matched_entry_ids = {
-        allocation.ledger_entry_id for allocation in allocations
-    } | {
+    matched_entry_ids = {allocation.ledger_entry_id for allocation in allocations} | {
         line.matched_ledger_entry_id
         for line in statement_lines
         if line.matched_ledger_entry_id is not None
