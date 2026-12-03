@@ -37,14 +37,17 @@ def payroll_operations_report(
         )
     ).all()
     line_count = len(payroll_lines)
-    debit_minor = db.scalar(
-        select(func.coalesce(func.sum(-BankStatementLine.amount_minor), 0)).where(
-            BankStatementLine.org_id == org_id,
-            BankStatementLine.bank_account_id == bank_account_id,
-            BankStatementLine.is_payroll.is_(True),
-            BankStatementLine.amount_minor < 0,
+    debit_minor = (
+        db.scalar(
+            select(func.coalesce(func.sum(-BankStatementLine.amount_minor), 0)).where(
+                BankStatementLine.org_id == org_id,
+                BankStatementLine.bank_account_id == bank_account_id,
+                BankStatementLine.is_payroll.is_(True),
+                BankStatementLine.amount_minor < 0,
+            )
         )
-    ) or 0
+        or 0
+    )
     allocated_minor = (
         db.scalar(
             select(func.coalesce(func.sum(PayrollStatementAllocation.allocated_minor), 0))
