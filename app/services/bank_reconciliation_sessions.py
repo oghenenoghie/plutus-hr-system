@@ -154,7 +154,9 @@ def complete_reconciliation_session(
                     PayrollStatementAllocation.statement_line_id.in_(payroll_line_ids),
                 )
                 .group_by(PayrollStatementAllocation.statement_line_id)
-            ).tuples().all()
+            )
+            .tuples()
+            .all()
         )
     unmatched = [
         line
