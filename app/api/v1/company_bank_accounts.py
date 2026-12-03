@@ -1,6 +1,8 @@
 import csv
 import io
 import uuid
+from datetime import date
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import select
@@ -38,6 +40,7 @@ from app.schemas.company_bank_account import (
 )
 from app.schemas.payroll_match_suggestions import PayrollMatchSuggestionOut
 from app.schemas.payroll_operations_report import PayrollOperationsReportOut
+from app.schemas.payroll_operational_report import PayrollOperationalReportOut
 from app.schemas.payroll_reconciliation import (
     PayrollReconciliationSummaryOut,
     PayrollStatementAllocationCreate,
@@ -75,6 +78,7 @@ from app.services.company_bank_accounts import (
 )
 from app.services.payroll_match_suggestions import payroll_match_suggestions
 from app.services.payroll_operations_report import payroll_operations_report
+from app.services.payroll_operational_report import build_payroll_operational_report
 from app.services.payroll_reconciliation import (
     allocate_payroll_statement_line,
     payroll_reconciliation_summary,
@@ -86,6 +90,8 @@ from app.services.payroll_reconciliation_exceptions import (
 )
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
+
+_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
 
 
 @router.get(
@@ -171,8 +177,6 @@ def get_payroll_audit_history(
         .limit(bounded_limit)
     )
     return list(db.scalars(query))
-
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
 
 
 def _get_bank_account_or_404(db: Session, bank_account_id: uuid.UUID) -> CompanyBankAccount:
@@ -570,7 +574,10 @@ def complete_reconciliation(
         action="bank_reconciliation.session_completed",
         entity_type="bank_reconciliation_session",
         entity_id=session.id,
-        metadata={"bank_account_id": str(bank_account.id), "closing_balance_minor": session.closing_balance_minor},
+        metadata={
+            "bank_account_id": str(bank_account.id),
+            "closing_balance_minor": session.closing_balance_minor,
+        },
     )
     return session
 
@@ -805,7 +812,11 @@ def export_payroll_exceptions(
         action="payroll_reconciliation.exceptions_exported",
         entity_type="company_bank_account",
         entity_id=bank_account.id,
-        metadata={"format": "csv", "row_count": len(exceptions), "bank_account_id": str(bank_account.id)},
+        metadata={
+            "format": "csv",
+            "row_count": len(exceptions),
+            "bank_account_id": str(bank_account.id),
+        },
     )
     return Response(
         content=output.getvalue(),
@@ -922,3 +933,109 @@ def classify_payroll_statement_line(
         metadata={"bank_account_id": str(bank_account.id), "amount_minor": line.amount_minor},
     )
     return line
+
+
+@router.get(
+    "/{bank_account_id}/payroll-operational-report",
+    response_model=PayrollOperationalReportOut,
+)
+def get_payroll_operational_report(
+    bank_account_id: uuid.UUID,
+    start_date: date,
+    end_date: date,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> PayrollOperationalReportOut:
+    if start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="start_date must be on or before end_date",
+        )
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    report = build_payroll_operational_report(
+        db,
+        org_id=claims.org_id,
+        bank_account_id=bank_account.id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return PayrollOperationalReportOut.model_validate(report)
+
+
+@router.get("/{bank_account_id}/payroll-operational-report/export")
+def export_payroll_operational_report(
+    bank_account_id: uuid.UUID,
+    start_date: date,
+    end_date: date,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> Response:
+    if start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="start_date must be on or before end_date",
+        )
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    report = build_payroll_operational_report(
+        db,
+        org_id=claims.org_id,
+        bank_account_id=bank_account.id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    report_lines = cast(list[dict[str, Any]], report["lines"])
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "statement_line_id",
+            "statement_date",
+            "description",
+            "statement_amount_minor",
+            "allocated_minor",
+            "unallocated_minor",
+            "settlement_status",
+            "open_exception_count",
+        ]
+    )
+    for line in report_lines:
+        description = str(line["description"] or "")
+        if description[:1] in ("=", "+", "-", "@", "\t", "\r"):
+            description = "'" + description
+        writer.writerow(
+            [
+                str(line["statement_line_id"]),
+                line["statement_date"].isoformat(),
+                description,
+                line["statement_amount_minor"],
+                line["allocated_minor"],
+                line["unallocated_minor"],
+                line["settlement_status"],
+                line["open_exception_count"],
+            ]
+        )
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="payroll_reconciliation.operational_report_exported",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata={
+            "format": "csv",
+            "row_count": len(report_lines),
+            "bank_account_id": str(bank_account.id),
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+    )
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=payroll-operational-report-{bank_account.id}.csv"
+            )
+        },
+    )
