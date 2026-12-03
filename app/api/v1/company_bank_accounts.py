@@ -125,7 +125,6 @@ def get_payroll_audit_history(
     return list(db.scalars(query))
 
 
-
 def _get_bank_account_or_404(db: Session, bank_account_id: uuid.UUID) -> CompanyBankAccount:
     bank_account = db.get(CompanyBankAccount, bank_account_id)
     if bank_account is None:
@@ -521,7 +520,10 @@ def complete_reconciliation(
         action="bank_reconciliation.session_completed",
         entity_type="bank_reconciliation_session",
         entity_id=session.id,
-        metadata={"bank_account_id": str(bank_account.id), "closing_balance_minor": session.closing_balance_minor},
+        metadata={
+            "bank_account_id": str(bank_account.id),
+            "closing_balance_minor": session.closing_balance_minor,
+        },
     )
     return session
 
@@ -756,7 +758,11 @@ def export_payroll_exceptions(
         action="payroll_reconciliation.exceptions_exported",
         entity_type="company_bank_account",
         entity_id=bank_account.id,
-        metadata={"format": "csv", "row_count": len(exceptions), "bank_account_id": str(bank_account.id)},
+        metadata={
+            "format": "csv",
+            "row_count": len(exceptions),
+            "bank_account_id": str(bank_account.id),
+        },
     )
     return Response(
         content=output.getvalue(),
@@ -925,25 +931,34 @@ def export_payroll_operational_report(
     )
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow([
-        "statement_line_id", "statement_date", "description",
-        "statement_amount_minor", "allocated_minor", "unallocated_minor",
-        "settlement_status", "open_exception_count",
-    ])
+    writer.writerow(
+        [
+            "statement_line_id",
+            "statement_date",
+            "description",
+            "statement_amount_minor",
+            "allocated_minor",
+            "unallocated_minor",
+            "settlement_status",
+            "open_exception_count",
+        ]
+    )
     for line in report["lines"]:
         description = str(line["description"] or "")
         if description[:1] in ("=", "+", "-", "@", "\t", "\r"):
             description = "'" + description
-        writer.writerow([
-            str(line["statement_line_id"]),
-            line["statement_date"].isoformat(),
-            description,
-            line["statement_amount_minor"],
-            line["allocated_minor"],
-            line["unallocated_minor"],
-            line["settlement_status"],
-            line["open_exception_count"],
-        ])
+        writer.writerow(
+            [
+                str(line["statement_line_id"]),
+                line["statement_date"].isoformat(),
+                description,
+                line["statement_amount_minor"],
+                line["allocated_minor"],
+                line["unallocated_minor"],
+                line["settlement_status"],
+                line["open_exception_count"],
+            ]
+        )
     record_audit_event(
         db,
         org_id=claims.org_id,
