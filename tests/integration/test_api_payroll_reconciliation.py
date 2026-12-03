@@ -230,11 +230,7 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     audit_actions = {entry["action"] for entry in audit_events}
     assert "payroll_reconciliation.statement_line_classified" in audit_actions
     assert "payroll_reconciliation.exception_resolved" in audit_actions
-    assert all(
-        entry["event_metadata"]["bank_account_id"] == bank_id
-        for entry in audit_events
-    )
-
+    assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
 
 
 def test_payroll_operational_report_is_date_scoped_and_exports_csv() -> None:
