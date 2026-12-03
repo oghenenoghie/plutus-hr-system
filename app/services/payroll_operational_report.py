@@ -1,7 +1,7 @@
 """Read-only payroll reconciliation operations reporting."""
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -54,20 +54,22 @@ def build_payroll_operational_report(
             allocated_by_line.get(allocation.statement_line_id, 0) + allocation.allocated_minor
         )
 
-    exceptions = (
+    line_exceptions = (
         list(
             db.scalars(
                 select(PayrollReconciliationException).where(
                     PayrollReconciliationException.org_id == org_id,
                     PayrollReconciliationException.bank_account_id == bank_account_id,
                     PayrollReconciliationException.statement_line_id.in_(line_ids),
-                    PayrollReconciliationException.status == "open",
+                    PayrollReconciliationException.status.in_(("open", "resolved")),
                 )
             )
         )
         if line_ids
         else []
     )
+    exceptions = [item for item in line_exceptions if item.status == "open"]
+    resolved_exceptions = [item for item in line_exceptions if item.status == "resolved"]
     exceptions_by_line: dict[uuid.UUID, int] = {}
     for exception in exceptions:
         exceptions_by_line[exception.statement_line_id] = (
@@ -122,6 +124,7 @@ def build_payroll_operational_report(
     completed_sessions = sum(1 for item in sessions if item.status == "completed")
     return {
         "bank_account_id": bank_account_id,
+        "generated_at": datetime.now(UTC),
         "start_date": start_date,
         "end_date": end_date,
         "statement_line_count": len(lines),
@@ -133,6 +136,8 @@ def build_payroll_operational_report(
         "unallocated_minor": unallocated_total,
         "open_exception_count": len(exceptions),
         "open_exception_amount_minor": sum(item.amount_minor for item in exceptions),
+        "resolved_exception_count": len(resolved_exceptions),
+        "resolved_exception_amount_minor": sum(item.amount_minor for item in resolved_exceptions),
         "open_session_count": open_sessions,
         "completed_session_count": completed_sessions,
         "lines": output_lines,
