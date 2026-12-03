@@ -85,7 +85,7 @@ def _validate_allocation_candidates(
         )
         if allocated_entry_id is not None:
             raise ValueError(
-                "a selected ledger entry is already allocated to another statement line"
+                "a selected ledger entry is already matched to another statement line"
             )
         legacy_match = db.scalar(
             select(BankStatementLine.id).where(
@@ -104,7 +104,7 @@ def _validate_allocation_candidates(
     allocated_total = sum(amount for _, amount in candidates)
     if allocated_total != line.amount_minor:
         raise ValueError(
-            f"allocation total {allocated_total} does not equal statement amount {line.amount_minor}"
+            f"amount mismatch: allocation total {allocated_total} does not equal statement amount {line.amount_minor}"
         )
     return candidates
 

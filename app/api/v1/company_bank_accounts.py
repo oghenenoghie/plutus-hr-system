@@ -224,7 +224,7 @@ def split_match(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="a selected ledger entry is already allocated to another statement line",
+            detail="a selected ledger entry is already matched to another statement line",
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
