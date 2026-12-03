@@ -1,8 +1,10 @@
 import csv
 import io
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.bank_statement_allocation import BankStatementAllocation
 from app.models.company_bank_account import CompanyBankAccount
 from app.services.bank_reconciliation import list_statement_lines, reconciliation_summary
 
@@ -10,6 +12,24 @@ from app.services.bank_reconciliation import list_statement_lines, reconciliatio
 def build_reconciliation_csv(db: Session, bank_account: CompanyBankAccount) -> str:
     summary = reconciliation_summary(db, bank_account)
     lines = list_statement_lines(db, bank_account)
+    allocations = (
+        list(
+            db.scalars(
+                select(BankStatementAllocation).where(
+                    BankStatementAllocation.org_id == bank_account.org_id,
+                    BankStatementAllocation.statement_line_id.in_([line.id for line in lines]),
+                )
+            )
+        )
+        if lines
+        else []
+    )
+    allocations_by_line: dict[str, list[str]] = {}
+    for allocation in allocations:
+        allocations_by_line.setdefault(str(allocation.statement_line_id), []).append(
+            str(allocation.ledger_entry_id)
+        )
+    unmatched_ids = {line.id for line in summary.unmatched_statement_lines}
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(["Bank Reconciliation Report"])
@@ -27,17 +47,20 @@ def build_reconciliation_csv(db: Session, bank_account: CompanyBankAccount) -> s
             "Description",
             "Amount (minor units)",
             "Status",
-            "Matched Ledger Entry ID",
+            "Matched Ledger Entry IDs",
         ]
     )
     for line in lines:
+        ledger_ids = allocations_by_line.get(str(line.id), [])
+        if not ledger_ids and line.matched_ledger_entry_id:
+            ledger_ids = [str(line.matched_ledger_entry_id)]
         writer.writerow(
             [
                 line.statement_date.isoformat(),
                 line.description,
                 line.amount_minor,
-                "Matched" if line.matched_ledger_entry_id else "Unmatched",
-                str(line.matched_ledger_entry_id or ""),
+                "Unmatched" if line.id in unmatched_ids else "Matched",
+                ";".join(ledger_ids),
             ]
         )
     writer.writerow([])

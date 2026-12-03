@@ -16,6 +16,7 @@ from app.models.asset_category import AssetCategory
 from app.models.attendance_record import AttendanceRecord
 from app.models.audit_log import AuditLog
 from app.models.bank_account import BankAccount
+from app.models.bank_statement_allocation import BankStatementAllocation
 from app.models.bank_statement_line import BankStatementLine
 from app.models.base import Base
 from app.models.benefit import (
@@ -169,6 +170,7 @@ __all__ = [
     "AttendanceRecord",
     "AuditLog",
     "BankAccount",
+    "BankStatementAllocation",
     "BankStatementLine",
     "Base",
     "Benefit",

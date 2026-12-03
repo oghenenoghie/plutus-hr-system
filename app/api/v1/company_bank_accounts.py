@@ -15,6 +15,7 @@ from app.schemas.company_bank_account import (
     BankStatementLineCreate,
     BankStatementLineMatch,
     BankStatementLineOut,
+    BankStatementSplitMatch,
     CompanyBankAccountCreate,
     CompanyBankAccountOut,
     ReconciliationSummaryOut,
@@ -25,6 +26,7 @@ from app.services.bank_reconciliation import (
     list_statement_lines,
     match_line,
     reconciliation_summary,
+    split_match_line,
     unmatch_line,
 )
 from app.services.bank_reconciliation_report import build_reconciliation_csv
@@ -193,6 +195,51 @@ def match(
         entity_type="bank_statement_line",
         entity_id=matched.id,
         metadata={"ledger_entry_id": str(body.ledger_entry_id)},
+    )
+    return matched
+
+
+@router.post(
+    "/{bank_account_id}/statement-lines/{line_id}/split-match",
+    response_model=BankStatementLineOut,
+)
+def split_match(
+    bank_account_id: uuid.UUID,
+    line_id: uuid.UUID,
+    body: BankStatementSplitMatch,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> BankStatementLine:
+    bank_account = _get_bank_account_or_404(db, bank_account_id)
+    line = _get_statement_line_or_404(db, bank_account, line_id)
+    try:
+        matched = split_match_line(
+            db,
+            line,
+            bank_account,
+            ledger_entry_ids=body.ledger_entry_ids,
+            matched_by=claims.account_id,
+        )
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="a selected ledger entry is already matched to another statement line",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="bank_reconciliation.statement_line_split_matched",
+        entity_type="bank_statement_line",
+        entity_id=matched.id,
+        metadata={
+            "ledger_entry_ids": [str(entry_id) for entry_id in body.ledger_entry_ids],
+            "statement_amount_minor": matched.amount_minor,
+        },
     )
     return matched
 
