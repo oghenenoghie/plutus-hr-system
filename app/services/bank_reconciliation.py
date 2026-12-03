@@ -84,9 +84,7 @@ def _validate_allocation_candidates(
             )
         )
         if allocated_entry_id is not None:
-            raise ValueError(
-                "a selected ledger entry is already matched to another statement line"
-            )
+            raise ValueError("a selected ledger entry is already matched to another statement line")
         legacy_match = db.scalar(
             select(BankStatementLine.id).where(
                 BankStatementLine.matched_ledger_entry_id == entry_id
