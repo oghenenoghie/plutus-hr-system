@@ -233,7 +233,6 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
 
 
-
 def test_payroll_operational_report_is_date_scoped_and_exports_csv() -> None:
     org_id = create_org()
     email = "payroll-operational-report@example.com"
