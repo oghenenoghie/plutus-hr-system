@@ -422,77 +422,83 @@ def test_invoice_payment_rejects_non_asset_or_unknown_account() -> None:
     assert rejected.status_code == 400, rejected.text
 
 
-def test_invoice_accepts_partial_receipts_and_reverses_one_receipt() -> None:
-    headers, customer_id = _setup("invoice-partial-receipts@example.com")
-    invoice = _create_invoice(headers, customer_id, "INV-PARTIAL-1")
+def test_invoice_accepts_multiple_partial_payments_and_exposes_balance() -> None:
+    headers, customer_id = _setup("invoice-partial-payments@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-PARTIAL-1")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["amount_paid_minor"] == 0
+    assert sent.json()["balance_due_minor"] == 800_000_00
+
+    first = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 300_000_00},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "sent"
+    assert first.json()["amount_paid_minor"] == 300_000_00
+    assert first.json()["balance_due_minor"] == 500_000_00
+    assert first.json()["paid_at"] is None
+
+    second = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
+        headers=headers,
+        json={"amount_minor": 500_000_00},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["status"] == "paid"
+    assert second.json()["amount_paid_minor"] == 800_000_00
+    assert second.json()["balance_due_minor"] == 0
+    assert second.json()["paid_at"] is not None
+
+    listed = client.get("/api/v1/invoices", headers=headers)
+    assert listed.status_code == 200, listed.text
+    matching = next(row for row in listed.json() if row["id"] == invoice["id"])
+    assert matching["amount_paid_minor"] == 800_000_00
+    assert matching["balance_due_minor"] == 0
+
+
+def test_invoice_partial_payment_cannot_exceed_remaining_balance() -> None:
+    headers, customer_id = _setup("invoice-partial-overpay@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-PARTIAL-2")
     sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
     assert sent.status_code == 200, sent.text
 
     first = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments",
+        f"/api/v1/invoices/{invoice['id']}/pay",
         headers=headers,
-        json={"amount_minor": 200_000_00, "cash_account_code": "cash"},
+        json={"amount_minor": 300_000_00},
     )
-    assert first.status_code == 201, first.text
-    assert first.json()["amount_received_minor"] == 200_000_00
-    assert first.json()["balance_due_minor"] == 600_000_00
-    assert first.json()["invoice_status"] == "sent"
+    assert first.status_code == 200, first.text
 
-    second = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments",
+    rejected = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
         headers=headers,
-        json={"amount_minor": 600_000_00, "cash_account_code": "cash"},
+        json={"amount_minor": 500_000_01},
     )
-    assert second.status_code == 201, second.text
-    assert second.json()["balance_due_minor"] == 0
-    assert second.json()["invoice_status"] == "paid"
-
-    history = client.get(f"/api/v1/invoices/{invoice['id']}/payments", headers=headers)
-    assert history.status_code == 200, history.text
-    assert len(history.json()["payments"]) == 2
-
-    reversed_receipt = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments/{first.json()['payment_id']}/reverse",
-        headers=headers,
-        json={"reason": "Customer receipt was duplicated"},
-    )
-    assert reversed_receipt.status_code == 200, reversed_receipt.text
-    assert reversed_receipt.json()["amount_received_minor"] == 600_000_00
-    assert reversed_receipt.json()["balance_due_minor"] == 200_000_00
-    assert reversed_receipt.json()["invoice_status"] == "sent"
-
-    trial_balance = client.get("/api/v1/general-ledger/trial-balance", headers=headers)
-    by_account = {line["account"]: line for line in trial_balance.json()}
-    assert by_account["accounts_receivable"]["balance_minor"] == 200_000_00
+    assert rejected.status_code == 400, rejected.text
+    current = client.get(f"/api/v1/invoices/{invoice['id']}", headers=headers)
+    assert current.status_code == 200, current.text
+    assert current.json()["amount_paid_minor"] == 300_000_00
+    assert current.json()["balance_due_minor"] == 500_000_00
 
 
-def test_invoice_receipt_rejects_overpayment_and_duplicate_reversal() -> None:
-    headers, customer_id = _setup("invoice-partial-receipts-guard@example.com")
-    invoice = _create_invoice(headers, customer_id, "INV-PARTIAL-2")
-    client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
-    overpayment = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments",
-        headers=headers,
-        json={"amount_minor": 800_000_01},
-    )
-    assert overpayment.status_code == 400
-
-    receipt = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments",
+def test_invoice_with_partial_receipt_cannot_be_voided() -> None:
+    headers, customer_id = _setup("invoice-partial-void@example.com")
+    invoice = _create_invoice(headers, customer_id, invoice_number="INV-PARTIAL-VOID")
+    sent = client.post(f"/api/v1/invoices/{invoice['id']}/send", headers=headers)
+    assert sent.status_code == 200, sent.text
+    paid = client.post(
+        f"/api/v1/invoices/{invoice['id']}/pay",
         headers=headers,
         json={"amount_minor": 100_000_00},
     )
-    assert receipt.status_code == 201, receipt.text
-    body = {"reason": "Incorrect receipt entry"}
-    first = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments/{receipt.json()['payment_id']}/reverse",
-        headers=headers,
-        json=body,
-    )
-    assert first.status_code == 200, first.text
-    second = client.post(
-        f"/api/v1/invoices/{invoice['id']}/payments/{receipt.json()['payment_id']}/reverse",
-        headers=headers,
-        json=body,
-    )
-    assert second.status_code == 400
+    assert paid.status_code == 200, paid.text
+
+    rejected = client.post(f"/api/v1/invoices/{invoice['id']}/void", headers=headers)
+    assert rejected.status_code == 400, rejected.text
+    current = client.get(f"/api/v1/invoices/{invoice['id']}", headers=headers)
+    assert current.status_code == 200, current.text
+    assert current.json()["status"] == "sent"
+    assert current.json()["amount_paid_minor"] == 100_000_00

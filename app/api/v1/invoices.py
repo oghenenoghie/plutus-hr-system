@@ -32,6 +32,7 @@ from app.services.customer_invoice_payments import (
 from app.services.document_email import email_invoice_pdf
 from app.services.invoice_pdf import render_invoice_pdf
 from app.services.invoices import (
+    invoice_payment_totals,
     next_invoice_number,
     record_invoice_payment,
     register_invoice,
@@ -43,6 +44,11 @@ from app.services.vat_options import vat_options
 router = APIRouter(prefix="/invoices", tags=["accounting"])
 
 _MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
+
+
+def _invoice_response(db: Session, invoice: Invoice) -> InvoiceOut:
+    response = InvoiceOut.model_validate(invoice)
+    return response.model_copy(update=invoice_payment_totals(db, invoice))
 
 
 def _get_invoice_or_404(db: Session, invoice_id: uuid.UUID) -> Invoice:
@@ -68,7 +74,7 @@ def create_invoice(
     body: InvoiceCreate,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     try:
         invoice = register_invoice(db, org_id=claims.org_id, **body.model_dump())
     except IntegrityError as exc:
@@ -94,7 +100,7 @@ def create_invoice(
             "vat_rate_ppm": invoice.vat_rate_ppm,
         },
     )
-    return invoice
+    return _invoice_response(db, invoice)
 
 
 @router.get("/next-number", response_model=NextInvoiceNumberOut)
@@ -116,8 +122,9 @@ def get_vat_options(
 @router.get("", response_model=list[InvoiceOut])
 def list_invoices(
     db: Session = Depends(get_tenant_db), _claims: TokenClaims = Depends(_MANAGE)
-) -> list[Invoice]:
-    return list(db.scalars(select(Invoice).order_by(Invoice.issue_date.desc())))
+) -> list[InvoiceOut]:
+    invoices = list(db.scalars(select(Invoice).order_by(Invoice.issue_date.desc())))
+    return [_invoice_response(db, invoice) for invoice in invoices]
 
 
 @router.get("/{invoice_id}", response_model=InvoiceOut)
@@ -125,8 +132,8 @@ def get_invoice(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     _claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
-    return _get_invoice_or_404(db, invoice_id)
+) -> InvoiceOut:
+    return _invoice_response(db, _get_invoice_or_404(db, invoice_id))
 
 
 @router.post("/{invoice_id}/send", response_model=InvoiceOut)
@@ -134,7 +141,7 @@ def send(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         sent = send_invoice(db, invoice, actor_account_id=claims.account_id)
@@ -149,7 +156,7 @@ def send(
         entity_type="invoice",
         entity_id=sent.id,
     )
-    return sent
+    return _invoice_response(db, sent)
 
 
 @router.post("/{invoice_id}/pay", response_model=InvoiceOut)
@@ -158,17 +165,21 @@ def pay(
     body: InvoicePaymentRequest | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     invoice = _get_invoice_or_404(db, invoice_id)
+    paid_before = invoice_payment_totals(db, invoice)["amount_paid_minor"]
     try:
         paid = record_invoice_payment(
             db,
             invoice,
             cash_account_code=body.cash_account_code if body is not None else "cash",
+            amount_minor=body.amount_minor if body is not None else None,
             actor_account_id=claims.account_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    payment_totals = invoice_payment_totals(db, paid)
+    payment_amount_minor = payment_totals["amount_paid_minor"] - paid_before
     record_audit_event(
         db,
         org_id=claims.org_id,
@@ -178,11 +189,13 @@ def pay(
         entity_type="invoice",
         entity_id=paid.id,
         metadata={
-            "amount_minor": paid.amount_minor,
+            "amount_minor": payment_amount_minor,
+            "amount_paid_minor": payment_totals["amount_paid_minor"],
+            "balance_due_minor": payment_totals["balance_due_minor"],
             "cash_account_code": body.cash_account_code if body is not None else "cash",
         },
     )
-    return paid
+    return _invoice_response(db, paid)
 
 
 @router.post("/{invoice_id}/void", response_model=InvoiceOut)
@@ -190,7 +203,7 @@ def void(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
-) -> Invoice:
+) -> InvoiceOut:
     invoice = _get_invoice_or_404(db, invoice_id)
     try:
         voided = void_invoice(db, invoice, actor_account_id=claims.account_id)
@@ -205,7 +218,7 @@ def void(
         entity_type="invoice",
         entity_id=voided.id,
     )
-    return voided
+    return _invoice_response(db, voided)
 
 
 @router.get("/{invoice_id}/pdf")
