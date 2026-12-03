@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
@@ -16,7 +16,7 @@ from app.models.ledger import LedgerEntry
 from app.services.accounting_categories import validate_category_for_document
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
-from app.services.posting import post_journal, reverse_journal, today_lagos
+from app.services.posting import lagos_date, post_journal, reverse_journal, today_lagos
 from app.services.posting_account_mappings import resolve_default_posting_code
 
 
@@ -233,6 +233,34 @@ def pay_bill(
     db.add(bill)
     db.flush()
     return bill
+
+
+def bill_balance(db: Session, bill: Bill, *, as_of: date | None = None) -> tuple[int, int]:
+    """(paid_minor, outstanding_minor) on a bill as at `as_of`, or now when
+    as_of is None. Paid is every payment dated on or before as_of less every
+    reversal dated on or before as_of (a reversal row repeats the amount of
+    the payment it cancels). Outstanding is what is still owed on the net
+    payable: amount + VAT - WHT.
+
+    Bills paid before bill_payments existed have paid_minor set by that
+    migration but no payment rows. That remainder is counted as paid on the
+    date in bill.paid_at, so those bills don't reappear as owed."""
+    signed_amount = case(
+        (BillPayment.reversal_of_id.is_(None), BillPayment.amount_minor),
+        else_=-BillPayment.amount_minor,
+    )
+    recorded = select(func.coalesce(func.sum(signed_amount), 0)).where(
+        BillPayment.org_id == bill.org_id, BillPayment.bill_id == bill.id
+    )
+    recorded_total = int(db.scalar(recorded) or 0)
+    legacy_paid = max(0, bill.paid_minor - recorded_total)
+    if as_of is None:
+        paid = recorded_total + legacy_paid
+    else:
+        paid = int(db.scalar(recorded.where(BillPayment.payment_date <= as_of)) or 0)
+        if legacy_paid and (bill.paid_at is None or lagos_date(bill.paid_at) <= as_of):
+            paid += legacy_paid
+    return paid, max(0, bill.net_payable_minor - paid)
 
 
 def reverse_bill_payment(
