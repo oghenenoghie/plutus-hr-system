@@ -104,9 +104,7 @@ def get_payroll_operations_report(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> PayrollOperationsReportOut:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
-    report = payroll_operations_report(
-        db, org_id=claims.org_id, bank_account_id=bank_account.id
-    )
+    report = payroll_operations_report(db, org_id=claims.org_id, bank_account_id=bank_account.id)
     return PayrollOperationsReportOut.model_validate(report)
 
 
@@ -117,9 +115,7 @@ def export_payroll_operations_report(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Response:
     bank_account = _get_bank_account_or_404(db, bank_account_id)
-    report = payroll_operations_report(
-        db, org_id=claims.org_id, bank_account_id=bank_account.id
-    )
+    report = payroll_operations_report(db, org_id=claims.org_id, bank_account_id=bank_account.id)
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["metric", "value"])
