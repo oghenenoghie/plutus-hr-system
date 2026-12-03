@@ -88,6 +88,8 @@ from app.services.payroll_reconciliation_exceptions import (
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
+_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+
 
 @router.get(
     "/{bank_account_id}/payroll-audit-history",
@@ -122,7 +124,6 @@ def get_payroll_audit_history(
     )
     return list(db.scalars(query))
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
 
 
 def _get_bank_account_or_404(db: Session, bank_account_id: uuid.UUID) -> CompanyBankAccount:
