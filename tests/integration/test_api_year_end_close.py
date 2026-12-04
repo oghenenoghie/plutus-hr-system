@@ -457,10 +457,18 @@ def test_budget_actuals_ignore_the_closing_journal() -> None:
         },
     )
     assert budget.status_code == 201, budget.text
+    actuals_url = f"/api/v1/budgets/{budget.json()['id']}/actuals"
+    # The year's expense counts by its accounting date, whenever it was entered.
+    before = client.get(actuals_url, headers=headers)
+    assert before.status_code == 200, before.text
+    assert before.json()["lines"][0]["actual_minor"] == 400_000_00
+
     _close_periods(headers, _periods(headers))
     closed = client.post(f"{YEAR}/close", headers=headers)
     assert closed.status_code == 200, closed.text
 
-    actuals = client.get(f"/api/v1/budgets/{budget.json()['id']}/actuals", headers=headers)
+    # The closing journal, dated 31 December inside the budget period,
+    # credits the expense to zero; actuals leave it out.
+    actuals = client.get(actuals_url, headers=headers)
     assert actuals.status_code == 200, actuals.text
     assert actuals.json()["lines"][0]["actual_minor"] == 400_000_00
