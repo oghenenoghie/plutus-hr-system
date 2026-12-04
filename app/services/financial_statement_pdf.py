@@ -1,4 +1,5 @@
 import io
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -207,9 +208,12 @@ def render_income_statement_pdf(
         Paragraph(organisation.name, title_style),
         Paragraph("Profit and Loss Account", styles["Heading2"]),
         Paragraph(period, styles["Normal"]),
-        Spacer(1, 4 * mm),
-        _vertical_table(rows, currency),
     ]
+    if statement.department_name is not None:
+        story.append(
+            Paragraph(f"Department: {escape(statement.department_name)}", styles["Normal"])
+        )
+    story += [Spacer(1, 4 * mm), _vertical_table(rows, currency)]
 
     doc.build(story)
     return buffer.getvalue()
