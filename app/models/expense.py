@@ -2,7 +2,18 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Date,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,17 +37,22 @@ class ExpensePaymentMethod(str, enum.Enum):
 
 
 class Expense(Base):
-    """An employee's out-of-pocket claim for reimbursement. category is free
-    text rather than an enum — the compliance reference gives no statutory
-    expense-category taxonomy to encode, and reimbursement of a genuine
-    business expense carries no tax treatment of its own here (unlike a
-    cash benefit, which would need one). Policy limits are still
-    supportable without a fixed taxonomy: see ExpensePolicyLimit, keyed by
-    the same free-text category. Mutable status, same as
-    leave_requests/loans — not append-only.
+    """An employee's out-of-pocket claim for reimbursement.
+
+    accounting_category_id links the claim to one of the organisation's
+    expenditure categories (accounting_categories, the catalogue bills and
+    invoices use), and on approval the claim is charged to that category's
+    mapped expense account. category keeps the name as text: the name the
+    claim was filed under, kept for history. Claims filed before categories
+    existed, or in an organisation that has none, have no category link and
+    are charged to the default employee expense account. Mutable status,
+    same as leave_requests/loans — not append-only.
     """
 
     __tablename__ = "expenses"
+    __table_args__ = (
+        Index("ix_expenses_org_accounting_category", "org_id", "accounting_category_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -48,7 +64,11 @@ class Expense(Base):
         PGUUID(as_uuid=True), ForeignKey("employees.id", ondelete="CASCADE"), nullable=False
     )
 
-    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Wide enough for any accounting category name (String(120)).
+    category: Mapped[str] = mapped_column(String(120), nullable=False)
+    accounting_category_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounting_categories.id", ondelete="RESTRICT")
+    )
     description: Mapped[str] = mapped_column(String(500), nullable=False)
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     expense_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -79,14 +99,27 @@ class Expense(Base):
 
 
 class ExpensePolicyLimit(Base):
-    """An org's optional per-category spending cap — category is the same
-    free-text value Expense.category uses (see its docstring on why
-    there's no fixed taxonomy), so setting a limit for "Travel" catches
-    every expense claim submitted with that exact category string. No row
-    for a category means no cap, not zero."""
+    """An org's optional per-category spending cap. No row for a category
+    means no cap, not zero.
+
+    A limit linked to an expenditure category (accounting_category_id) caps
+    every claim filed under that category; a category has at most one. A
+    limit with no link is keyed on its text alone, as limits were before
+    categories existed, and caps claims filed with exactly that text. The
+    text of a linked limit is the category's name when the link was made,
+    kept for history (a category can be renamed later)."""
 
     __tablename__ = "expense_policy_limits"
-    __table_args__ = (UniqueConstraint("org_id", "category", name="uq_expense_policy_limit"),)
+    __table_args__ = (
+        UniqueConstraint("org_id", "category", name="uq_expense_policy_limit"),
+        Index(
+            "uq_expense_policy_limit_accounting_category",
+            "org_id",
+            "accounting_category_id",
+            unique=True,
+            postgresql_where=text("accounting_category_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -94,7 +127,10 @@ class ExpensePolicyLimit(Base):
     org_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
-    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    category: Mapped[str] = mapped_column(String(120), nullable=False)
+    accounting_category_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounting_categories.id", ondelete="RESTRICT")
+    )
     max_amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
