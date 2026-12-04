@@ -330,7 +330,7 @@ def compliance(
             select(vat_month, func.coalesce(func.sum(Bill.vat_minor), 0))
             .where(
                 Bill.org_id == org_id,
-                Bill.status.in_((BillStatus.APPROVED, BillStatus.PAID)),
+                Bill.status.in_((BillStatus.APPROVED, BillStatus.PARTIALLY_PAID, BillStatus.PAID)),
                 Bill.bill_date.between(filters.date_from, filters.date_to),
             )
             .group_by(vat_month)
@@ -402,7 +402,7 @@ def compliance(
             unit=Unit.MONEY,
             currency=currency,
             series_list=[series("input_vat", "Input VAT", months, vat)],
-            definition="VAT on approved and paid supplier bills, by bill date. Recoverable, and "
+            definition="VAT on approved supplier bills, paid or not, by bill date. Recoverable, and "
             "not a payroll obligation.",
         ),
         deadlines=deadlines(db, org_id, today),

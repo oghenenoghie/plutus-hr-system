@@ -33,7 +33,7 @@ NO_VAT_RECORDED = "No VAT recorded"
 VAT_ENTERED = "VAT (amount entered)"
 
 _POSTED_INVOICE = (InvoiceStatus.SENT, InvoiceStatus.PAID)
-_POSTED_BILL = (BillStatus.APPROVED, BillStatus.PAID)
+_POSTED_BILL = (BillStatus.APPROVED, BillStatus.PARTIALLY_PAID, BillStatus.PAID)
 
 
 @dataclass
