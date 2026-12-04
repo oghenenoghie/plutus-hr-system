@@ -262,30 +262,11 @@ def test_fixed_asset_lifecycle_is_audited() -> None:
     ]
 
 
-def test_bank_reconciliation_match_and_unmatch_are_audited() -> None:
+def test_refused_ledger_reconciliation_writes_leave_no_audit_trail() -> None:
+    # The ledger-account reconciliation is frozen (audit A16), so its writes
+    # are refused before anything happens and nothing is recorded.
     headers = _setup("audit-recon-admin@example.com")
-    vendor_id = client.post(
-        "/api/v1/vendors", headers=headers, json={"name": "Recon Audit Vendor"}
-    ).json()["id"]
-    bill = client.post(
-        "/api/v1/bills",
-        headers=headers,
-        json={
-            "vendor_id": vendor_id,
-            "bill_number": "AUDIT-RECON-1",
-            "bill_date": "2026-02-01",
-            "due_date": "2026-02-28",
-            "expense_account_code": "contractor_expense",
-            "amount_minor": 250_000_00,
-        },
-    ).json()
-    client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
-    client.post(f"/api/v1/bills/{bill['id']}/pay", headers=headers)
-    ledger_entry_id = client.get(
-        "/api/v1/general-ledger/entries", headers=headers, params={"account": "cash"}
-    ).json()[0]["id"]
-
-    imported = client.post(
+    refused = client.post(
         "/api/v1/bank-reconciliation/statement-lines",
         headers=headers,
         json={
@@ -295,22 +276,10 @@ def test_bank_reconciliation_match_and_unmatch_are_audited() -> None:
                     "transaction_date": "2026-02-05",
                     "description": "Payment to Recon Audit Vendor",
                     "amount_minor": -250_000_00,
-                    "external_reference": "AUDIT-TXN-1",
                 }
             ],
         },
     )
-    line_id = imported.json()[0]["id"]
+    assert refused.status_code == 410, refused.text
 
-    client.post(
-        f"/api/v1/bank-reconciliation/statement-lines/{line_id}/match",
-        headers=headers,
-        json={"ledger_entry_id": ledger_entry_id},
-    )
-    client.post(f"/api/v1/bank-reconciliation/statement-lines/{line_id}/unmatch", headers=headers)
-
-    assert _audit_actions(headers, "ledger_statement_line") == [
-        "bank_reconciliation.unmatch",
-        "bank_reconciliation.match",
-        "bank_reconciliation.import_statement_lines",
-    ]
+    assert _audit_actions(headers, "ledger_statement_line") == []
