@@ -1,3 +1,4 @@
+import uuid
 from datetime import date
 
 from pydantic import BaseModel, EmailStr
@@ -68,6 +69,9 @@ class IncomeStatementOut(BaseModel):
 
     from_date: date | None
     to_date: date | None
+    # Set when the statement covers one department's ledger lines only.
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
     sales: StatementSection
     cost_of_sales: StatementSection
     gross_profit_minor: int

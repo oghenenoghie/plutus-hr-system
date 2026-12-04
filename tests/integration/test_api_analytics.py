@@ -607,6 +607,40 @@ def test_compliance_reads_the_statutory_liabilities(world: World) -> None:
     assert dues == sorted(dues)
 
 
+def test_input_vat_trend_counts_partly_paid_bills() -> None:
+    org_id = create_org()
+    _, admin = _headers(org_id, Role.ADMIN, "vat-trend")
+    assert client.post("/api/v1/chart-of-accounts/seed-defaults", headers=admin).status_code == 200
+    vendor = client.post("/api/v1/vendors", headers=admin, json={"name": "Trend Supplies"}).json()
+    created = client.post(
+        "/api/v1/bills",
+        headers=admin,
+        json={
+            "vendor_id": vendor["id"],
+            "bill_number": "VAT-TREND-1",
+            "bill_date": "2026-02-10",
+            "due_date": "2026-03-10",
+            "expense_account_code": "contractor_expense",
+            "amount_minor": 100_000_00,
+            "vat_treatment": "standard",
+        },
+    )
+    assert created.status_code == 201, created.text
+    bill_id = created.json()["id"]
+    assert client.post(f"/api/v1/bills/{bill_id}/approve", headers=admin).status_code == 200
+    paid = client.post(
+        f"/api/v1/bills/{bill_id}/pay", headers=admin, json={"amount_minor": 50_000_00}
+    )
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["status"] == "partially_paid"
+
+    body = _get("/compliance", admin).json()
+    points = {
+        point["period"]: point["value"] for point in body["input_vat_trend"]["series"][0]["points"]
+    }
+    assert points["2026-02"] == 7_500_00
+
+
 def test_financial_reconciles_with_the_income_statement(world: World) -> None:
     body = _get("/financial", world.admin, date_from="2026-01-01", date_to="2026-12-31").json()
     statement = client.get(

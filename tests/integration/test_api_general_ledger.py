@@ -1,5 +1,12 @@
+import uuid
+from datetime import date
+
+from app.core.db import tenant_session
+from app.core.security import decode_token
+from app.domain.accounting.posting_rules import PostingLine
 from app.models import Role
-from app.services.posting import today_lagos
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal, today_lagos
 from tests.integration.api_helpers import (
     auth_headers,
     client,
@@ -267,3 +274,66 @@ def test_account_ledger_returns_brought_forward_and_running_balances() -> None:
         params={"from_date": "2026-12-31", "to_date": "2026-01-01"},
     )
     assert invalid.status_code == 400
+
+
+def _post_dated(headers: dict[str, str], entry_date: date, amount: int) -> None:
+    """Cash received as revenue, dated `entry_date`, posted now."""
+    claims = decode_token(headers["Authorization"].removeprefix("Bearer "), expected_type="access")
+    with tenant_session(claims.org_id, claims.account_id, claims.role) as db:
+        post_journal(
+            db,
+            org_id=claims.org_id,
+            entry_date=entry_date,
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_id=uuid.uuid4(),
+            source_event="test.manual_journal",
+            description="Cash sale",
+            lines=[
+                PostingLine(account="cash", debit_minor=amount),
+                PostingLine(account="revenue", credit_minor=amount),
+            ],
+            actor_account_id=claims.account_id,
+        )
+
+
+def test_trial_balance_as_of_a_date_counts_only_journals_dated_by_then() -> None:
+    _, headers = _seed_org_with_accounts("gl-tb-as-of@example.com")
+    _post_dated(headers, date(2026, 1, 15), 100_000_00)
+    _post_dated(headers, today_lagos(), 50_000_00)
+
+    def cash(params: dict[str, str]) -> int:
+        response = client.get(
+            "/api/v1/general-ledger/trial-balance", headers=headers, params=params
+        )
+        assert response.status_code == 200, response.text
+        return {line["account"]: line["total_debit_minor"] for line in response.json()}["cash"]
+
+    assert cash({"as_of": "2026-01-31"}) == 100_000_00
+    assert cash({}) == 150_000_00
+
+
+def test_trial_balance_report_groups_by_type_and_checks_the_totals() -> None:
+    _, headers = _seed_org_with_accounts("gl-tb-report@example.com")
+    _post_dated(headers, date(2026, 1, 15), 100_000_00)
+    _post_dated(headers, today_lagos(), 50_000_00)
+
+    response = client.get(
+        "/api/v1/general-ledger/trial-balance/report",
+        headers=headers,
+        params={"as_of": "2026-01-31"},
+    )
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["as_of"] == "2026-01-31"
+    assert [
+        (g["account_type"], [line["account"] for line in g["lines"]], g["total_debit_minor"])
+        for g in report["groups"]
+    ] == [("asset", ["cash"], 100_000_00), ("revenue", ["revenue"], 0)]
+    assert report["groups"][1]["total_credit_minor"] == 100_000_00
+    assert report["total_debit_minor"] == report["total_credit_minor"] == 100_000_00
+    assert report["difference_minor"] == 0
+    assert report["balanced"] is True
+
+    everything = client.get("/api/v1/general-ledger/trial-balance/report", headers=headers).json()
+    assert everything["as_of"] is None
+    assert everything["total_debit_minor"] == 150_000_00

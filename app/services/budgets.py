@@ -1,8 +1,7 @@
 import uuid
-from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, Date, cast, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.models.budget import Budget, BudgetLine
@@ -162,9 +161,18 @@ def get_budget(db: Session, budget: Budget) -> BudgetOut:
     return _budget_out(db, budget)
 
 
+def _accounting_date() -> ColumnElement[date]:
+    """A ledger line's accounting date: its journal's entry date, or for
+    lines from before journals carried one, the day they were posted. The
+    same rule as financial_statements."""
+    return func.coalesce(JournalEntry.entry_date, cast(LedgerEntry.created_at, Date))
+
+
 def budget_vs_actual(db: Session, budget: Budget) -> BudgetVsActualOut:
     """Compares each budget line's amount against actual ledger activity
-    for that account within [period_start, period_end]. Sign follows the
+    for that account within [period_start, period_end], by accounting date
+    (the same rule as the financial statements). A budget for a department
+    counts only ledger lines carrying that department. Sign follows the
     same debit/credit convention as income_statement: revenue actuals are
     credit-debit, expense actuals are debit-credit, so both read as a
     positive number when there's actual revenue/expense to report.
@@ -183,19 +191,25 @@ def budget_vs_actual(db: Session, budget: Budget) -> BudgetVsActualOut:
 
     # Year-end closing journals zero revenue and expense into retained
     # earnings; actuals must still show what was earned and spent.
+    accounting_date = _accounting_date()
     stmt = (
-        select(LedgerEntry)
+        select(
+            LedgerEntry.account,
+            func.coalesce(func.sum(LedgerEntry.debit_minor), 0),
+            func.coalesce(func.sum(LedgerEntry.credit_minor), 0),
+        )
         .outerjoin(JournalEntry, JournalEntry.id == LedgerEntry.journal_entry_id)
         .where(
-            LedgerEntry.created_at >= budget.period_start,
-            LedgerEntry.created_at < budget.period_end + timedelta(days=1),
+            LedgerEntry.org_id == budget.org_id,
+            accounting_date >= budget.period_start,
+            accounting_date <= budget.period_end,
             excludes_year_end_close(),
         )
+        .group_by(LedgerEntry.account)
     )
-    totals: dict[str, tuple[int, int]] = defaultdict(lambda: (0, 0))
-    for entry in db.scalars(stmt):
-        debit, credit = totals[entry.account]
-        totals[entry.account] = (debit + entry.debit_minor, credit + entry.credit_minor)
+    if budget.department_id is not None:
+        stmt = stmt.where(LedgerEntry.department_id == budget.department_id)
+    totals = {account: (int(debit), int(credit)) for account, debit, credit in db.execute(stmt)}
 
     line_outs = []
     total_budgeted = total_actual = 0
