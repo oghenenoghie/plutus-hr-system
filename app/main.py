@@ -75,6 +75,7 @@ from app.api.v1.recurring_bills import router as recurring_bills_router
 from app.api.v1.recurring_invoices import router as recurring_invoices_router
 from app.api.v1.reminders import router as reminders_router
 from app.api.v1.reports import router as reports_router
+from app.api.v1.segregation_of_duties import router as segregation_of_duties_router
 from app.api.v1.shift_roster import router as shift_roster_router
 from app.api.v1.shifts import router as shifts_router
 from app.api.v1.simulation import router as simulation_router
@@ -236,6 +237,7 @@ def create_app() -> FastAPI:
     app.include_router(fixed_assets_router, prefix="/api/v1")
     app.include_router(budgets_router, prefix="/api/v1")
     app.include_router(reports_router, prefix="/api/v1")
+    app.include_router(segregation_of_duties_router, prefix="/api/v1")
     app.include_router(payroll_reports_router, prefix="/api/v1")
     app.include_router(overtime_router, prefix="/api/v1")
     app.include_router(leave_encashment_router, prefix="/api/v1")
