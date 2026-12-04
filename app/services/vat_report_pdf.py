@@ -14,7 +14,12 @@ from app.models.organisation import Organisation
 from app.schemas.vat_report import VatReportGroup, VatReportOut
 from app.services.posting import lagos_date
 
-_KINDS = {"invoice": "Invoice", "credit_note": "Credit note", "bill": "Bill"}
+_KINDS = {
+    "invoice": "Invoice",
+    "credit_note": "Credit note",
+    "bill": "Bill",
+    "direct_receipt": "Direct receipt",
+}
 
 
 def month_title(report: VatReportOut) -> str:

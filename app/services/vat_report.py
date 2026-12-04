@@ -5,9 +5,10 @@ carry forward).
 Built from the documents rather than the ledger, so it can show each VAT
 rate's net and VAT, exempt and zero-rated supplies included, as a VAT return
 asks for them. Only documents that have posted count: invoices once sent,
-bills once approved, credit notes when issued. Each is reported in the month
-of its own date (an invoice's issue date, a bill's date, a credit note's
-issue date).
+bills once approved, credit notes when issued, and direct receipts (income
+received without an invoice) that charged VAT and weren't cancelled. Each
+is reported in the month of its own date (an invoice's issue date, a bill's
+date, a credit note's issue date, a receipt's date).
 """
 
 import calendar
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.models.bill import Bill, BillStatus
 from app.models.credit_note import CreditNote
 from app.models.customer import Customer
+from app.models.direct_receipt import DirectReceipt
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
@@ -127,6 +129,20 @@ def vat_report(db: Session, *, org_id: uuid.UUID, year: int, month: int) -> VatR
             .order_by(CreditNote.issue_date, CreditNote.credit_note_number)
         )
     )
+    # A direct receipt with no VAT isn't a VAT document (interest, a grant):
+    # only those that charged VAT, as entered, are reported.
+    direct_receipts = list(
+        db.scalars(
+            select(DirectReceipt)
+            .where(
+                DirectReceipt.org_id == org_id,
+                DirectReceipt.cancelled_at.is_(None),
+                DirectReceipt.vat_minor > 0,
+                DirectReceipt.receipt_date.between(start, end),
+            )
+            .order_by(DirectReceipt.receipt_date, DirectReceipt.created_at)
+        )
+    )
     bills = list(
         db.scalars(
             select(Bill)
@@ -192,6 +208,20 @@ def vat_report(db: Session, *, org_id: uuid.UUID, year: int, month: int) -> VatR
                 vat_minor=invoice.vat_minor,
             )
         )
+    for receipt in direct_receipts:
+        output.add(None, VAT_ENTERED, 0, receipt.amount_minor, receipt.vat_minor)
+        documents.append(
+            VatReportDocument(
+                kind="direct_receipt",
+                id=receipt.id,
+                number=receipt.reference or "",
+                date=receipt.receipt_date,
+                party_name=receipt.payer or "",
+                rate_label=VAT_ENTERED,
+                net_minor=receipt.amount_minor,
+                vat_minor=receipt.vat_minor,
+            )
+        )
     credit_net = credit_vat = 0
     for note in credit_notes:
         invoice = credited_invoices[note.invoice_id]
@@ -230,7 +260,9 @@ def vat_report(db: Session, *, org_id: uuid.UUID, year: int, month: int) -> VatR
             )
         )
 
-    vat_charged = sum(invoice.vat_minor for invoice in invoices)
+    vat_charged = sum(invoice.vat_minor for invoice in invoices) + sum(
+        receipt.vat_minor for receipt in direct_receipts
+    )
     output_vat = vat_charged - credit_vat
     input_vat = sum(bill.vat_minor for bill in bills)
     net = output_vat - input_vat
@@ -260,7 +292,8 @@ def vat_report(db: Session, *, org_id: uuid.UUID, year: int, month: int) -> VatR
         currency=organisation.currency,
         country_code=organisation.country_code,
         output_groups=output.out(),
-        sales_net_minor=sum(invoice.amount_minor for invoice in invoices),
+        sales_net_minor=sum(invoice.amount_minor for invoice in invoices)
+        + sum(receipt.amount_minor for receipt in direct_receipts),
         vat_charged_minor=vat_charged,
         credit_note_count=len(credit_notes),
         credit_note_net_minor=credit_net,
