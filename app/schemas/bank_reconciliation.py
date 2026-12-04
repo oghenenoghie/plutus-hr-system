@@ -1,29 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
-
-
-class LedgerStatementLineImportRequest(BaseModel):
-    transaction_date: date
-    description: str = Field(min_length=1, max_length=500)
-    amount_minor: int
-    external_reference: str | None = Field(default=None, max_length=255)
-
-
-class ImportLedgerStatementLinesRequest(BaseModel):
-    account_code: str = Field(min_length=1, max_length=64)
-    lines: list[LedgerStatementLineImportRequest] = Field(min_length=1, max_length=5000)
-
-
-class MatchLedgerStatementLineRequest(BaseModel):
-    ledger_entry_id: uuid.UUID
-
-
-class AutoMatchResultOut(BaseModel):
-    matched: int
-    ambiguous: int
-    unmatched: int
+from pydantic import BaseModel
 
 
 class LedgerStatementLineOut(BaseModel):
@@ -60,3 +38,25 @@ class LedgerReconciliationStatusOut(BaseModel):
     unmatched_ledger_entries: list[LedgerReconciliationLedgerEntryOut]
 
     model_config = {"from_attributes": True}
+
+
+class LedgerReconciliationAccountHistoryOut(BaseModel):
+    account_code: str
+    line_count: int
+    matched_count: int
+    unmatched_count: int
+    unmatched_amount_minor: int
+    first_transaction_date: date
+    last_transaction_date: date
+
+    model_config = {"from_attributes": True}
+
+
+class LedgerReconciliationHistoryOut(BaseModel):
+    """The frozen ledger-account reconciliation: always read-only. accounts
+    lists every account code with recorded lines, so the UI can show what
+    still needs entering in the bank-account reconciliation."""
+
+    frozen: bool = True
+    notice: str
+    accounts: list[LedgerReconciliationAccountHistoryOut]
