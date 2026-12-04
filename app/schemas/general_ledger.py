@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.chart_account import AccountType
 
@@ -34,6 +34,9 @@ class JournalEntryOut(BaseModel):
     currency: str
     reversal_of_id: uuid.UUID | None
     reversal_reason: str | None
+    # The journal that reversed this one, if any. Derived: headers are
+    # append-only, so "reversed" is never a flag on the original.
+    reversed_by_id: uuid.UUID | None = None
     created_by: uuid.UUID | None
     created_at: datetime
     lines: list[LedgerEntryOut]
@@ -96,6 +99,8 @@ class AccountLedgerLine(BaseModel):
     credit_minor: int
     running_balance_minor: int
     created_at: datetime
+    reversal_of_id: uuid.UUID | None = None
+    reversed_by_id: uuid.UUID | None = None
 
 
 class AccountLedgerOut(BaseModel):
@@ -109,3 +114,11 @@ class AccountLedgerOut(BaseModel):
     closing_balance_minor: int
     entries: list[AccountLedgerLine]
     truncated: bool
+
+
+class JournalReversalCreate(BaseModel):
+    """Reverse a manual journal: every line is mirrored on reversal_date
+    (today, Nigeria time, when omitted)."""
+
+    reason: str = Field(min_length=1, max_length=500)
+    reversal_date: date | None = None
