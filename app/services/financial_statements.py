@@ -12,6 +12,7 @@ from app.domain.accounting.numbering import (
     AccountCategory,
 )
 from app.models.chart_account import AccountType, ChartAccount
+from app.models.department import Department
 from app.models.fixed_asset import FixedAsset, FixedAssetStatus
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
@@ -81,12 +82,17 @@ def _accounting_date() -> ColumnElement[date]:
 
 
 def _debit_credit_totals(
-    db: Session, *, from_date: date | None, to_date: date | None
+    db: Session,
+    *,
+    from_date: date | None,
+    to_date: date | None,
+    department_id: uuid.UUID | None = None,
 ) -> dict[str, tuple[int, int]]:
     """Debits and credits per ledger account over the period, for every
     account posted to, whether or not it's in the chart. The period is the
     accounting date, so a charge dated 31 December lands in December however
-    early it was entered."""
+    early it was entered. Given a department, only the ledger lines carrying
+    that department count."""
     accounting_date = _accounting_date()
     stmt = (
         select(
@@ -101,6 +107,8 @@ def _debit_credit_totals(
         stmt = stmt.where(accounting_date >= from_date)
     if to_date is not None:
         stmt = stmt.where(accounting_date <= to_date)
+    if department_id is not None:
+        stmt = stmt.where(LedgerEntry.department_id == department_id)
     return {account: (int(debit), int(credit)) for account, debit, credit in db.execute(stmt)}
 
 
@@ -328,12 +336,18 @@ def balance_sheet(db: Session, *, org_id: uuid.UUID, as_of: date | None = None) 
 
 
 def _assets_awaiting_depreciation(
-    db: Session, *, org_id: uuid.UUID, from_date: date | None, to_date: date | None
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    from_date: date | None,
+    to_date: date | None,
+    department_id: uuid.UUID | None = None,
 ) -> int:
     """Active assets, owned or leased, with something left to write off, that
     were held in the period but have no depreciation (or amortisation)
     posted in it. Depreciation reaches the profit and loss account only once
-    it's run, so the statement says when it hasn't been."""
+    it's run, so the statement says when it hasn't been. Given a department,
+    only that department's assets."""
     held = select(FixedAsset.id).where(
         FixedAsset.org_id == org_id,
         FixedAsset.status == FixedAssetStatus.ACTIVE,
@@ -345,6 +359,8 @@ def _assets_awaiting_depreciation(
         JournalEntry.source_type == JournalSourceType.FIXED_ASSET,
         JournalEntry.source_event.like(f"{_DEPRECIATED_EVENT_PREFIX}%"),
     )
+    if department_id is not None:
+        held = held.where(FixedAsset.department_id == department_id)
     if to_date is not None:
         held = held.where(FixedAsset.acquisition_date <= to_date)
         charged = charged.where(JournalEntry.entry_date <= to_date)
@@ -359,16 +375,33 @@ def _assets_awaiting_depreciation(
 
 
 def income_statement(
-    db: Session, *, org_id: uuid.UUID, from_date: date | None = None, to_date: date | None = None
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    department_id: uuid.UUID | None = None,
 ) -> IncomeStatementOut:
     """The profit and loss account for a period (all time if both dates are
-    omitted). Accounts with nothing on them in the period are left out."""
+    omitted). Accounts with nothing on them in the period are left out.
+
+    Given a department, only the ledger lines carrying that department
+    count: the department's share of payroll and of any journal line
+    allocated to it. Raises LookupError for a department the organisation
+    doesn't have."""
+    department = None
+    if department_id is not None:
+        department = db.get(Department, department_id)
+        if department is None or department.org_id != org_id:
+            raise LookupError("department not found")
     chart = [
         account
         for account in _chart(db, org_id=org_id)
         if account.type in (AccountType.REVENUE, AccountType.EXPENSE)
     ]
-    totals = _debit_credit_totals(db, from_date=from_date, to_date=to_date)
+    totals = _debit_credit_totals(
+        db, from_date=from_date, to_date=to_date, department_id=department_id
+    )
 
     lines: dict[AccountCategory, list[StatementLine]] = defaultdict(list)
     revenue: list[StatementLine] = []
@@ -392,6 +425,8 @@ def income_statement(
     return IncomeStatementOut(
         from_date=from_date,
         to_date=to_date,
+        department_id=department.id if department else None,
+        department_name=department.name if department else None,
         sales=sales,
         cost_of_sales=cost_of_sales,
         gross_profit_minor=sales.total_minor - cost_of_sales.total_minor,
@@ -403,6 +438,10 @@ def income_statement(
         total_expenses_minor=total_expenses,
         net_income_minor=total_revenue - total_expenses,
         assets_awaiting_depreciation=_assets_awaiting_depreciation(
-            db, org_id=org_id, from_date=from_date, to_date=to_date
+            db,
+            org_id=org_id,
+            from_date=from_date,
+            to_date=to_date,
+            department_id=department_id,
         ),
     )

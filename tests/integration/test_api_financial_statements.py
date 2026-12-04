@@ -1,9 +1,17 @@
+import uuid
+from datetime import date
+
+from app.core.db import tenant_session
+from app.core.security import decode_token
+from app.domain.accounting.posting_rules import PostingLine
 from app.models import Role
-from app.services.posting import today_lagos
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal, today_lagos
 from tests.integration.api_helpers import (
     auth_headers,
     client,
     create_account_with_membership,
+    create_department,
     create_employee,
     create_org,
     login,
@@ -438,3 +446,174 @@ def test_statements_report_postings_by_their_accounting_date() -> None:
         headers=headers,
     ).json()
     assert after["assets_awaiting_depreciation"] == 0
+
+
+def _post_allocated(
+    headers: dict[str, str],
+    description: str,
+    *lines: tuple[str, int, int, uuid.UUID | None],
+    entry_date: date | None = None,
+) -> None:
+    """A journal whose lines (account, debit, credit, department) carry a
+    department where one is given, dated `entry_date` (today if omitted)."""
+    claims = decode_token(headers["Authorization"].removeprefix("Bearer "), expected_type="access")
+    with tenant_session(claims.org_id, claims.account_id, claims.role) as db:
+        post_journal(
+            db,
+            org_id=claims.org_id,
+            entry_date=entry_date or today_lagos(),
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_id=uuid.uuid4(),
+            source_event="test.manual_journal",
+            description=description,
+            lines=[
+                PostingLine(
+                    account=account,
+                    debit_minor=debit,
+                    credit_minor=credit,
+                    department_id=department_id,
+                )
+                for account, debit, credit, department_id in lines
+            ],
+            actor_account_id=claims.account_id,
+        )
+
+
+def test_income_statement_for_a_department_counts_only_its_ledger_lines() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="finstmt-department@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    operations = create_department(org_id, name="Operations")
+    sales = create_department(org_id, name="Sales")
+
+    _post_allocated(
+        headers,
+        "Operations contractor",
+        ("contractor_expense", 40_000_00, 0, operations),
+        ("cash", 0, 40_000_00, None),
+    )
+    _post_allocated(
+        headers,
+        "Sales contractor",
+        ("contractor_expense", 25_000_00, 0, sales),
+        ("cash", 0, 25_000_00, None),
+    )
+    _post_allocated(
+        headers,
+        "Operations service income",
+        ("cash", 30_000_00, 0, None),
+        ("revenue", 0, 30_000_00, operations),
+    )
+    _post_allocated(
+        headers,
+        "Unallocated sale",
+        ("cash", 100_000_00, 0, None),
+        ("revenue", 0, 100_000_00, None),
+    )
+    # Operations spend dated in January: outside a period that starts today.
+    _post_allocated(
+        headers,
+        "Older operations contractor",
+        ("contractor_expense", 5_000_00, 0, operations),
+        ("cash", 0, 5_000_00, None),
+        entry_date=date(2026, 1, 15),
+    )
+
+    def statement(**params: str) -> dict:
+        response = client.get(
+            "/api/v1/financial-statements/income-statement", headers=headers, params=params
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def figures(body: dict) -> tuple[int, int, int]:
+        return body["total_revenue_minor"], body["total_expenses_minor"], body["net_income_minor"]
+
+    everything = statement()
+    assert figures(everything) == (130_000_00, 70_000_00, 60_000_00)
+    assert everything["department_id"] is None
+    assert everything["department_name"] is None
+
+    ops = statement(department_id=str(operations))
+    assert figures(ops) == (30_000_00, 45_000_00, -15_000_00)
+    assert ops["department_id"] == str(operations)
+    assert ops["department_name"] == "Operations"
+    assert [line["account"] for line in ops["overheads"]["lines"]] == ["contractor_expense"]
+    assert ops["sales"]["total_minor"] == 30_000_00
+
+    assert figures(statement(department_id=str(sales))) == (0, 25_000_00, -25_000_00)
+
+    # The department filter and the period apply together.
+    today = today_lagos().isoformat()
+    ops_today = statement(department_id=str(operations), from_date=today, to_date=today)
+    assert figures(ops_today) == (30_000_00, 40_000_00, -10_000_00)
+
+
+def test_a_department_statement_counts_only_its_own_assets_awaiting_depreciation() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="finstmt-department-assets@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    operations = create_department(org_id, name="Operations")
+    sales = create_department(org_id, name="Sales")
+    created = client.post(
+        "/api/v1/fixed-assets",
+        headers=headers,
+        json={
+            "name": "Forklift",
+            "asset_tag": "FL-1",
+            "acquisition_date": "2025-01-01",
+            "cost_minor": 1_200_000_00,
+            "useful_life_months": 24,
+        },
+    )
+    assert created.status_code == 201, created.text
+    moved = client.post(
+        f"/api/v1/fixed-assets/{created.json()['id']}/transfer",
+        headers=headers,
+        json={"to_department_id": str(operations), "transfer_date": "2025-02-01"},
+    )
+    assert moved.status_code == 200, moved.text
+
+    def awaiting(**params: str) -> int:
+        response = client.get(
+            "/api/v1/financial-statements/income-statement",
+            headers=headers,
+            params={"from_date": "2025-01-01", "to_date": "2025-12-31", **params},
+        )
+        assert response.status_code == 200, response.text
+        return int(response.json()["assets_awaiting_depreciation"])
+
+    assert awaiting() == 1
+    assert awaiting(department_id=str(operations)) == 1
+    assert awaiting(department_id=str(sales)) == 0
+
+
+def test_income_statement_refuses_a_department_the_organisation_does_not_have() -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="finstmt-department-404@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    elsewhere = create_department(create_org(), name="Someone else's")
+
+    for department_id in (uuid.uuid4(), elsewhere):
+        for path in ("income-statement", "income-statement/pdf"):
+            response = client.get(
+                f"/api/v1/financial-statements/{path}",
+                headers=headers,
+                params={"department_id": str(department_id)},
+            )
+            assert response.status_code == 404, response.text
+            assert response.json()["detail"] == "department not found"
+        emailed = client.post(
+            "/api/v1/financial-statements/income-statement/email",
+            headers=headers,
+            params={"department_id": str(department_id)},
+            json={"to": "finance@example.com"},
+        )
+        assert emailed.status_code == 404, emailed.text
+
+    invalid = client.get(
+        "/api/v1/financial-statements/income-statement",
+        headers=headers,
+        params={"department_id": "not-a-uuid"},
+    )
+    assert invalid.status_code == 422
