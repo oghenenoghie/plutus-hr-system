@@ -50,6 +50,28 @@ class TrialBalanceLine(BaseModel):
     balance_minor: int
 
 
+class TrialBalanceGroup(BaseModel):
+    """The accounts of one type. account_type is None for accounts posted
+    to that aren't in the chart."""
+
+    account_type: AccountType | None
+    lines: list[TrialBalanceLine]
+    total_debit_minor: int
+    total_credit_minor: int
+
+
+class TrialBalanceReport(BaseModel):
+    """The trial balance as at `as_of` (everything posted when None),
+    grouped by account type, with the check that debits equal credits."""
+
+    as_of: date | None
+    groups: list[TrialBalanceGroup]
+    total_debit_minor: int
+    total_credit_minor: int
+    difference_minor: int
+    balanced: bool
+
+
 class JournalEntryLineCreate(BaseModel):
     account_code: str
     debit_minor: int = 0

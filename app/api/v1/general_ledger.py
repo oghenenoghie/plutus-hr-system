@@ -18,6 +18,7 @@ from app.schemas.general_ledger import (
     JournalEntryOut,
     LedgerEntryOut,
     TrialBalanceLine,
+    TrialBalanceReport,
 )
 from app.schemas.manual_journals import ManualJournalDraftOut, ManualJournalSubmit
 from app.services import approvals
@@ -27,6 +28,7 @@ from app.services.general_ledger import (
     get_journal,
     list_ledger_entries,
     trial_balance,
+    trial_balance_report,
 )
 from app.services.posting import post_journal
 
@@ -82,10 +84,20 @@ def get_account_ledger(
 
 @router.get("/trial-balance", response_model=list[TrialBalanceLine])
 def get_trial_balance(
+    as_of: date | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> list[TrialBalanceLine]:
-    return trial_balance(db, org_id=claims.org_id)
+    return trial_balance(db, org_id=claims.org_id, as_of=as_of)
+
+
+@router.get("/trial-balance/report", response_model=TrialBalanceReport)
+def get_trial_balance_report(
+    as_of: date | None = None,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> TrialBalanceReport:
+    return trial_balance_report(db, org_id=claims.org_id, as_of=as_of)
 
 
 @router.get("/journals/{journal_entry_id}", response_model=JournalEntryOut)

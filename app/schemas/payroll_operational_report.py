@@ -27,6 +27,7 @@ class PayrollOperationalReportSessionOut(BaseModel):
 
 class PayrollOperationalReportOut(BaseModel):
     bank_account_id: uuid.UUID
+    generated_at: datetime
     start_date: date
     end_date: date
     statement_line_count: int
@@ -38,6 +39,8 @@ class PayrollOperationalReportOut(BaseModel):
     unallocated_minor: int
     open_exception_count: int
     open_exception_amount_minor: int
+    resolved_exception_count: int
+    resolved_exception_amount_minor: int
     open_session_count: int
     completed_session_count: int
     lines: list[PayrollOperationalReportLineOut]

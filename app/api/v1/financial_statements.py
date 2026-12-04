@@ -39,6 +39,21 @@ def _get_organisation(db: Session, org_id: uuid.UUID) -> Organisation:
     return organisation
 
 
+def _income_statement(
+    db: Session,
+    org_id: uuid.UUID,
+    from_date: date | None,
+    to_date: date | None,
+    department_id: uuid.UUID | None,
+) -> IncomeStatementOut:
+    try:
+        return income_statement(
+            db, org_id=org_id, from_date=from_date, to_date=to_date, department_id=department_id
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
 @router.get("/balance-sheet", response_model=BalanceSheetOut)
 def get_balance_sheet(
     as_of: date | None = None,
@@ -85,21 +100,25 @@ def email_balance_sheet(
 def get_income_statement(
     from_date: date | None = None,
     to_date: date | None = None,
+    department_id: uuid.UUID | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> IncomeStatementOut:
-    return income_statement(db, org_id=claims.org_id, from_date=from_date, to_date=to_date)
+    """The profit and loss account for a period; given a department, only
+    the ledger lines allocated to it."""
+    return _income_statement(db, claims.org_id, from_date, to_date, department_id)
 
 
 @router.get("/income-statement/pdf")
 def download_income_statement_pdf(
     from_date: date | None = None,
     to_date: date | None = None,
+    department_id: uuid.UUID | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> Response:
     organisation = _get_organisation(db, claims.org_id)
-    statement = income_statement(db, org_id=claims.org_id, from_date=from_date, to_date=to_date)
+    statement = _income_statement(db, claims.org_id, from_date, to_date, department_id)
     pdf_bytes = render_income_statement_pdf(organisation=organisation, statement=statement)
     return Response(
         content=pdf_bytes,
@@ -113,11 +132,12 @@ def email_income_statement(
     body: EmailFinancialStatementRequest,
     from_date: date | None = None,
     to_date: date | None = None,
+    department_id: uuid.UUID | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> None:
     organisation = _get_organisation(db, claims.org_id)
-    statement = income_statement(db, org_id=claims.org_id, from_date=from_date, to_date=to_date)
+    statement = _income_statement(db, claims.org_id, from_date, to_date, department_id)
     try:
         email_income_statement_pdf(organisation=organisation, statement=statement, to=body.to)
     except (RuntimeError, httpx.HTTPError) as exc:

@@ -499,9 +499,19 @@ def _gl_net(db: Session, *, org_id: uuid.UUID, account: str) -> int:
     )
 
 
+# Approving a bill clears its receipt's accrual; paying it, in part or in
+# full, changes nothing about that.
+_ACCRUAL_CLEARING_BILL_STATUSES = (
+    BillStatus.APPROVED,
+    BillStatus.PARTIALLY_PAID,
+    BillStatus.PAID,
+)
+
+
 def unbilled_accruals_minor(db: Session, *, org_id: uuid.UUID) -> tuple[int, int]:
-    """(count, total) of posted goods receipts whose accrual no approved or
-    paid bill has cleared: what goods-received-not-invoiced should hold."""
+    """(count, total) of posted goods receipts whose accrual no approved bill
+    (paid, partly paid or not yet) has cleared: what goods-received-not-invoiced
+    should hold."""
     receipts = db.scalars(
         select(InventoryGoodsReceipt.id).where(
             InventoryGoodsReceipt.org_id == org_id,
@@ -512,7 +522,7 @@ def unbilled_accruals_minor(db: Session, *, org_id: uuid.UUID) -> tuple[int, int
     total = 0
     for receipt_id in receipts:
         bill = receipt_bill(db, receipt_id=receipt_id)
-        if bill is not None and bill.status in (BillStatus.APPROVED, BillStatus.PAID):
+        if bill is not None and bill.status in _ACCRUAL_CLEARING_BILL_STATUSES:
             continue
         accrual = receipt_accrual_minor(db, org_id=org_id, receipt_id=receipt_id)
         if accrual:

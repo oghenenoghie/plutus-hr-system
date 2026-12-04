@@ -2,10 +2,10 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import ColumnElement, Date, cast, func, select
 from sqlalchemy.orm import Session
 
-from app.models.chart_account import ChartAccount
+from app.models.chart_account import AccountType, ChartAccount
 from app.models.journal_entry import JournalEntry
 from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import (
@@ -13,7 +13,9 @@ from app.schemas.general_ledger import (
     AccountLedgerOut,
     JournalEntryOut,
     LedgerEntryOut,
+    TrialBalanceGroup,
     TrialBalanceLine,
+    TrialBalanceReport,
 )
 from app.services.jurisdiction import organisation_currency
 
@@ -73,11 +75,31 @@ def list_ledger_entries(
     return entries
 
 
-def trial_balance(db: Session, *, org_id: uuid.UUID) -> list[TrialBalanceLine]:
-    totals: dict[str, tuple[int, int]] = defaultdict(lambda: (0, 0))
-    for entry in db.scalars(select(LedgerEntry)):
-        debit, credit = totals[entry.account]
-        totals[entry.account] = (debit + entry.debit_minor, credit + entry.credit_minor)
+def _accounting_date() -> ColumnElement[date]:
+    """A ledger line's accounting date: its journal's entry date, or for
+    lines from before journals carried one, the day they were posted. The
+    same rule as the financial statements."""
+    return func.coalesce(JournalEntry.entry_date, cast(LedgerEntry.created_at, Date))
+
+
+def trial_balance(
+    db: Session, *, org_id: uuid.UUID, as_of: date | None = None
+) -> list[TrialBalanceLine]:
+    """Debits, credits and balance per account posted to, by accounting date
+    up to and including `as_of` (everything when None)."""
+    stmt = (
+        select(
+            LedgerEntry.account,
+            func.coalesce(func.sum(LedgerEntry.debit_minor), 0),
+            func.coalesce(func.sum(LedgerEntry.credit_minor), 0),
+        )
+        .outerjoin(JournalEntry, JournalEntry.id == LedgerEntry.journal_entry_id)
+        .where(LedgerEntry.org_id == org_id)
+        .group_by(LedgerEntry.account)
+    )
+    if as_of is not None:
+        stmt = stmt.where(_accounting_date() <= as_of)
+    totals = {account: (int(debit), int(credit)) for account, debit, credit in db.execute(stmt)}
 
     accounts_by_code = _chart_accounts_by_code(db, org_id=org_id)
     lines = []
@@ -94,6 +116,47 @@ def trial_balance(db: Session, *, org_id: uuid.UUID) -> list[TrialBalanceLine]:
             )
         )
     return lines
+
+
+_TYPE_ORDER = [
+    AccountType.ASSET,
+    AccountType.LIABILITY,
+    AccountType.EQUITY,
+    AccountType.REVENUE,
+    AccountType.EXPENSE,
+    None,
+]
+
+
+def trial_balance_report(
+    db: Session, *, org_id: uuid.UUID, as_of: date | None = None
+) -> TrialBalanceReport:
+    """The trial balance grouped by account type (accounts outside the chart
+    last), with total debits, total credits and whether they agree."""
+    lines = trial_balance(db, org_id=org_id, as_of=as_of)
+    by_type: dict[AccountType | None, list[TrialBalanceLine]] = defaultdict(list)
+    for line in lines:
+        by_type[line.account_type].append(line)
+    groups = [
+        TrialBalanceGroup(
+            account_type=account_type,
+            lines=by_type[account_type],
+            total_debit_minor=sum(line.total_debit_minor for line in by_type[account_type]),
+            total_credit_minor=sum(line.total_credit_minor for line in by_type[account_type]),
+        )
+        for account_type in _TYPE_ORDER
+        if by_type.get(account_type)
+    ]
+    total_debit = sum(line.total_debit_minor for line in lines)
+    total_credit = sum(line.total_credit_minor for line in lines)
+    return TrialBalanceReport(
+        as_of=as_of,
+        groups=groups,
+        total_debit_minor=total_debit,
+        total_credit_minor=total_credit,
+        difference_minor=total_debit - total_credit,
+        balanced=total_debit == total_credit,
+    )
 
 
 def get_journal(db: Session, *, org_id: uuid.UUID, journal_entry_id: uuid.UUID) -> JournalEntryOut:
