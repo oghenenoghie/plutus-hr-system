@@ -305,6 +305,29 @@ def test_a_bill_for_a_receipt_clears_its_accrual() -> None:
     assert_projections_match_ledger(store.org_id)
 
 
+def test_a_partly_paid_bill_still_clears_its_receipt_accrual() -> None:
+    store = Store()
+    ok(client.post("/api/v1/chart-of-accounts/seed-defaults", headers=store.admin))
+    add_expense_account(store, "purchase_price_variance")
+    grn = receive_boxes(store, "10", 1_000_00)  # accrues N10,000
+    bill = ok(_bill(store, grn, 10_000_00), 201)
+    ok(client.post(f"/api/v1/bills/{bill['id']}/approve", headers=store.admin))
+    paid = ok(
+        client.post(
+            f"/api/v1/bills/{bill['id']}/pay",
+            headers=store.admin,
+            json={"amount_minor": 4_000_00},
+        )
+    )
+    assert paid["status"] == "partially_paid"
+    # Approval cleared the accrual; paying part of the bill doesn't bring it back.
+    assert gl(store.org_id, "grni") == 0
+    report = reconciliation(store)
+    assert report["unbilled_receipts"] == 0
+    assert report["unbilled_receipts_minor"] == 0
+    assert report["grni_difference_minor"] == 0
+
+
 def test_a_bill_under_the_accrual_credits_the_difference() -> None:
     store = Store()
     ok(client.post("/api/v1/chart-of-accounts/seed-defaults", headers=store.admin))

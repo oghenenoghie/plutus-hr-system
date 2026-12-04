@@ -1,12 +1,22 @@
 import base64
 import re
+import uuid
 import zlib
+from typing import Any
 
+import pytest
+
+from app.core.db import tenant_session
+from app.core.security import decode_token
+from app.domain.accounting.posting_rules import PostingLine
 from app.models import Role
+from app.models.journal_entry import JournalSourceType
+from app.services.posting import post_journal, today_lagos
 from tests.integration.api_helpers import (
     auth_headers,
     client,
     create_account_with_membership,
+    create_department,
     create_org,
     login,
     login_with_mfa,
@@ -148,3 +158,78 @@ def test_manager_cannot_view_or_download_financial_statement_pdfs() -> None:
         "/api/v1/financial-statements/income-statement/pdf", headers=manager_headers
     )
     assert income_statement_response.status_code == 403
+
+
+def _contractor_spend(headers: dict[str, str], amount: int, department_id: uuid.UUID) -> None:
+    """Contractor spend allocated to a department, paid in cash, dated today."""
+    claims = decode_token(headers["Authorization"].removeprefix("Bearer "), expected_type="access")
+    with tenant_session(claims.org_id, claims.account_id, claims.role) as db:
+        post_journal(
+            db,
+            org_id=claims.org_id,
+            entry_date=today_lagos(),
+            source_type=JournalSourceType.MANUAL_JOURNAL,
+            source_id=uuid.uuid4(),
+            source_event="test.manual_journal",
+            description="Contractor",
+            lines=[
+                PostingLine(
+                    account="contractor_expense", debit_minor=amount, department_id=department_id
+                ),
+                PostingLine(account="cash", credit_minor=amount),
+            ],
+            actor_account_id=claims.account_id,
+        )
+
+
+def test_income_statement_pdf_and_email_for_one_department(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="finpdf-department@example.com")
+    client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    operations = create_department(org_id, name="Operations & Logistics")
+    sales = create_department(org_id, name="Sales")
+    _contractor_spend(headers, 40_000_00, operations)
+    _contractor_spend(headers, 25_000_00, sales)
+    params = {"department_id": str(operations)}
+
+    response = client.get(
+        "/api/v1/financial-statements/income-statement/pdf", headers=headers, params=params
+    )
+    assert response.status_code == 200, response.text
+    rows = _pdf_text(response.content).splitlines()
+    assert "Department: Operations &amp; Logistics" not in rows
+    assert "Department: Operations & Logistics" in rows
+    # Only the department's spend: none of the other department's, nor the
+    # organisation's total.
+    assert "40000.00 NGN" in rows
+    assert "25000.00 NGN" not in rows
+    assert "65000.00 NGN" not in rows
+
+    whole = _pdf_text(
+        client.get("/api/v1/financial-statements/income-statement/pdf", headers=headers).content
+    ).splitlines()
+    assert not any(row.startswith("Department:") for row in whole)
+    assert "65000.00 NGN" in whole
+
+    sent: list[dict[str, Any]] = []
+
+    def _fake_send(**kwargs: Any) -> str:
+        sent.append(kwargs)
+        return "email-id"
+
+    monkeypatch.setattr("app.services.document_email.send_email_with_attachment", _fake_send)
+    emailed = client.post(
+        "/api/v1/financial-statements/income-statement/email",
+        headers=headers,
+        params=params,
+        json={"to": "finance@example.com"},
+    )
+    assert emailed.status_code == 204, emailed.text
+    assert sent[0]["subject"].endswith("— Operations & Logistics")
+    assert "Operations &amp; Logistics department" in sent[0]["html_body"]
+    emailed_rows = _pdf_text(sent[0]["attachment_bytes"]).splitlines()
+    assert "Department: Operations & Logistics" in emailed_rows
+    assert "40000.00 NGN" in emailed_rows
+    assert "65000.00 NGN" not in emailed_rows

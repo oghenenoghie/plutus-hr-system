@@ -287,3 +287,24 @@ def test_the_vat_report_refuses_a_month_out_of_range() -> None:
     empty = client.get("/api/v1/financial-statements/vat-report?year=2026&month=1", headers=headers)
     assert empty.status_code == 200
     assert (empty.json()["net_vat_minor"], empty.json()["position"]) == (0, "nil")
+
+
+def test_input_vat_on_a_partly_paid_bill_stays_in_the_vat_report() -> None:
+    headers, _, vendor_id = _setup("vat-report-partly-paid@example.com")
+    bill = _bill(headers, vendor_id, "B-PART", vat_treatment="standard")  # VAT 30,000
+    paid = client.post(
+        f"/api/v1/bills/{bill['id']}/pay", headers=headers, json={"amount_minor": 100_000_00}
+    )
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["status"] == "partially_paid"
+
+    report = client.get(
+        "/api/v1/financial-statements/vat-report?year=2026&month=11", headers=headers
+    ).json()
+    # Input VAT is recognised when the bill is approved, whatever has been
+    # paid on it since.
+    assert [(g["label"], g["vat_minor"]) for g in report["input_groups"]] == [
+        ("VAT 7.5%", 30_000_00)
+    ]
+    assert report["input_vat_minor"] == 30_000_00
+    assert [(d["kind"], d["number"]) for d in report["documents"]] == [("bill", "B-PART")]
