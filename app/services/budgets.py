@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.budget import Budget, BudgetLine
 from app.models.chart_account import AccountType, ChartAccount
+from app.models.journal_entry import JournalEntry
 from app.models.ledger import LedgerEntry
 from app.schemas.budgets import (
     BudgetLineActualOut,
@@ -15,6 +16,7 @@ from app.schemas.budgets import (
     BudgetOut,
     BudgetVsActualOut,
 )
+from app.services.posting import excludes_year_end_close
 
 _BUDGETABLE_TYPES = (AccountType.REVENUE, AccountType.EXPENSE)
 
@@ -179,9 +181,16 @@ def budget_vs_actual(db: Session, budget: Budget) -> BudgetVsActualOut:
         )
     )
 
-    stmt = select(LedgerEntry).where(
-        LedgerEntry.created_at >= budget.period_start,
-        LedgerEntry.created_at < budget.period_end + timedelta(days=1),
+    # Year-end closing journals zero revenue and expense into retained
+    # earnings; actuals must still show what was earned and spent.
+    stmt = (
+        select(LedgerEntry)
+        .outerjoin(JournalEntry, JournalEntry.id == LedgerEntry.journal_entry_id)
+        .where(
+            LedgerEntry.created_at >= budget.period_start,
+            LedgerEntry.created_at < budget.period_end + timedelta(days=1),
+            excludes_year_end_close(),
+        )
     )
     totals: dict[str, tuple[int, int]] = defaultdict(lambda: (0, 0))
     for entry in db.scalars(stmt):

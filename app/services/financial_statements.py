@@ -21,7 +21,7 @@ from app.schemas.financial_statements import (
     StatementLine,
     StatementSection,
 )
-from app.services.posting import today_lagos
+from app.services.posting import excludes_year_end_close, today_lagos
 
 PROFIT_AND_LOSS_RESERVE = "profit_and_loss_reserve"
 UNCLASSIFIED = "unclassified"
@@ -81,12 +81,17 @@ def _accounting_date() -> ColumnElement[date]:
 
 
 def _debit_credit_totals(
-    db: Session, *, from_date: date | None, to_date: date | None
+    db: Session,
+    *,
+    from_date: date | None,
+    to_date: date | None,
+    exclude_year_end_close: bool = False,
 ) -> dict[str, tuple[int, int]]:
     """Debits and credits per ledger account over the period, for every
     account posted to, whether or not it's in the chart. The period is the
     accounting date, so a charge dated 31 December lands in December however
-    early it was entered."""
+    early it was entered. `exclude_year_end_close` leaves out year-end
+    closing journals and their reversals, for profit and loss figures."""
     accounting_date = _accounting_date()
     stmt = (
         select(
@@ -101,7 +106,29 @@ def _debit_credit_totals(
         stmt = stmt.where(accounting_date >= from_date)
     if to_date is not None:
         stmt = stmt.where(accounting_date <= to_date)
+    if exclude_year_end_close:
+        stmt = stmt.where(excludes_year_end_close())
     return {account: (int(debit), int(credit)) for account, debit, credit in db.execute(stmt)}
+
+
+def profit_and_loss_balances(
+    db: Session, *, org_id: uuid.UUID, from_date: date, to_date: date
+) -> list[tuple[ChartAccount, int]]:
+    """Every revenue and expense account in the chart with a balance over
+    the period, leaving out year-end closing journals: what a year-end
+    close moves to retained earnings. Revenue balances are credit-normal and
+    expense balances debit-normal, as on the income statement."""
+    totals = _debit_credit_totals(
+        db, from_date=from_date, to_date=to_date, exclude_year_end_close=True
+    )
+    balances = []
+    for account in _chart(db, org_id=org_id):
+        if account.type not in (AccountType.REVENUE, AccountType.EXPENSE):
+            continue
+        balance = _balance(account, totals)
+        if balance:
+            balances.append((account, balance))
+    return balances
 
 
 def _balance(account: ChartAccount, totals: dict[str, tuple[int, int]]) -> int:
@@ -265,6 +292,8 @@ def balance_sheet(db: Session, *, org_id: uuid.UUID, as_of: date | None = None) 
                 )
             )
 
+    # Revenue and expenses not yet moved to retained earnings by a year-end
+    # close: a closed year's closing journal has zeroed its accounts.
     equity_lines = list(lines[AccountCategory.EQUITY])
     if profit:
         equity_lines.append(
@@ -368,7 +397,11 @@ def income_statement(
         for account in _chart(db, org_id=org_id)
         if account.type in (AccountType.REVENUE, AccountType.EXPENSE)
     ]
-    totals = _debit_credit_totals(db, from_date=from_date, to_date=to_date)
+    # A closed year still shows what it earned and spent: its closing
+    # journal (which zeroes these accounts into retained earnings) is left out.
+    totals = _debit_credit_totals(
+        db, from_date=from_date, to_date=to_date, exclude_year_end_close=True
+    )
 
     lines: dict[AccountCategory, list[StatementLine]] = defaultdict(list)
     revenue: list[StatementLine] = []
