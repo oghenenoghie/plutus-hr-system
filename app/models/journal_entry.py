@@ -45,7 +45,7 @@ class JournalSourceType(str, enum.Enum):
     MANUAL_JOURNAL = "manual_journal"
     OPENING_BALANCE = "opening_balance"
     REVERSAL = "reversal"  # wired: pay-run reversal, via reverse_journal
-    YEAR_END_CLOSE = "year_end_close"
+    YEAR_END_CLOSE = "year_end_close"  # wired: fiscal-year close (app/services/year_end_close.py)
     LEGACY = "legacy"  # wired: header adopted for a journal that pre-dates this table
     # Inventory documents (docs/architecture/inventory-integration.md §15).
     # OPENING_BALANCE above carries the opening journal posted when an
