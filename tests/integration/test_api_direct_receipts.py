@@ -222,6 +222,21 @@ def test_receipt_is_cancelled_by_reversing_its_journal() -> None:
     assert [row["entity_id"] for row in audit.json()] == [receipt["id"]]
 
 
+def test_receipt_journal_is_cancelled_from_its_receipt_not_reversed_directly() -> None:
+    headers = _headers()
+    category = _category(headers)
+    receipt = _receipt(headers, income_category_id=category["id"], amount_minor=10_000).json()
+
+    refused = client.post(
+        f"/api/v1/general-ledger/journal-entries/{receipt['journal_entry_id']}/reverse",
+        headers=headers,
+        json={"reason": "Posted to the wrong account"},
+    )
+    assert refused.status_code == 409, refused.text
+    assert "Cancel the receipt from Direct Receipts" in refused.json()["detail"]
+    assert client.get("/api/v1/direct-receipts", headers=headers).json()[0]["status"] == "posted"
+
+
 def test_receipt_needs_an_active_income_category_of_the_organisation() -> None:
     headers = _headers()
     expenditure = _category(headers, code="SUPPLIES", category_type="expenditure")
