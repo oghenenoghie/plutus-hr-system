@@ -390,7 +390,7 @@ DOCUMENT_REVERSAL_FLOWS: dict[JournalSourceType, str] = {
         "It was posted by a customer payment. Reverse the payment from its invoice instead."
     ),
     JournalSourceType.RECEIPT: (
-        "It was posted by a customer receipt. Reverse the receipt from its invoice instead."
+        "It was posted by a direct receipt. Cancel the receipt from Direct Receipts instead."
     ),
     JournalSourceType.CREDIT_NOTE: (
         "It was posted by a credit note. Correct it from the invoice the note belongs to."

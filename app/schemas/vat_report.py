@@ -18,7 +18,7 @@ class VatReportGroup(BaseModel):
 
 
 class VatReportDocument(BaseModel):
-    kind: Literal["invoice", "credit_note", "bill"]
+    kind: Literal["invoice", "credit_note", "bill", "direct_receipt"]
     id: uuid.UUID
     number: str
     date: date
@@ -36,8 +36,9 @@ class VatReportOut(BaseModel):
     period_end: date
     currency: str
     country_code: str
-    # Output VAT: charged to customers on invoices sent in the month, less
-    # what credit notes issued in the month took back.
+    # Output VAT: charged on invoices sent in the month and on direct
+    # receipts dated in it, less what credit notes issued in the month took
+    # back.
     output_groups: list[VatReportGroup]
     sales_net_minor: int
     vat_charged_minor: int
