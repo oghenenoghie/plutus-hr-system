@@ -1,0 +1,3153 @@
+{
+  "DELETE /api/v1/benefits/dependents/{dependent_id}": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/budgets/{budget_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/employees/me/photo": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/employees/{employee_id}/photo": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/expenses/policy-limits/categories/{category_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/expenses/policy-limits/{category}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/adjustments/{adjustment_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/goods-receipts/{grn_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/issues/{issue_id}": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/purchase-orders/{po_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/stocktakes/{stocktake_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/stocktakes/{stocktake_id}/lines/{line_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/inventory/transfers/{transfer_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/memberships/{membership_id}/permissions/override/{permission}": [
+    "admin"
+  ],
+  "DELETE /api/v1/public-holidays/{holiday_id}": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "DELETE /api/v1/tasks/{task_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/accounting-categories": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/accounting-periods": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/accounting-periods/fiscal-years/{fiscal_year}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/accounting-settings": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/access": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/attendance": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/compliance": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/filter-options": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/financial": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/leave": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/overview": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/payroll": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/performance": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/records/{dataset}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/records/{dataset}/export": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/recruitment": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/sections/{report}/export": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/analytics/workforce": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/api-keys": [
+    "admin"
+  ],
+  "GET /api/v1/approval-instances/{request_type}/{request_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/approval-workflow-steps/{request_type}": [
+    "admin"
+  ],
+  "GET /api/v1/attendance/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/attendance/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/audit-log": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/auth/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bank-reconciliation/history": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bank-reconciliation/statement-lines": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bank-reconciliation/status": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/applications": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/applications/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/employees/{employee_id}/dependents": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/me/dependents": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/plans": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/benefits/plans/available": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bills": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bills/vat-options": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bills/{bill_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bills/{bill_id}/attachments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bills/{bill_id}/payments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/bills/{bill_id}/pdf": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/branches": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/branches/{branch_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/budgets": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/budgets/{budget_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/budgets/{budget_id}/actuals": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/candidates/{candidate_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/chart-of-accounts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/chart-of-accounts/next-number": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/chart-of-accounts/{account_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-audit-history": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-exceptions": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-exceptions/export": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-exceptions/summary": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-operational-report": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-operational-report/export": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/payroll-reconciliation": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/reconciliation": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/reconciliation-sessions": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/reconciliation/export": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/statement-lines": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/{line_id}/payroll-match-suggestions": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/compliance/countries": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/compliance/current-rules": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/compliance/tax-settings": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/contractors": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/contractors/{contractor_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/contractors/{contractor_id}/invoices": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/contractors/{contractor_id}/payments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/customers": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/customers/{customer_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/dashboard/deadlines": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/dashboard/summary": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/departments": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/departments/{department_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/direct-expenditures": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/direct-receipts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/disciplinary-cases": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/disciplinary-cases/{case_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/document-templates": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/documents/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}/bank-account": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}/checklist-items": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}/documents": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}/generated-documents": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}/history": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/employees/{employee_id}/probation-periods": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/expenses": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/expenses/categories": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/expenses/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/expenses/policy-limits": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/final-settlements/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/financial-statements/balance-sheet": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/financial-statements/balance-sheet/pdf": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/financial-statements/income-statement": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/financial-statements/income-statement/pdf": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/financial-statements/vat-report": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/financial-statements/vat-report/pdf": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/fixed-assets": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/fixed-assets/categories": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/fixed-assets/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/fixed-assets/{fixed_asset_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/fixed-assets/{fixed_asset_id}/assignments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/fixed-assets/{fixed_asset_id}/depreciation-history": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/general-ledger/accounts/{account_code}/ledger": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/general-ledger/entries": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/general-ledger/journal-drafts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/general-ledger/journals/{journal_entry_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/general-ledger/trial-balance": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/general-ledger/trial-balance/report": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/generated-documents/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/generated-documents/{document_id}/pdf": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/health": "public",
+  "GET /api/v1/inventory/adjustments": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/adjustments/{adjustment_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/categories": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/goods-receipts": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/goods-receipts/{grn_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/issues": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/issues/branches": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/issues/departments": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/issues/{issue_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/items": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/items/{item_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/journals": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/lots": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/movements": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/purchase-orders": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/purchase-orders/{po_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reconciliation": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reorder-suggestions": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reports/expiry": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reports/movements": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reports/outstanding-orders": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reports/valuation": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/reports/variances": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/settings": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/stock": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/stocktakes": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/stocktakes/{stocktake_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/stocktakes/{stocktake_id}/export": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/summary": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/transfers": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/transfers/{transfer_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/units": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/inventory/warehouses": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices/next-number": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices/vat-options": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices/{invoice_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices/{invoice_id}/credit-notes": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices/{invoice_id}/payments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/invoices/{invoice_id}/pdf": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/job-grades": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/job-grades/{job_grade_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/job-postings": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/job-postings/{job_posting_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/job-postings/{job_posting_id}/candidates": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/leave-encashment": [
+    "accountant",
+    "admin",
+    "auditor",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/leave-encashment/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/leave-requests": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/leave-requests/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/leave-requests/me/balance": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/loans": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/loans/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/loans/{loan_id}": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/memberships": [
+    "admin"
+  ],
+  "GET /api/v1/memberships/{membership_id}/permissions": [
+    "admin"
+  ],
+  "GET /api/v1/notifications/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/notifications/me/unread-count": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/org-chart": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/organisation": [
+    "admin"
+  ],
+  "GET /api/v1/organisation/countries": "public",
+  "GET /api/v1/overtime": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/overtime/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/me/payslips": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/me/payslips/{payslip_id}/pdf": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/disbursement": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/disbursement-status": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/payslips": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/payslips/{payslip_id}/deliveries": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/payslips/{payslip_id}/disbursement-outcomes": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/payslips/{payslip_id}/pdf": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/preview": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/readiness": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/statutory-charges": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/variance-flags": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/performance-reviews": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/performance-reviews/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/performance-reviews/{review_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/policies": [
+    "accountant",
+    "admin",
+    "auditor",
+    "employee",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/policies/{policy_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "employee",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/posting-account-mappings": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/public-holidays": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/quizzes/{quiz_id}/attempts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/quizzes/{quiz_id}/questions": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/quizzes/{quiz_id}/questions/for-attempt": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/recurring-bills": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/recurring-invoices": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/annual-tax-reconciliation": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/annual-tax-reconciliation/{employee_id}/certificate": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/ap-aging": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/ar-aging": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/customers/{customer_id}/statement": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/customers/{customer_id}/statement/pdf": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/paye-by-state": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/payroll-cost": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/payroll-register/{pay_run_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/segregation-of-duties": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/segregation-of-duties/export": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/statutory-summary": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/vendors/{vendor_id}/statement": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/reports/vendors/{vendor_id}/statement/pdf": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/shift-roster": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/shift-roster/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/shifts": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/shifts/{shift_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/statutory-liabilities": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/storage/local/{key:path}": "public",
+  "GET /api/v1/subscription": [
+    "admin"
+  ],
+  "GET /api/v1/subscription/usage": [
+    "admin"
+  ],
+  "GET /api/v1/tasks": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-courses": [
+    "accountant",
+    "admin",
+    "auditor",
+    "employee",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-courses/{course_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "employee",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-courses/{course_id}/attachments": [
+    "accountant",
+    "admin",
+    "auditor",
+    "employee",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-courses/{course_id}/enrollments": [
+    "accountant",
+    "admin",
+    "auditor",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-courses/{course_id}/quizzes": [
+    "accountant",
+    "admin",
+    "auditor",
+    "employee",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-enrollments/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/training-enrollments/{enrollment_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/union-memberships/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/union-memberships/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "GET /api/v1/vendors": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/vendors/{vendor_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/accounting-categories/{category_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/accounting-settings": [
+    "accountant",
+    "admin"
+  ],
+  "PATCH /api/v1/branches/{branch_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/candidates/{candidate_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/chart-of-accounts/{account_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/contractors/{contractor_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/customers/{customer_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/departments/{department_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/disciplinary-cases/{case_id}": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/employees/documents/{document_id}": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/inventory/categories/{category_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/inventory/items/{item_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/inventory/units/{unit_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/inventory/warehouses/{warehouse_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/job-grades/{job_grade_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/job-postings/{job_posting_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/policies/{policy_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/recurring-bills/{template_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/recurring-invoices/{template_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/shifts/{shift_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/tasks/{task_id}": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/training-courses/{course_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/training-enrollments/{enrollment_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/union-memberships/{membership_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PATCH /api/v1/vendors/{vendor_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/accounting-categories": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/accounting-periods/fiscal-years/{fiscal_year}/close": [
+    "accountant",
+    "admin"
+  ],
+  "POST /api/v1/accounting-periods/fiscal-years/{fiscal_year}/reopen": [
+    "accountant",
+    "admin"
+  ],
+  "POST /api/v1/accounting-periods/generate": [
+    "accountant",
+    "admin"
+  ],
+  "POST /api/v1/accounting-periods/{period_id}/close": [
+    "accountant",
+    "admin"
+  ],
+  "POST /api/v1/accounting-periods/{period_id}/reopen": [
+    "accountant",
+    "admin"
+  ],
+  "POST /api/v1/api-keys": [
+    "admin"
+  ],
+  "POST /api/v1/api-keys/{api_key_id}/revoke": [
+    "admin"
+  ],
+  "POST /api/v1/attendance/clock-in": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/attendance/clock-out": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/auth/login": "public",
+  "POST /api/v1/auth/refresh": "public",
+  "POST /api/v1/auth/totp/setup": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/auth/totp/verify": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bank-reconciliation/auto-match": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bank-reconciliation/statement-lines": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bank-reconciliation/statement-lines/{line_id}/match": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bank-reconciliation/statement-lines/{line_id}/unmatch": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/applications/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/applications/{application_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/applications/{application_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/employees/{employee_id}/dependents": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/plans": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/benefits/{benefit_id}/end": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills/{bill_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills/{bill_id}/attachments/upload": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills/{bill_id}/email": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills/{bill_id}/pay": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills/{bill_id}/payments/{payment_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/bills/{bill_id}/void": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/branches": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/budgets": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/chart-of-accounts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/chart-of-accounts/seed-defaults": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/opening-balance": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/payroll-exceptions/refresh": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/payroll-exceptions/{exception_id}/resolve": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/reconciliation-sessions": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/reconciliation-sessions/{session_id}/adjustments/{adjustment_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/reconciliation-sessions/{session_id}/complete": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/import": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/{line_id}/allocate": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/{line_id}/classify-payroll": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/{line_id}/match": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/{line_id}/payroll-allocations": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/company-bank-accounts/{bank_account_id}/statement-lines/{line_id}/unmatch": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/compliance/paye-estimate": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/compliance/tax-settings": [
+    "admin"
+  ],
+  "POST /api/v1/contractors": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/contractors/{contractor_id}/invoices": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/contractors/{contractor_id}/invoices/{invoice_id}/pay": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/contractors/{contractor_id}/invoices/{invoice_id}/submit": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/contractors/{contractor_id}/payments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/customers": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/departments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/direct-expenditures": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/direct-receipts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/direct-receipts/{receipt_id}/cancel": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/disciplinary-cases": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/disciplinary-cases/{case_id}/resolve": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/document-templates": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/bulk-import": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/checklist-items/{item_id}/complete": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/me/photo": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/checklist-items": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/create-login": [
+    "admin"
+  ],
+  "POST /api/v1/employees/{employee_id}/documents": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/documents/upload": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/generated-documents": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/link-account": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/photo": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/employees/{employee_id}/probation-periods": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/expenses/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/expenses/{expense_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/expenses/{expense_id}/reimburse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/expenses/{expense_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/final-settlements/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/financial-statements/balance-sheet/email": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/financial-statements/income-statement/email": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/assignments/{assignment_id}/return": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/batch-depreciation": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/categories": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/year-end-depreciation": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/{fixed_asset_id}/assignments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/{fixed_asset_id}/depreciate": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/{fixed_asset_id}/dispose": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/{fixed_asset_id}/lease-payment": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/{fixed_asset_id}/revalue": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/fixed-assets/{fixed_asset_id}/transfer": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/general-ledger/journal-drafts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/general-ledger/journal-drafts/{draft_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/general-ledger/journal-drafts/{draft_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/general-ledger/journal-entries": "public",
+  "POST /api/v1/general-ledger/journal-entries/{journal_entry_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/generated-documents/{document_id}/send": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/generated-documents/{document_id}/sign": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/accounting/start": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/adjustments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/adjustments/{adjustment_id}/approve": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/adjustments/{adjustment_id}/post": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/adjustments/{adjustment_id}/reject": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/adjustments/{adjustment_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/adjustments/{adjustment_id}/submit": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/categories": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/goods-receipts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/goods-receipts/{grn_id}/post": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/goods-receipts/{grn_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues/{issue_id}/approve": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues/{issue_id}/cancel": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues/{issue_id}/post": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues/{issue_id}/reject": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues/{issue_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/issues/{issue_id}/submit": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/items": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders/{po_id}/approve": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders/{po_id}/cancel": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders/{po_id}/close": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders/{po_id}/issue": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders/{po_id}/reject": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/purchase-orders/{po_id}/submit": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/approve": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/cancel": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/lines": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/post": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/reject": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/start": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/stocktakes/{stocktake_id}/submit": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers/{transfer_id}/approve": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers/{transfer_id}/cancel": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers/{transfer_id}/dispatch": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers/{transfer_id}/receive": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers/{transfer_id}/reject": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/transfers/{transfer_id}/submit": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/units": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/inventory/warehouses": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/credit-notes": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/email": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/pay": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/payments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/payments/{payment_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/send": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/invoices/{invoice_id}/void": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/job-grades": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/job-postings": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/job-postings/{job_posting_id}/candidates": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/leave-encashment/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/leave-encashment/{request_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/leave-encashment/{request_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/leave-requests/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/leave-requests/{request_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/leave-requests/{request_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/loans/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/loans/{loan_id}/approve": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/loans/{loan_id}/cancel": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/loans/{loan_id}/disburse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/loans/{loan_id}/reject": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/memberships": [
+    "admin"
+  ],
+  "POST /api/v1/notifications/broadcast": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/notifications/me/read-all": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/notifications/me/{notification_id}/read": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/organisation/signup": "public",
+  "POST /api/v1/overtime/me": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/overtime/{overtime_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/overtime/{overtime_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/discard": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/lock": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/mark-paid": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/payslips/{payslip_id}/disbursement-outcome": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/payslips/{payslip_id}/resend": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/reverse": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/pay-runs/{pay_run_id}/validate": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/performance-reviews": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/performance-reviews/{review_id}/acknowledge": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/performance-reviews/{review_id}/submit": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/policies": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/probation-periods/{period_id}/decide": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/probation-periods/{period_id}/extend": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/public-holidays": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/public-holidays/seed-defaults": [
+    "accountant",
+    "admin",
+    "hr_manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/quizzes/{quiz_id}/attempts": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/quizzes/{quiz_id}/questions": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/recurring-bills": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/recurring-bills/generate-due": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/recurring-invoices": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/recurring-invoices/generate-due": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/reminders/run": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/reports/customers/{customer_id}/statement/email": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/reports/vendors/{vendor_id}/statement/email": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/shift-roster": [
+    "accountant",
+    "admin",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/shifts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/simulation/gross-up/lump-sum/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/simulation/gross-up/package/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/simulation/pay-run": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/simulation/payslip/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/statutory-liabilities/itf/annual": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/statutory-liabilities/{liability_id}/file": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/statutory-liabilities/{liability_id}/remit": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/subscription/cancel": [
+    "admin"
+  ],
+  "POST /api/v1/subscription/change-plan": [
+    "admin"
+  ],
+  "POST /api/v1/tasks": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/training-courses": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/training-courses/{course_id}/attachments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/training-courses/{course_id}/enrollments": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/training-courses/{course_id}/quizzes": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/union-memberships/employees/{employee_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/union-memberships/{membership_id}/terminate": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/vendors": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/approval-workflow-steps/{request_type}": [
+    "admin"
+  ],
+  "PUT /api/v1/budgets/{budget_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/employees/{employee_id}/bank-account": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/expenses/policy-limits/categories/{category_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/expenses/policy-limits/{category}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/adjustments/{adjustment_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/goods-receipts/{grn_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/issues/{issue_id}": [
+    "accountant",
+    "admin",
+    "department_manager",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/items/{item_id}/units": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/purchase-orders/{po_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/settings": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/stocktakes/{stocktake_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/stocktakes/{stocktake_id}/counts": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/inventory/transfers/{transfer_id}": [
+    "accountant",
+    "admin",
+    "payroll_manager"
+  ],
+  "PUT /api/v1/memberships/{membership_id}/permissions/override": [
+    "admin"
+  ],
+  "PUT /api/v1/memberships/{membership_id}/role": [
+    "admin"
+  ],
+  "PUT /api/v1/organisation": [
+    "admin"
+  ],
+  "PUT /api/v1/posting-account-mappings/{role}": [
+    "accountant",
+    "admin"
+  ]
+}
