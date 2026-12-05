@@ -35,9 +35,9 @@ class AccountingSettings(Base):
     )
 
     # D13 (interim period control): no journal may be dated on or before
-    # this day. Enforced by every journal writer that goes through
-    # app/services/posting.py or post_manual_journal_entry, and by the
-    # inventory stock-posting engine. NULL means nothing is locked.
+    # this day. Enforced by app/services/posting.py, which every journal
+    # writer goes through, and by the inventory stock-posting engine. NULL
+    # means nothing is locked.
     lock_date: Mapped[date | None] = mapped_column(Date)
 
     updated_at: Mapped[datetime] = mapped_column(

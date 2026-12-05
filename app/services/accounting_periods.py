@@ -2,9 +2,9 @@
 
 An organisation may set a lock date in its accounting settings; nothing may
 then be posted on or before that day. It is enforced at the bottom of every
-journal writer (app/services/posting.py and post_manual_journal_entry) and of
-the inventory stock-posting engine, so no caller can forget it. Full
-accounting periods (audit Phase 15) will replace it.
+journal writer (app/services/posting.py) and of the inventory stock-posting
+engine, so no caller can forget it. Full accounting periods (audit Phase 15)
+will replace it.
 """
 
 import uuid

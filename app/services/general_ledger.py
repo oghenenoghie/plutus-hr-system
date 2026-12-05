@@ -11,14 +11,12 @@ from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import (
     AccountLedgerLine,
     AccountLedgerOut,
-    JournalEntryLineCreate,
     JournalEntryOut,
     LedgerEntryOut,
     TrialBalanceGroup,
     TrialBalanceLine,
     TrialBalanceReport,
 )
-from app.services.accounting_periods import require_open_period
 from app.services.jurisdiction import organisation_currency
 from app.services.posting import reverse_journal, today_lagos
 
@@ -160,71 +158,6 @@ def trial_balance_report(
         difference_minor=total_debit - total_credit,
         balanced=total_debit == total_credit,
     )
-
-
-def post_manual_journal_entry(
-    db: Session,
-    *,
-    org_id: uuid.UUID,
-    description: str,
-    lines: list[JournalEntryLineCreate],
-) -> list[LedgerEntryOut]:
-    if len(lines) < 2:
-        raise ValueError("a journal entry needs at least two lines")
-    # These lines carry no accounting date of their own: reports date them
-    # by created_at, i.e. today.
-    require_open_period(db, org_id=org_id, entry_date=today_lagos())
-
-    accounts_by_code = _chart_accounts_by_code(db, org_id=org_id)
-    total_debit = 0
-    total_credit = 0
-    for line in lines:
-        if line.account_code not in accounts_by_code:
-            raise ValueError(f"unknown account code: {line.account_code}")
-        if line.debit_minor < 0 or line.credit_minor < 0:
-            raise ValueError("amounts cannot be negative")
-        if (line.debit_minor > 0) == (line.credit_minor > 0):
-            raise ValueError(
-                f"line for {line.account_code} must be either a debit or a credit, not both/neither"
-            )
-        total_debit += line.debit_minor
-        total_credit += line.credit_minor
-
-    if total_debit != total_credit:
-        raise ValueError(f"entry does not balance: debits {total_debit} != credits {total_credit}")
-
-    journal_entry_id = uuid.uuid4()
-    entries = []
-    for line in lines:
-        entry = LedgerEntry(
-            org_id=org_id,
-            journal_entry_id=journal_entry_id,
-            account=line.account_code,
-            debit_minor=line.debit_minor,
-            credit_minor=line.credit_minor,
-            description=line.description or description,
-        )
-        db.add(entry)
-        entries.append(entry)
-    db.flush()
-
-    return [
-        LedgerEntryOut(
-            id=entry.id,
-            org_id=entry.org_id,
-            journal_entry_id=entry.journal_entry_id,
-            pay_run_id=entry.pay_run_id,
-            employee_id=entry.employee_id,
-            department_id=entry.department_id,
-            account=entry.account,
-            account_name=accounts_by_code[entry.account].name,
-            debit_minor=entry.debit_minor,
-            credit_minor=entry.credit_minor,
-            description=entry.description,
-            created_at=entry.created_at,
-        )
-        for entry in entries
-    ]
 
 
 def get_journal(db: Session, *, org_id: uuid.UUID, journal_entry_id: uuid.UUID) -> JournalEntryOut:

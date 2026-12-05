@@ -1,11 +1,11 @@
 """The posting engine: the one place a journal header and its ledger lines
-are written together. Evolved from post_manual_journal_entry
-(app/services/general_ledger.py) per ACCOUNTING_IMPLEMENTATION_AUDIT.md §20.
+are written together, per ACCOUNTING_IMPLEMENTATION_AUDIT.md §20.
 
-Writers that have been moved onto it so far: pay-run lock (one journal per
-payslip), NSITF accrual, pay-run reversal, and statutory remittance. Bills,
-invoices, credit notes, fixed assets, contractor WHT and manual journals
-still write ledger_entries directly and so have no header yet.
+Every journal writer goes through it: payroll (pay-run lock, reversal,
+disbursement), statutory accruals and remittances, loans, expense claims,
+bills, invoices and receipts, credit notes, direct expenditure, fixed
+assets, contractor WHT, bank opening balances and reconciliation
+adjustments, inventory, and manual journals.
 """
 
 import uuid

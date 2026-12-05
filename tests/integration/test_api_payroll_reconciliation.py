@@ -232,17 +232,6 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert "payroll_reconciliation.exception_resolved" in audit_actions
     assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
 
-    audit_history = client.get(
-        f"/api/v1/company-bank-accounts/{bank_id}/payroll-audit-history",
-        headers=headers,
-    )
-    assert audit_history.status_code == 200, audit_history.text
-    audit_events = audit_history.json()
-    audit_actions = {entry["action"] for entry in audit_events}
-    assert "payroll_reconciliation.statement_line_classified" in audit_actions
-    assert "payroll_reconciliation.exception_resolved" in audit_actions
-    assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
-
     operations = client.get(
         f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report",
         headers=headers,
