@@ -35,6 +35,7 @@ from app.services.analytics.common import (
     trend,
 )
 from app.services.analytics.filters import AnalyticsFilters, month_keys
+from app.services.posting import excludes_year_end_close
 
 HREF = "/analytics/financial"
 
@@ -58,6 +59,7 @@ def _lines(filters: AnalyticsFilters, org_id: uuid.UUID, *columns: Any) -> Any:
         LedgerEntry.org_id == org_id,
         JournalEntry.entry_date.between(filters.date_from, filters.date_to),
         JournalEntry.currency == filters.currency,
+        excludes_year_end_close(),
     ]
     if filters.department_ids:
         conditions.append(LedgerEntry.department_id.in_(filters.department_ids))
@@ -175,6 +177,7 @@ def budget_vs_actual(
                     JournalEntry.id == LedgerEntry.journal_entry_id,
                     JournalEntry.entry_date.between(Budget.period_start, Budget.period_end),
                     JournalEntry.currency == filters.currency,
+                    excludes_year_end_close(),
                 ),
             )
             .where(BudgetLine.budget_id.in_(ids))

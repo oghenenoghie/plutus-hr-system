@@ -15,6 +15,7 @@ from app.schemas.budgets import (
     BudgetOut,
     BudgetVsActualOut,
 )
+from app.services.posting import excludes_year_end_close
 
 _BUDGETABLE_TYPES = (AccountType.REVENUE, AccountType.EXPENSE)
 
@@ -188,6 +189,8 @@ def budget_vs_actual(db: Session, budget: Budget) -> BudgetVsActualOut:
         )
     )
 
+    # Year-end closing journals zero revenue and expense into retained
+    # earnings; actuals must still show what was earned and spent.
     accounting_date = _accounting_date()
     stmt = (
         select(
@@ -200,6 +203,7 @@ def budget_vs_actual(db: Session, budget: Budget) -> BudgetVsActualOut:
             LedgerEntry.org_id == budget.org_id,
             accounting_date >= budget.period_start,
             accounting_date <= budget.period_end,
+            excludes_year_end_close(),
         )
         .group_by(LedgerEntry.account)
     )

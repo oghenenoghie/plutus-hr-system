@@ -12,8 +12,8 @@ import uuid
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta, timezone
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from app.domain.accounting.posting_rules import PostingLine, assert_balanced, mirror_postings
 from app.models.chart_account import ChartAccount
@@ -255,3 +255,23 @@ def reverse_journal(
     db.flush()
     _write_lines(db, org_id=org_id, header=header, lines=mirrored)
     return header
+
+
+def excludes_year_end_close() -> ColumnElement[bool]:
+    """A condition on JournalEntry, outer-joined to ledger_entries, that
+    leaves out year-end closing journals and their reversals. Profit and
+    loss figures use it: a closed year must still show the revenue and
+    expenses it earned, which its closing journal moved to retained
+    earnings. Lines from before journals carried a header are kept."""
+    closing = aliased(JournalEntry)
+    closing_ids = select(closing.id).where(closing.source_type == JournalSourceType.YEAR_END_CLOSE)
+    return or_(
+        JournalEntry.id.is_(None),
+        and_(
+            JournalEntry.source_type != JournalSourceType.YEAR_END_CLOSE,
+            or_(
+                JournalEntry.reversal_of_id.is_(None),
+                JournalEntry.reversal_of_id.not_in(closing_ids),
+            ),
+        ),
+    )
