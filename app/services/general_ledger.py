@@ -3,10 +3,10 @@ from collections import defaultdict
 from datetime import date
 
 from sqlalchemy import ColumnElement, Date, cast, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.models.chart_account import AccountType, ChartAccount
-from app.models.journal_entry import JournalEntry
+from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.schemas.general_ledger import (
     AccountLedgerLine,
@@ -20,7 +20,7 @@ from app.schemas.general_ledger import (
 )
 from app.services.accounting_periods import require_open_period
 from app.services.jurisdiction import organisation_currency
-from app.services.posting import today_lagos
+from app.services.posting import reverse_journal, today_lagos
 
 
 def _chart_accounts_by_code(db: Session, *, org_id: uuid.UUID) -> dict[str, ChartAccount]:
@@ -291,6 +291,9 @@ def get_journal(db: Session, *, org_id: uuid.UUID, journal_entry_id: uuid.UUID) 
         currency=header.currency,
         reversal_of_id=header.reversal_of_id,
         reversal_reason=header.reversal_reason,
+        reversed_by_id=db.scalar(
+            select(JournalEntry.id).where(JournalEntry.reversal_of_id == header.id)
+        ),
         created_by=header.created_by,
         created_at=header.created_at,
         lines=line_out,
@@ -321,6 +324,9 @@ def account_ledger(
     effective_date = func.coalesce(
         JournalEntry.entry_date, cast(func.timezone("Africa/Lagos", LedgerEntry.created_at), Date)
     )
+    # At most one journal can reverse another (unique reversal_of_id), so
+    # this join never duplicates a line.
+    reversal = aliased(JournalEntry)
     base = (
         select(
             LedgerEntry,
@@ -328,11 +334,18 @@ def account_ledger(
             JournalEntry.source_type,
             JournalEntry.source_event,
             JournalEntry.reference,
+            JournalEntry.reversal_of_id,
+            reversal.id.label("reversed_by_id"),
         )
         .outerjoin(
             JournalEntry,
             (JournalEntry.id == LedgerEntry.journal_entry_id)
             & (JournalEntry.org_id == LedgerEntry.org_id),
+        )
+        .outerjoin(
+            reversal,
+            (reversal.reversal_of_id == LedgerEntry.journal_entry_id)
+            & (reversal.org_id == LedgerEntry.org_id),
         )
         .where(LedgerEntry.org_id == org_id, LedgerEntry.account == account_code)
     )
@@ -371,7 +384,7 @@ def account_ledger(
     rows = rows[:limit]
     running = opening_balance
     entries = []
-    for line, entry_day, source_type, source_event, reference in rows:
+    for line, entry_day, source_type, source_event, reference, reversal_of, reversed_by in rows:
         running += line.debit_minor - line.credit_minor
         entries.append(
             AccountLedgerLine(
@@ -386,6 +399,8 @@ def account_ledger(
                 credit_minor=line.credit_minor,
                 running_balance_minor=running,
                 created_at=line.created_at,
+                reversal_of_id=reversal_of,
+                reversed_by_id=reversed_by,
             )
         )
     return AccountLedgerOut(
@@ -399,4 +414,147 @@ def account_ledger(
         closing_balance_minor=running,
         entries=entries,
         truncated=truncated,
+    )
+
+
+class JournalReversalRefused(ValueError):
+    """The journal exists, but it must not be reversed from the general
+    ledger: it is already reversed, is itself a reversal, or belongs to a
+    document whose own action keeps the document and the ledger in step."""
+
+
+# Why each non-manual journal can't be reversed from the general ledger,
+# and where to correct it instead. Reversing, say, a bill's journal here
+# would leave the bill approved and owed while its ledger lines vanish.
+# Only manual journals have no document to keep in step with.
+DOCUMENT_REVERSAL_FLOWS: dict[JournalSourceType, str] = {
+    JournalSourceType.PAYROLL: "It was posted by a pay run. Reverse the pay run from Payroll.",
+    JournalSourceType.PAYROLL_DISBURSEMENT: (
+        "It was posted when a pay run was paid. Correct it from the pay run in Payroll."
+    ),
+    JournalSourceType.STATUTORY_ACCRUAL: (
+        "It was posted by a pay run's statutory accrual. Reverse the pay run from Payroll."
+    ),
+    JournalSourceType.STATUTORY_REMITTANCE: (
+        "It was posted when a statutory liability was remitted. Correct it from Compliance."
+    ),
+    JournalSourceType.EXPENSE_CLAIM: "It was posted by an expense claim. Correct it from Expenses.",
+    JournalSourceType.EXPENSE_REIMBURSEMENT: (
+        "It was posted when an expense claim was reimbursed. Correct it from Expenses."
+    ),
+    JournalSourceType.EXPENDITURE: (
+        "It was posted by a direct expenditure. Correct it from that expenditure."
+    ),
+    JournalSourceType.BILL: "It was posted by a vendor bill. Void the bill instead.",
+    JournalSourceType.VENDOR_PAYMENT: (
+        "It was posted by a bill payment. Reverse the payment from its bill instead."
+    ),
+    JournalSourceType.CONTRACTOR_PAYMENT: (
+        "It was posted by a contractor payment. Correct it from Contractors."
+    ),
+    JournalSourceType.INVOICE: "It was posted by a customer invoice. Void the invoice instead.",
+    JournalSourceType.CUSTOMER_PAYMENT: (
+        "It was posted by a customer payment. Reverse the payment from its invoice instead."
+    ),
+    JournalSourceType.RECEIPT: (
+        "It was posted by a customer receipt. Reverse the receipt from its invoice instead."
+    ),
+    JournalSourceType.CREDIT_NOTE: (
+        "It was posted by a credit note. Correct it from the invoice the note belongs to."
+    ),
+    JournalSourceType.LOAN_DISBURSEMENT: (
+        "It was posted when a loan was disbursed. Correct it from Loans."
+    ),
+    JournalSourceType.FIXED_ASSET: "It was posted by a fixed asset. Correct it from Fixed Assets.",
+    JournalSourceType.BANK_TRANSACTION: (
+        "It was posted by a bank reconciliation adjustment. Correct it from Bank Reconciliation."
+    ),
+    JournalSourceType.OPENING_BALANCE: (
+        "It is an opening balance. Correct it where it was entered: the bank account, "
+        "fixed asset or inventory settings."
+    ),
+    JournalSourceType.REVERSAL: "A reversal cannot itself be reversed. Post a new journal instead.",
+    JournalSourceType.YEAR_END_CLOSE: (
+        "It is a year-end closing entry. Reopen the financial year instead."
+    ),
+    JournalSourceType.LEGACY: (
+        "It was recorded before journals carried their source, so the document it belongs "
+        "to can't be identified. Post a correcting manual journal instead."
+    ),
+    JournalSourceType.GOODS_RECEIPT: (
+        "It was posted by a goods receipt. Reverse the receipt from Inventory."
+    ),
+    JournalSourceType.STOCK_ISSUE: "It was posted by a stock issue. Reverse the issue from Inventory.",
+    JournalSourceType.STOCK_ADJUSTMENT: (
+        "It was posted by a stock adjustment. Correct it with another adjustment in Inventory."
+    ),
+    JournalSourceType.STOCK_TRANSFER: (
+        "It was posted by a stock transfer. Correct it from the transfer in Inventory."
+    ),
+    JournalSourceType.STOCKTAKE: (
+        "It was posted by a stocktake. Correct it with a stock adjustment in Inventory."
+    ),
+}
+
+
+def reverse_manual_journal(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    journal_entry_id: uuid.UUID,
+    reason: str,
+    reversal_date: date | None = None,
+    actor_account_id: uuid.UUID | None = None,
+) -> JournalEntry:
+    """Reverse an approved manual journal from the general ledger. Every
+    line is mirrored on reversal_date (today, Nigeria time, by default),
+    which must fall in an open period and not before the original.
+
+    Raises LookupError if the journal doesn't exist in this organisation,
+    JournalReversalRefused if it may not be reversed here (with where to
+    correct it instead), and ValueError for a bad reason or date."""
+    header = db.scalar(
+        select(JournalEntry)
+        .where(JournalEntry.id == journal_entry_id, JournalEntry.org_id == org_id)
+        .with_for_update()
+    )
+    if header is None:
+        has_lines = db.scalar(
+            select(LedgerEntry.id)
+            .where(LedgerEntry.org_id == org_id, LedgerEntry.journal_entry_id == journal_entry_id)
+            .limit(1)
+        )
+        if has_lines is None:
+            raise LookupError("journal not found")
+        raise JournalReversalRefused(
+            "This journal can't be reversed here. "
+            + DOCUMENT_REVERSAL_FLOWS[JournalSourceType.LEGACY]
+        )
+    if header.reversal_of_id is not None:
+        raise JournalReversalRefused(
+            "This journal can't be reversed here. "
+            + DOCUMENT_REVERSAL_FLOWS[JournalSourceType.REVERSAL]
+        )
+    if header.source_type != JournalSourceType.MANUAL_JOURNAL:
+        flow = DOCUMENT_REVERSAL_FLOWS.get(
+            header.source_type, "It was posted by a document. Correct it from that document."
+        )
+        raise JournalReversalRefused(f"This journal can't be reversed here. {flow}")
+    reversed_by = db.scalar(select(JournalEntry.id).where(JournalEntry.reversal_of_id == header.id))
+    if reversed_by is not None:
+        raise JournalReversalRefused("This journal has already been reversed.")
+
+    on = reversal_date or today_lagos()
+    if on < header.entry_date:
+        raise ValueError(
+            f"the reversal date {on.isoformat()} is before the journal's date "
+            f"{header.entry_date.isoformat()}"
+        )
+    return reverse_journal(
+        db,
+        org_id=org_id,
+        journal_id=header.id,
+        reversal_date=on,
+        reason=reason,
+        actor_account_id=actor_account_id,
     )
