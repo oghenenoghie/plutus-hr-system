@@ -4,10 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.accounting_period import AccountingPeriod
-from app.models.membership import Role
 from app.schemas.accounting_periods import (
     AccountingPeriodGenerate,
     AccountingPeriodOut,
@@ -32,8 +32,8 @@ from app.services.year_end_close import (
 )
 
 router = APIRouter(prefix="/accounting-periods", tags=["accounting"])
-_CHANGE = require_roles(Role.ADMIN, Role.ACCOUNTANT)
-_VIEW = require_roles(Role.ADMIN, Role.ACCOUNTANT, Role.PAYROLL_MANAGER, Role.AUDITOR)
+_CHANGE = require_permission(Permission.ACCOUNTING_CLOSE_PERIOD)
+_VIEW = require_permission(Permission.ACCOUNTING_VIEW)
 
 
 @router.get("", response_model=list[AccountingPeriodOut])

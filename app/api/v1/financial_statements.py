@@ -5,9 +5,9 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
-from app.models.membership import Role
+from app.domain.permissions import Permission
 from app.models.organisation import Organisation
 from app.schemas.financial_statements import (
     BalanceSheetOut,
@@ -27,9 +27,9 @@ from app.services.vat_report_pdf import render_vat_report_pdf
 
 router = APIRouter(prefix="/financial-statements", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_FINANCIAL_STATEMENTS_VIEW)
 # The VAT report is read-only, so an auditor can read it too.
-_VIEW_VAT = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.AUDITOR)
+_VIEW_VAT = require_permission(Permission.ACCOUNTING_VIEW)
 
 
 def _get_organisation(db: Session, org_id: uuid.UUID) -> Organisation:

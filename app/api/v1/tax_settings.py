@@ -30,10 +30,10 @@ from app.compliance.engine.settings import (
     missing_settings,
 )
 from app.compliance.multicountry import CountryProfile, TaxConfigurationError, get_country_profile
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.account import Account
-from app.models.membership import Role
 from app.models.org_tax_setting import OrgTaxSetting
 from app.schemas.tax_settings import (
     CountryRulesOut,
@@ -62,8 +62,8 @@ from app.services.tax_settings import (
 
 router = APIRouter(prefix="/compliance", tags=["compliance"])
 
-_VIEW = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.AUDITOR)
-_CHANGE = require_roles(Role.ADMIN)
+_VIEW = require_permission(Permission.ACCOUNTING_VIEW)
+_CHANGE = require_permission(Permission.TAX_SETTINGS_MANAGE)
 
 
 def _paragraphs(text: str) -> list[str]:

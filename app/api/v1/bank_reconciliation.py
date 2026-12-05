@@ -11,10 +11,10 @@ from typing import NoReturn
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.ledger_statement_line import LedgerStatementLine
-from app.models.membership import Role
 from app.schemas.bank_reconciliation import (
     LedgerReconciliationAccountHistoryOut,
     LedgerReconciliationHistoryOut,
@@ -30,7 +30,7 @@ from app.services.ledger_reconciliation import (
 
 router = APIRouter(prefix="/bank-reconciliation", tags=["bank-reconciliation"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_BANKING_MANAGE)
 
 _FROZEN_RESPONSES: dict[int | str, dict[str, object]] = {
     status.HTTP_410_GONE: {

@@ -38,6 +38,40 @@ class Permission(str, enum.Enum):
     ANALYTICS_COMPLIANCE_VIEW = "analytics.compliance.view"
     ANALYTICS_FINANCIAL_VIEW = "analytics.financial.view"
     ANALYTICS_REPORTS_EXPORT = "analytics.reports.export"
+    # Accounting and finance routes that used to check roles directly
+    # (ACCOUNTING_IMPLEMENTATION_AUDIT.md §24.3). Each key's role defaults
+    # below admit exactly the roles the old check did, so moving a route
+    # onto one changes nobody's access; tests/unit/route_access_matrix.json
+    # proves it. The keys are new, so no existing per-membership override
+    # reaches further than before either.
+    # Read-only accounting data auditors can already see: periods, settings,
+    # posting mappings, tax settings, statutory liabilities, aging, vendor
+    # and customer statements, the VAT and payroll-cost reports.
+    ACCOUNTING_VIEW = "accounting.view"
+    # Balance sheet and income statement: view, PDF and email.
+    ACCOUNTING_FINANCIAL_STATEMENTS_VIEW = "accounting.financial_statements.view"
+    # Vendors, recurring bills, direct expenditure, contractors and their
+    # payments, emailing vendor statements.
+    ACCOUNTING_PAYABLES_MANAGE = "accounting.payables.manage"
+    # Customers, recurring invoices, credit notes, direct receipts,
+    # emailing customer statements.
+    ACCOUNTING_RECEIVABLES_MANAGE = "accounting.receivables.manage"
+    # Company bank accounts, statement lines and bank reconciliation.
+    ACCOUNTING_BANKING_MANAGE = "accounting.banking.manage"
+    ACCOUNTING_ASSETS_MANAGE = "accounting.assets.manage"  # fixed assets
+    ACCOUNTING_BUDGETS_MANAGE = "accounting.budgets.manage"
+    # Generate, close and reopen accounting periods and fiscal years.
+    ACCOUNTING_CLOSE_PERIOD = "accounting.close_period"
+    # Change accounting settings and posting account mappings.
+    ACCOUNTING_SETTINGS_MANAGE = "accounting.settings.manage"
+    TAX_SETTINGS_MANAGE = "tax.settings.manage"  # change the tax settings
+    # Statutory liabilities: raise the annual ITF liability, file, remit.
+    TAX_REMITTANCES_MANAGE = "tax.remittances.manage"
+    # The expense claims list and policy limits (a manager sees their
+    # reports' claims; the scoping happens in the route).
+    EXPENSES_VIEW = "expenses.view"
+    EXPENSES_MANAGE = "expenses.manage"  # reimburse claims, set policy limits
+    AUDIT_VIEW = "audit.view"  # the audit log and segregation-of-duties report
 
 
 # Keyed by Role.value (a plain str) rather than the Role enum itself — this
@@ -75,6 +109,17 @@ _PAYROLL_MANAGER_PERMISSIONS = frozenset(
         Permission.ANALYTICS_COMPLIANCE_VIEW,
         Permission.ANALYTICS_FINANCIAL_VIEW,
         Permission.ANALYTICS_REPORTS_EXPORT,
+        Permission.ACCOUNTING_VIEW,
+        Permission.ACCOUNTING_FINANCIAL_STATEMENTS_VIEW,
+        Permission.ACCOUNTING_PAYABLES_MANAGE,
+        Permission.ACCOUNTING_RECEIVABLES_MANAGE,
+        Permission.ACCOUNTING_BANKING_MANAGE,
+        Permission.ACCOUNTING_ASSETS_MANAGE,
+        Permission.ACCOUNTING_BUDGETS_MANAGE,
+        Permission.TAX_REMITTANCES_MANAGE,
+        Permission.EXPENSES_VIEW,
+        Permission.EXPENSES_MANAGE,
+        Permission.AUDIT_VIEW,
     }
 )
 
@@ -86,8 +131,11 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "payroll_manager": _PAYROLL_MANAGER_PERMISSIONS,
     # Full Payroll Manager parity per product spec — kept as its own key
     # (not an alias) so an org can override accountant independently via
-    # MembershipPermissionOverride without touching payroll_manager.
-    "accountant": _PAYROLL_MANAGER_PERMISSIONS,
+    # MembershipPermissionOverride without touching payroll_manager. On top
+    # of that, closing periods and changing accounting settings, which the
+    # payroll manager has never been allowed.
+    "accountant": _PAYROLL_MANAGER_PERMISSIONS
+    | {Permission.ACCOUNTING_CLOSE_PERIOD, Permission.ACCOUNTING_SETTINGS_MANAGE},
     # Workforce, attendance and leave only: an HR manager's view of
     # employees is always compensation-masked, and the recruitment,
     # performance, payroll and accounting APIs don't admit the role.
@@ -103,7 +151,11 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             Permission.ANALYTICS_REPORTS_EXPORT,
         }
     ),
-    "manager": frozenset({Permission.EMPLOYEES_VIEW, Permission.PERFORMANCE_MANAGE}),
+    # expenses.view shows a manager only their direct reports' claims (the
+    # route scopes it).
+    "manager": frozenset(
+        {Permission.EMPLOYEES_VIEW, Permission.PERFORMANCE_MANAGE, Permission.EXPENSES_VIEW}
+    ),
     # Scoped to one department at the query layer (departments.manager_id),
     # not by a narrower permission set here. inventory.request likewise only
     # reaches the departments they head.
@@ -120,10 +172,10 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
         }
     ),
     # Strictly read-only: only the pure read grants (REPORTS_VIEW, and
-    # INVENTORY_VIEW / INVENTORY_VALUATION for stock and its value). Auditor
-    # access elsewhere (payroll, compliance, audit log) is wired via
-    # require_roles() on GET endpoints specifically, never through a
-    # *_MANAGE permission.
+    # INVENTORY_VIEW / INVENTORY_VALUATION for stock and its value, the
+    # accounting, expenses and audit *.view keys). Auditor access elsewhere
+    # (payroll, compliance) is wired via require_roles() on GET endpoints
+    # specifically, never through a *_MANAGE permission.
     # Analytics is read-only, so the auditor gets every dashboard whose
     # source it already reads; not financial, since the ledger and
     # statements APIs don't admit the role.
@@ -141,6 +193,9 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             Permission.ANALYTICS_PERFORMANCE_VIEW,
             Permission.ANALYTICS_COMPLIANCE_VIEW,
             Permission.ANALYTICS_REPORTS_EXPORT,
+            Permission.ACCOUNTING_VIEW,
+            Permission.EXPENSES_VIEW,
+            Permission.AUDIT_VIEW,
         }
     ),
     "employee": frozenset(),

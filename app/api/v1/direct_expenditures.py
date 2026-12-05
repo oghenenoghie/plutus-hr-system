@@ -1,16 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.direct_expenditure import DirectExpenditure
-from app.models.membership import Role
 from app.schemas.direct_expenditures import DirectExpenditureCreate, DirectExpenditureOut
 from app.services.audit import record_audit_event
 from app.services.direct_expenditures import create_direct_expenditure, list_direct_expenditures
 
 router = APIRouter(prefix="/direct-expenditures", tags=["accounting"])
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
 
 
 @router.get("", response_model=list[DirectExpenditureOut])

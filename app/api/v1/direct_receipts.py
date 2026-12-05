@@ -3,10 +3,10 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.direct_receipt import DirectReceipt
-from app.models.membership import Role
 from app.schemas.direct_receipts import DirectReceiptCancel, DirectReceiptCreate, DirectReceiptOut
 from app.services.audit import record_audit_event
 from app.services.direct_receipts import (
@@ -18,8 +18,8 @@ from app.services.direct_receipts import (
 )
 
 router = APIRouter(prefix="/direct-receipts", tags=["accounting"])
-# The same roles as direct expenditures.
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+# The receiving side of direct expenditures; by default the same roles.
+_MANAGE = require_permission(Permission.ACCOUNTING_RECEIVABLES_MANAGE)
 
 
 @router.get("", response_model=list[DirectReceiptOut])

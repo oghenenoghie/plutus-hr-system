@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.audit_log import AuditLog
-from app.models.membership import Role
 from app.schemas.audit import AuditLogOut
 
 router = APIRouter(prefix="/audit-log", tags=["audit-log"])
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/audit-log", tags=["audit-log"])
 # Read-only router — widened from Super-Admin-only to include Auditor per
 # the Security & Access spec (an auditor must be able to see the audit
 # trail without being able to write to anything).
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.AUDITOR)
+_VIEW = require_permission(Permission.AUDIT_VIEW)
 
 # Nigeria is UTC+1 all year. A fixed offset, like app/services/posting.py,
 # so the Windows desktop build needs no time zone database.
@@ -32,7 +32,7 @@ def _start_of_day(day: date) -> datetime:
 @router.get("", response_model=list[AuditLogOut])
 def list_audit_log(
     db: Session = Depends(get_tenant_db),
-    _claims: TokenClaims = Depends(_MANAGE),
+    _claims: TokenClaims = Depends(_VIEW),
     entity_type: str | None = None,
     entity_id: uuid.UUID | None = None,
     action: str | None = None,

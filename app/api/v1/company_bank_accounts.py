@@ -9,8 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.audit_log import AuditLog
 from app.models.bank_reconciliation_adjustment import (
     BankReconciliationAdjustment,
@@ -19,7 +20,6 @@ from app.models.bank_reconciliation_adjustment import (
 from app.models.bank_reconciliation_session import BankReconciliationSession
 from app.models.bank_statement_line import BankStatementLine
 from app.models.company_bank_account import CompanyBankAccount
-from app.models.membership import Role
 from app.models.payroll_reconciliation_exception import PayrollReconciliationException
 from app.schemas.audit import AuditLogOut
 from app.schemas.bank_statement_line_allocation import BankStatementLineAllocate
@@ -92,7 +92,7 @@ from app.services.payroll_reconciliation_exceptions import (
 
 router = APIRouter(prefix="/company-bank-accounts", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_BANKING_MANAGE)
 
 
 @router.get(
