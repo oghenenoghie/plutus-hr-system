@@ -23,6 +23,7 @@ from app.schemas.payroll import (
     DisbursementOutcomeOut,
     DisbursementStatusLineOut,
     PayRunCreate,
+    PayRunDisbursementReconciliationOut,
     PayRunOut,
     PayRunReadinessIssueOut,
     PayRunReverseBody,
@@ -38,6 +39,7 @@ from app.services.disbursement import generate_disbursement_file
 from app.services.disbursement_outcomes import (
     list_disbursement_outcomes,
     list_pay_run_disbursement_status,
+    pay_run_disbursement_reconciliation,
     record_disbursement_outcome,
 )
 from app.services.jurisdiction import organisation_currency
@@ -561,6 +563,28 @@ def list_pay_run_disbursement_status_endpoint(
         DisbursementStatusLineOut.model_validate(row)
         for row in list_pay_run_disbursement_status(db, pay_run_id=pay_run_id)
     ]
+
+
+
+@router.get(
+    "/{pay_run_id}/disbursement-reconciliation",
+    response_model=PayRunDisbursementReconciliationOut,
+)
+def get_pay_run_disbursement_reconciliation(
+    pay_run_id: uuid.UUID,
+    db: Session = Depends(get_tenant_db),
+    _claims: TokenClaims = Depends(_VIEW),
+) -> PayRunDisbursementReconciliationOut:
+    """Settlement totals and outstanding employee-level exceptions for a locked run."""
+    pay_run = _get_pay_run_or_404(db, pay_run_id)
+    if pay_run.status != PayRunStatus.LOCKED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="disbursement reconciliation is available only for a locked pay run",
+        )
+    return PayRunDisbursementReconciliationOut.model_validate(
+        pay_run_disbursement_reconciliation(db, pay_run_id=pay_run_id)
+    )
 
 
 @router.post(
