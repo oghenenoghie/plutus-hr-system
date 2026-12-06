@@ -449,6 +449,7 @@ def test_bill_number_is_unique_per_vendor_not_across_the_organisation() -> None:
     assert same_number_for_other_vendor["bill_number"] == "SUPPLIER-INV-001"
     assert same_number_for_other_vendor["vendor_id"] == other_vendor.json()["id"]
 
+
 def test_bill_maker_cannot_approve_when_a_workflow_is_configured() -> None:
     org_id = create_org()
     maker_id = create_account_with_membership(
