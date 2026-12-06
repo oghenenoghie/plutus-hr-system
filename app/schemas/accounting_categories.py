@@ -2,17 +2,24 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 CategoryType = Literal["income", "expenditure"]
 
 
 class AccountingCategoryCreate(BaseModel):
     category_type: CategoryType
-    code: str = Field(min_length=2, max_length=32, pattern=r"^[A-Z0-9][A-Z0-9_-]*$")
+    code: str = Field(min_length=7, max_length=7, pattern=r"^(INC|EXP)-[0-9]{3}$")
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=500)
     chart_account_id: uuid.UUID
+
+    @model_validator(mode="after")
+    def validate_code_prefix(self) -> "AccountingCategoryCreate":
+        expected_prefix = "INC-" if self.category_type == "income" else "EXP-"
+        if not self.code.startswith(expected_prefix):
+            raise ValueError(f"{self.category_type} category codes must start with {expected_prefix}")
+        return self
 
 
 class AccountingCategoryUpdate(BaseModel):
