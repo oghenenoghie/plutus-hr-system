@@ -114,7 +114,7 @@ def register_bill(
         if vat_code.treatment not in {"standard", "zero_rated", "exempt"}:
             raise ValueError("this VAT treatment isn't supported on bills yet")
         vat_treatment = VatTreatment(vat_code.treatment)
-        rate_name = vat_code.name
+        rate_name = vat_code.name[:64]
         worked_out = compute_vat(amount_minor, rate_ppm)
         if vat_minor and vat_minor != worked_out:
             raise ValueError("the VAT entered doesn't match the selected tax code")
