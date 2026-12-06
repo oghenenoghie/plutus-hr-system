@@ -2,8 +2,8 @@
 
 Adds accounting_settings.account_number_ranges, holding only the categories
 whose range differs from the default in app/domain/accounting/numbering.py.
-NULL means every category uses its default range, so no existing
-organisation's numbering changes.
+NULL means every category uses its default range. Nothing is backfilled and
+no account is renumbered: existing organisations keep their numbers.
 """
 
 from typing import Sequence, Union
@@ -12,8 +12,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision: str = "20261208acctnumranges"
-down_revision: Union[str, Sequence[str], None] = "20261207payrollexceptions"
+revision: str = "20261210acctnumberranges"
+down_revision: Union[str, Sequence[str], None] = "20261209permissionkeys"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

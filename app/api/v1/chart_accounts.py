@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
 from app.domain.accounting.chart_template import REVIEW_NOTE, REVIEW_STATUS
-from app.domain.accounting.numbering import CATEGORY_RANGES, CATEGORY_TYPE, AccountCategory
+from app.domain.accounting.numbering import AccountCategory
 from app.domain.permissions import Permission
 from app.models.chart_account import AccountType, ChartAccount
 from app.schemas.chart_accounts import (
@@ -17,8 +17,6 @@ from app.schemas.chart_accounts import (
     ChartAccountUpdate,
     ChartTemplateOut,
     NextAccountNumberOut,
-    NumberingRangeOut,
-    NumberingRangesUpdate,
     TemplateAccountOut,
 )
 from app.services.audit import record_audit_event
@@ -29,13 +27,15 @@ from app.services.chart_accounts import (
     numbering_ranges,
     register_chart_account,
     seed_default_chart_of_accounts,
-    set_numbering_ranges,
     update_chart_account,
 )
 
 router = APIRouter(prefix="/chart-of-accounts", tags=["accounting"])
 
 _MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
+# The proposed default chart is read-only reference data, so anyone who can
+# read the accounting settings can preview it.
+_VIEW = require_permission(Permission.ACCOUNTING_VIEW)
 
 
 def _get_account_or_404(db: Session, account_id: uuid.UUID) -> ChartAccount:
@@ -66,12 +66,16 @@ def create_chart_account(
 @router.get("/next-number", response_model=NextAccountNumberOut)
 def get_next_account_number(
     category: AccountCategory,
+    parent_id: uuid.UUID | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> NextAccountNumberOut:
-    """The number a new account in this category would get."""
+    """The number a new account in this category would get, in the
+    organisation's range for it, next to its parent when it has one."""
     try:
-        number = next_account_number(db, org_id=claims.org_id, category=category)
+        number = next_account_number(
+            db, org_id=claims.org_id, category=category, parent_id=parent_id
+        )
     except ChartAccountError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     low, high = numbering_ranges(db, org_id=claims.org_id)[category]
@@ -80,63 +84,13 @@ def get_next_account_number(
     )
 
 
-def _ranges_out(ranges: dict[AccountCategory, tuple[int, int]]) -> list[NumberingRangeOut]:
-    return [
-        NumberingRangeOut(
-            category=category,
-            type=AccountType(CATEGORY_TYPE[category]),
-            range_from=ranges[category][0],
-            range_to=ranges[category][1],
-            default_from=CATEGORY_RANGES[category][0],
-            default_to=CATEGORY_RANGES[category][1],
-        )
-        for category in AccountCategory
-    ]
-
-
-@router.get("/numbering-ranges", response_model=list[NumberingRangeOut])
-def get_numbering_ranges(
-    db: Session = Depends(get_tenant_db), claims: TokenClaims = Depends(_MANAGE)
-) -> list[NumberingRangeOut]:
-    """The account-number range of every category, with its default."""
-    return _ranges_out(numbering_ranges(db, org_id=claims.org_id))
-
-
-@router.put("/numbering-ranges", response_model=list[NumberingRangeOut])
-def change_numbering_ranges(
-    body: NumberingRangesUpdate,
-    db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
-) -> list[NumberingRangeOut]:
-    """Move the ranges of the categories sent; the others keep theirs."""
-    try:
-        ranges = set_numbering_ranges(
-            db,
-            org_id=claims.org_id,
-            ranges={entry.category: (entry.range_from, entry.range_to) for entry in body.ranges},
-            actor_account_id=claims.account_id,
-        )
-    except ChartAccountError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    record_audit_event(
-        db,
-        org_id=claims.org_id,
-        account_id=claims.account_id,
-        role=claims.role,
-        action="chart_of_accounts.numbering_ranges.update",
-        entity_type="accounting_settings",
-        entity_id=claims.org_id,
-        metadata=body.model_dump(mode="json"),
-    )
-    return _ranges_out(ranges)
-
-
 @router.get("/template", response_model=ChartTemplateOut)
 def get_chart_template(
-    db: Session = Depends(get_tenant_db), claims: TokenClaims = Depends(_MANAGE)
+    db: Session = Depends(get_tenant_db), claims: TokenClaims = Depends(_VIEW)
 ) -> ChartTemplateOut:
-    """The audit's proposed default chart, pending an accountant's review,
-    set against the organisation's own. A preview: nothing is applied."""
+    """The audit's proposed default chart (§15.3), pending a qualified
+    accountant's review, set against the organisation's own. A preview
+    only: there is no route that applies it."""
     return ChartTemplateOut(
         review_status=REVIEW_STATUS,
         review_note=REVIEW_NOTE,

@@ -22,6 +22,7 @@ overlap:
 
 import enum
 from collections.abc import Iterable, Mapping, Sequence
+from itertools import pairwise
 
 # The chart account types (app.models.chart_account.AccountType values),
 # kept as plain strings so this module stays free of the ORM; AccountType
@@ -183,14 +184,17 @@ NUMBER_MIN = 1000
 NUMBER_MAX = 9999
 
 
-def ranges_with_overrides(overrides: Mapping[str, Sequence[int]] | None) -> dict[
-    AccountCategory, tuple[int, int]
-]:
-    """Every category's range: the organisation's own where it has changed
-    one (accounting_settings.account_number_ranges), else the default."""
+def ranges_with_overrides(
+    overrides: Mapping[str, Sequence[int]] | None,
+) -> dict[AccountCategory, tuple[int, int]]:
+    """Every category's range: the organisation's own where it has moved
+    one (accounting_settings.account_number_ranges), else the default. A
+    stored key that is no longer a category is ignored."""
     ranges = dict(CATEGORY_RANGES)
+    known = {category.value for category in AccountCategory}
     for key, bounds in (overrides or {}).items():
-        ranges[AccountCategory(key)] = (int(bounds[0]), int(bounds[1]))
+        if key in known:
+            ranges[AccountCategory(key)] = (int(bounds[0]), int(bounds[1]))
     return ranges
 
 
@@ -206,15 +210,11 @@ def check_ranges(ranges: Ranges) -> None:
     for category, (low, high) in ranges.items():
         label = CATEGORY_LABELS[category]
         if not NUMBER_MIN <= low <= NUMBER_MAX or not NUMBER_MIN <= high <= NUMBER_MAX:
-            raise ValueError(
-                f"{label}: account numbers are four digits, {NUMBER_MIN}–{NUMBER_MAX}"
-            )
+            raise ValueError(f"{label}: account numbers are four digits, {NUMBER_MIN}–{NUMBER_MAX}")
         if low > high:
             raise ValueError(f"{label}: the range starts at {low}, after it ends at {high}")
     ordered = sorted(ranges.items(), key=lambda item: item[1][0])
-    for (before, (_, before_high)), (after, (after_low, _)) in zip(
-        ordered, ordered[1:], strict=False
-    ):
+    for (before, (_, before_high)), (after, (after_low, _)) in pairwise(ordered):
         if after_low <= before_high:
             raise ValueError(
                 f"{CATEGORY_LABELS[before]} and {CATEGORY_LABELS[after]} ranges overlap"
@@ -227,7 +227,8 @@ def in_range(number: str, category: AccountCategory, ranges: Ranges | None = Non
 
 
 def check_number(number: str, category: AccountCategory, ranges: Ranges | None = None) -> None:
-    """A number is four digits within its category's range."""
+    """A number is four digits within its category's range: the
+    organisation's range when `ranges` is given, else the default."""
     if not in_range(number, category, ranges):
         low, high = (ranges or CATEGORY_RANGES)[category]
         raise ValueError(
@@ -237,19 +238,32 @@ def check_number(number: str, category: AccountCategory, ranges: Ranges | None =
 
 
 def next_free_number(
-    category: AccountCategory, taken: Iterable[str], ranges: Ranges | None = None
+    category: AccountCategory,
+    taken: Iterable[str],
+    ranges: Ranges | None = None,
+    *,
+    after: str | None = None,
 ) -> str:
     """The lowest unused number in the category's range, in steps of 10 when
     there's room (1010, 1020, ...) so related accounts can go in between,
-    and otherwise the lowest unused number at all."""
+    and otherwise the lowest unused number at all.
+
+    With `after` (a parent account's number inside the range), the search
+    starts just above it, so a child lands next to its parent (audit §16.3);
+    if everything above the parent is taken, the whole range is searched."""
     low, high = (ranges or CATEGORY_RANGES)[category]
     used = {int(number) for number in taken if number.isdigit()}
-    for candidate in range(low, high + 1, 10):
-        if candidate not in used:
-            return str(candidate)
-    for candidate in range(low, high + 1):
-        if candidate not in used:
-            return str(candidate)
+    starts = [low]
+    if after is not None and after.isdigit() and low <= int(after) < high:
+        starts.insert(0, int(after) + 1)
+    for start in starts:
+        first_ten = -(-start // 10) * 10  # the first multiple of 10 at or above start
+        for candidate in range(first_ten, high + 1, 10):
+            if candidate not in used:
+                return str(candidate)
+        for candidate in range(start, high + 1):
+            if candidate not in used:
+                return str(candidate)
     raise ValueError(f"every number from {low} to {high} is in use")
 
 

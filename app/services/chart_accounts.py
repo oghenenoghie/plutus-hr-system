@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from app.compliance.engine.rules import CountryRuleSet
 from app.domain.accounting.chart_template import CHART_TEMPLATE, TemplateAccount
 from app.domain.accounting.numbering import (
-    CATEGORY_LABELS,
     CATEGORY_RANGES,
     AccountCategory,
+    Ranges,
     category_for,
     check_category,
     check_number,
@@ -252,11 +252,27 @@ def numbering_ranges(db: Session, *, org_id: uuid.UUID) -> dict[AccountCategory,
     """Every category's account-number range for the organisation: its own
     where it has moved one, else the default."""
     overrides = db.scalar(
-        select(AccountingSettings.account_number_ranges).where(
-            AccountingSettings.org_id == org_id
-        )
+        select(AccountingSettings.account_number_ranges).where(AccountingSettings.org_id == org_id)
     )
     return ranges_with_overrides(overrides)
+
+
+def accounts_outside_ranges(
+    db: Session, *, org_id: uuid.UUID, ranges: Ranges
+) -> dict[AccountCategory, list[ChartAccount]]:
+    """The accounts whose number is outside their category's range, by
+    category. They keep their numbers and keep working: a range only checks
+    numbers given or changed after it was set (audit §16.3)."""
+    outside: dict[AccountCategory, list[ChartAccount]] = {}
+    for account in db.scalars(
+        select(ChartAccount)
+        .where(ChartAccount.org_id == org_id)
+        .order_by(ChartAccount.account_number)
+    ):
+        category = AccountCategory(account.category)
+        if not in_range(account.account_number, category, ranges):
+            outside.setdefault(category, []).append(account)
+    return outside
 
 
 def set_numbering_ranges(
@@ -267,33 +283,17 @@ def set_numbering_ranges(
     actor_account_id: uuid.UUID | None,
 ) -> dict[AccountCategory, tuple[int, int]]:
     """Move the ranges of the categories given; the others keep theirs. The
-    result must still be a valid set (four digits, no overlaps), and every
-    account already in the chart must stay inside its category's range, so
-    nothing already numbered is left outside. Only ranges that differ from
-    the default are stored."""
+    result must still be a valid set (four digits, no overlaps). Nothing is
+    renumbered: an account already outside its new range keeps its number
+    and keeps working, and only numbers given or changed from now on are
+    checked against the new range. Only ranges that differ from the default
+    are stored."""
     merged = numbering_ranges(db, org_id=org_id)
     merged.update(ranges)
     try:
         check_ranges(merged)
     except ValueError as exc:
         raise ChartAccountError(str(exc)) from exc
-
-    outside = [
-        f"{number} {name} ({CATEGORY_LABELS[AccountCategory(category)]})"
-        for number, name, category in db.execute(
-            select(ChartAccount.account_number, ChartAccount.name, ChartAccount.category)
-            .where(ChartAccount.org_id == org_id)
-            .order_by(ChartAccount.account_number)
-        ).all()
-        if number.isdigit() and not in_range(number, AccountCategory(category), merged)
-    ]
-    if outside:
-        shown = ", ".join(outside[:5])
-        more = f" and {len(outside) - 5} more" if len(outside) > 5 else ""
-        raise ChartAccountError(
-            f"these accounts would fall outside their category's range: {shown}{more}. "
-            "Renumber them first or choose a range that includes them"
-        )
 
     overrides = {
         category.value: [low, high]
@@ -310,10 +310,32 @@ def set_numbering_ranges(
     return merged
 
 
-def next_account_number(db: Session, *, org_id: uuid.UUID, category: AccountCategory) -> str:
+def _parent_number(db: Session, org_id: uuid.UUID, parent_id: uuid.UUID | None) -> str | None:
+    if parent_id is None:
+        return None
+    return db.scalar(
+        select(ChartAccount.account_number).where(
+            ChartAccount.id == parent_id, ChartAccount.org_id == org_id
+        )
+    )
+
+
+def next_account_number(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    category: AccountCategory,
+    parent_id: uuid.UUID | None = None,
+) -> str:
+    """The number a new account in the category would get: the next free one
+    in the organisation's range, just above the parent's number when it has
+    a parent in that range."""
     try:
         return next_free_number(
-            category, _taken_numbers(db, org_id), numbering_ranges(db, org_id=org_id)
+            category,
+            _taken_numbers(db, org_id),
+            numbering_ranges(db, org_id=org_id),
+            after=_parent_number(db, org_id, parent_id),
         )
     except ValueError as exc:
         raise ChartAccountError(str(exc)) from exc
@@ -332,16 +354,19 @@ def register_chart_account(
     is_posting: bool = True,
 ) -> ChartAccount:
     """A user's own account. With no number, the next free one in the
-    category's range; with no category, the default for its type; with no
-    code, one made from the number (acct_6110), which ledger lines then post
-    to."""
+    organisation's range for the category (next to its parent, if any); a
+    number given must be free and in that range. With no category, the
+    default for its type; with no code, one made from the number
+    (acct_6110), which ledger lines then post to."""
     category = category or category_for(code or "", type)
     ranges = numbering_ranges(db, org_id=org_id)
     try:
         check_category(category, type)
         taken = _taken_numbers(db, org_id)
         if account_number is None:
-            account_number = next_free_number(category, taken, ranges)
+            account_number = next_free_number(
+                category, taken, ranges, after=_parent_number(db, org_id, parent_id)
+            )
         else:
             account_number = account_number.strip()
             check_number(account_number, category, ranges)
@@ -396,18 +421,19 @@ def update_chart_account(
     category: AccountCategory | None = None,
 ) -> ChartAccount:
     """Rename, (de)activate or renumber an account. The code never changes:
-    ledger lines are posted to it (audit A2). A new number or category is
-    checked against the organisation's range for the category, and the
-    category must suit the account's type."""
+    ledger lines are posted to it, so renumbering leaves history alone
+    (audit A2). Only a number or category that actually changes is checked
+    against the organisation's range, so an account numbered before its
+    range moved can still be renamed or deactivated as it is."""
     if name is not None:
         if not name.strip():
             raise ChartAccountError("an account needs a name")
         account.name = name.strip()
     if is_active is not None:
         account.is_active = is_active
-    if account_number is not None or category is not None:
-        new_category = category or AccountCategory(account.category)
-        new_number = account_number.strip() if account_number is not None else account.account_number
+    new_number = account_number.strip() if account_number is not None else account.account_number
+    new_category = category or AccountCategory(account.category)
+    if new_number != account.account_number or new_category.value != account.category:
         try:
             check_category(new_category, account.type)
             check_number(new_number, new_category, numbering_ranges(db, org_id=account.org_id))
@@ -440,8 +466,9 @@ class TemplatePreviewLine:
 
 
 def chart_template_preview(db: Session, *, org_id: uuid.UUID) -> list[TemplatePreviewLine]:
-    """The audit's proposed default chart (§15.3) set against the
-    organisation's own. Read-only: nothing is added or changed."""
+    """The audit's proposed default chart (§15.3), pending an accountant's
+    review, set against the organisation's own. Read-only: nothing is added
+    to or changed in the chart."""
     rows = db.execute(
         select(ChartAccount.code, ChartAccount.account_number).where(ChartAccount.org_id == org_id)
     ).all()

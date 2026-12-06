@@ -61,17 +61,35 @@ class TemplateAccount:
 
 def _system(code: str, name: str, account_type: str, note: str | None = None) -> TemplateAccount:
     number, category = SYSTEM_ACCOUNT_NUMBERS[code]
-    return TemplateAccount(number, name, account_type, category, code, TemplateAccountKind.SYSTEM, note)
+    return TemplateAccount(
+        number, name, account_type, category, code, TemplateAccountKind.SYSTEM, note
+    )
 
 
-def _header(number: str, name: str, account_type: str, category: AccountCategory, code: str,
-            note: str | None = None) -> TemplateAccount:
-    return TemplateAccount(number, name, account_type, category, code, TemplateAccountKind.HEADER, note)
+def _header(
+    number: str,
+    name: str,
+    account_type: str,
+    category: AccountCategory,
+    code: str,
+    note: str | None = None,
+) -> TemplateAccount:
+    return TemplateAccount(
+        number, name, account_type, category, code, TemplateAccountKind.HEADER, note
+    )
 
 
-def _optional(number: str, name: str, account_type: str, category: AccountCategory, code: str,
-              note: str | None = None) -> TemplateAccount:
-    return TemplateAccount(number, name, account_type, category, code, TemplateAccountKind.OPTIONAL, note)
+def _optional(
+    number: str,
+    name: str,
+    account_type: str,
+    category: AccountCategory,
+    code: str,
+    note: str | None = None,
+) -> TemplateAccount:
+    return TemplateAccount(
+        number, name, account_type, category, code, TemplateAccountKind.OPTIONAL, note
+    )
 
 
 _CA = AccountCategory.CURRENT_ASSET
@@ -81,8 +99,14 @@ _OPEX = AccountCategory.OPERATING_EXPENSE
 
 CHART_TEMPLATE: tuple[TemplateAccount, ...] = (
     _system("cash", "Cash on Hand", ASSET),
-    _header("1100", "Bank Accounts", ASSET, _CA, "hdr_bank_accounts",
-            "Each company bank account would sit under it."),
+    _header(
+        "1100",
+        "Bank Accounts",
+        ASSET,
+        _CA,
+        "hdr_bank_accounts",
+        "Each company bank account would sit under it.",
+    ),
     _system("accounts_receivable", "Accounts Receivable", ASSET),
     _system("employee_loan_receivable", "Employee Loans Receivable", ASSET),
     _system("vat_receivable", "VAT Receivable (Input VAT)", ASSET),
@@ -106,8 +130,14 @@ CHART_TEMPLATE: tuple[TemplateAccount, ...] = (
     _system("customer_credits", "Customer Credits / Unapplied Receipts", LIABILITY),
     _system("share_capital", "Share Capital / Owner's Equity", EQUITY),
     _system("retained_earnings", "Retained Earnings", EQUITY),
-    _optional("3200", "Current Year Earnings", EQUITY, _EQ, "current_year_earnings",
-              "Posted to only by a year-end close."),
+    _optional(
+        "3200",
+        "Current Year Earnings",
+        EQUITY,
+        _EQ,
+        "current_year_earnings",
+        "Posted to only by a year-end close.",
+    ),
     _system("revaluation_surplus", "Revaluation Surplus", EQUITY),
     _system("opening_balance_equity", "Opening Balance Equity", EQUITY),
     _system("revenue", "Revenue", REVENUE),
@@ -118,8 +148,12 @@ CHART_TEMPLATE: tuple[TemplateAccount, ...] = (
     _system("payroll_expense_employer_pension", "Employer Pension Contribution", EXPENSE),
     _system("payroll_expense_nsitf", "NSITF Contribution", EXPENSE),
     _system("payroll_expense_itf", "ITF Levy", EXPENSE),
-    _system("benefit_deductions_recovered", "Staff Benefits Recovered", EXPENSE,
-            "Contra-expense; its type still needs an accountant's decision (audit A18)."),
+    _system(
+        "benefit_deductions_recovered",
+        "Staff Benefits Recovered",
+        EXPENSE,
+        "Contra-expense; its type still needs an accountant's decision (audit A18).",
+    ),
     _system("contractor_expense", "Contractor Expense", EXPENSE),
     _optional("6200", "Rent", EXPENSE, _OPEX, "rent_expense"),
     _optional("6300", "Utilities", EXPENSE, _OPEX, "utilities_expense"),
