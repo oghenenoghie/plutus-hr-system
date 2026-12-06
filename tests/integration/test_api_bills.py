@@ -484,4 +484,3 @@ def test_bill_maker_cannot_approve_when_a_workflow_is_configured() -> None:
     approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=checker)
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
-
