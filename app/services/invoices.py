@@ -165,7 +165,7 @@ def register_invoice(
         if vat_code.treatment not in {"standard", "zero_rated", "exempt"}:
             raise ValueError("this VAT treatment isn't supported on invoices yet")
         vat_treatment = VatTreatment(vat_code.treatment)
-        rate_name = vat_code.name
+        rate_name = vat_code.name[:64]
     else:
         rate_name, rate_ppm = resolve_vat(
             treatment=vat_treatment,
