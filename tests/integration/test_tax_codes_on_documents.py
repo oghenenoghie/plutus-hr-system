@@ -37,9 +37,7 @@ def test_selected_tax_codes_calculate_and_snapshot_bill_and_invoice_tax() -> Non
     customer = client.post("/api/v1/customers", headers=headers, json={"name": "Tax-code customer"})
     assert vendor.status_code == customer.status_code == 201
 
-    vat = _tax_code(
-        headers, code="VAT-STD", name="Standard VAT", kind="vat", treatment="standard"
-    )
+    vat = _tax_code(headers, code="VAT-STD", name="Standard VAT", kind="vat", treatment="standard")
     wht = _tax_code(
         headers, code="WHT-SVC", name="WHT services", kind="wht", rule_category="services"
     )
@@ -70,9 +68,7 @@ def test_selected_tax_codes_calculate_and_snapshot_bill_and_invoice_tax() -> Non
 
     approved = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=headers)
     assert approved.status_code == 200, approved.text
-    assert approved.json()["wht_amount_minor"] == compute_wht(
-        amount, "services", NG_2026_1.wht
-    )
+    assert approved.json()["wht_amount_minor"] == compute_wht(amount, "services", NG_2026_1.wht)
 
     invoice_response = client.post(
         "/api/v1/invoices",
@@ -122,8 +118,11 @@ def test_document_tax_code_must_belong_to_the_organisation_and_be_active() -> No
     assert "inactive" in response.json()["detail"]
 
     active_code = _tax_code(
-        headers, code="VAT-FOREIGN", name="Foreign organisation VAT",
-        kind="vat", treatment="standard",
+        headers,
+        code="VAT-FOREIGN",
+        name="Foreign organisation VAT",
+        kind="vat",
+        treatment="standard",
     )
     other_headers = _headers("tax-code-document-other-org@example.com")
     other_vendor = client.post(
