@@ -44,9 +44,7 @@ class Bill(Base):
 
     __tablename__ = "bills"
     __table_args__ = (
-        UniqueConstraint(
-            "org_id", "vendor_id", "bill_number", name="uq_bill_org_vendor_number"
-        ),
+        UniqueConstraint("org_id", "vendor_id", "bill_number", name="uq_bill_org_vendor_number"),
         Index(
             "uq_bill_goods_receipt",
             "goods_receipt_id",

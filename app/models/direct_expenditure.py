@@ -25,6 +25,9 @@ class DirectExpenditure(Base):
     expense_account_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("chart_accounts.id", ondelete="RESTRICT"), nullable=False
     )
+    accounting_category_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounting_categories.id", ondelete="RESTRICT")
+    )
     bank_account_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("company_bank_accounts.id", ondelete="RESTRICT")
     )

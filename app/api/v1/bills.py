@@ -106,6 +106,7 @@ def create_bill(
         request_type=ApprovalRequestType.BILL,
         request_id=bill.id,
         requester_employee_id=None,
+        requester_account_id=claims.account_id,
     )
     record_audit_event(
         db,

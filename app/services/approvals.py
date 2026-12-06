@@ -187,6 +187,13 @@ def decide(
         raise ValueError(f"approval instance is {instance.status.value}, not pending")
 
     steps = get_configured_steps(db, org_id=claims.org_id, request_type=request_type)
+    if (
+        request_type == ApprovalRequestType.BILL
+        and steps
+        and instance.requester_account_id is not None
+        and instance.requester_account_id == claims.account_id
+    ):
+        raise PermissionError("the bill maker cannot approve their own bill")
     current_step = (
         next((s for s in steps if s.step_order == instance.current_step), None) if steps else None
     )

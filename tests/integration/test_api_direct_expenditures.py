@@ -170,3 +170,54 @@ def test_direct_expenditure_is_restricted_to_accounting_roles() -> None:
     headers = auth_headers(login(email)["access_token"])
     denied = client.get("/api/v1/direct-expenditures", headers=headers)
     assert denied.status_code == 403
+
+
+def test_direct_expenditure_uses_catalogue_category_and_enforces_account_mapping() -> None:
+    headers = _headers()
+    expense_id = _account_id(headers, "payroll_expense_gross")
+    accounts = client.get("/api/v1/chart-of-accounts", headers=headers).json()
+    category = client.post(
+        "/api/v1/accounting-categories",
+        headers=headers,
+        json={
+            "category_type": "expenditure",
+            "code": "OFFICE_SUPPLIES",
+            "name": "Office supplies",
+            "chart_account_id": expense_id,
+        },
+    )
+    assert category.status_code == 201, category.text
+
+    created = client.post(
+        "/api/v1/direct-expenditures",
+        headers=headers,
+        json={
+            "expense_account_id": expense_id,
+            "accounting_category_id": category.json()["id"],
+            "payment_method": "cash",
+            "category": "legacy label",
+            "description": "Printer paper and toner",
+            "amount_minor": 12_500,
+            "expenditure_date": "2026-12-01",
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["accounting_category_id"] == category.json()["id"]
+    assert created.json()["category"] == "Office supplies"
+
+    other_expense_id = next(row["id"] for row in accounts if row["code"] == "contractor_expense")
+    mismatch = client.post(
+        "/api/v1/direct-expenditures",
+        headers=headers,
+        json={
+            "expense_account_id": other_expense_id,
+            "accounting_category_id": category.json()["id"],
+            "payment_method": "cash",
+            "category": "Office supplies",
+            "description": "Wrong mapped account",
+            "amount_minor": 12_500,
+            "expenditure_date": "2026-12-01",
+        },
+    )
+    assert mismatch.status_code == 400
+    assert "match" in mismatch.json()["detail"]
