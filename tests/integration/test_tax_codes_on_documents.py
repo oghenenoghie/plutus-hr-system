@@ -120,3 +120,28 @@ def test_document_tax_code_must_belong_to_the_organisation_and_be_active() -> No
     )
     assert response.status_code == 400
     assert "inactive" in response.json()["detail"]
+
+    active_code = _tax_code(
+        headers, code="VAT-FOREIGN", name="Foreign organisation VAT",
+        kind="vat", treatment="standard",
+    )
+    other_headers = _headers("tax-code-document-other-org@example.com")
+    other_vendor = client.post(
+        "/api/v1/vendors", headers=other_headers, json={"name": "Other organisation vendor"}
+    )
+    assert other_vendor.status_code == 201
+    foreign_response = client.post(
+        "/api/v1/bills",
+        headers=other_headers,
+        json={
+            "vendor_id": other_vendor.json()["id"],
+            "bill_number": "FOREIGN-TAX-CODE",
+            "bill_date": "2026-09-01",
+            "due_date": "2026-09-30",
+            "expense_account_code": "contractor_expense",
+            "amount_minor": 100_000_00,
+            "vat_tax_code_id": active_code["id"],
+        },
+    )
+    assert foreign_response.status_code == 400
+    assert "not found" in foreign_response.json()["detail"]
