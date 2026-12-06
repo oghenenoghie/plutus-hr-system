@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.compliance.models import RuleVersion
 from app.domain.accounting.posting_rules import PostingLine
+from app.domain.accounting.tax_codes import RateStatus, TaxKind, resolve_rate
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
@@ -13,6 +14,7 @@ from app.models.bill import Bill, BillPayment, BillStatus
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
+from app.models.tax_code import TaxCode
 from app.services.accounting_categories import validate_category_for_document
 from app.services.inventory_accounting import billable_receipt
 from app.services.jurisdiction import organisation_country
@@ -29,6 +31,43 @@ def _expense_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> C
     return account
 
 
+def _tax_code_rate(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    tax_code_id: uuid.UUID,
+    expected_kind: TaxKind,
+    on: date,
+) -> tuple[TaxCode, int]:
+    """Resolve an active tenant tax code for a transaction date.
+
+    The document stores the selected code and the resolved rate snapshot;
+    the catalogue itself never stores a rate.
+    """
+    code = db.scalar(select(TaxCode).where(TaxCode.id == tax_code_id, TaxCode.org_id == org_id))
+    if code is None:
+        raise ValueError("tax code not found in this organisation")
+    if not code.is_active:
+        raise ValueError(f"tax code {code.code} is inactive")
+    if code.kind != expected_kind.value:
+        raise ValueError(f"select a {expected_kind.value.upper()} tax code")
+    resolved = resolve_rate(
+        expected_kind,
+        treatment=code.treatment,
+        rule_category=code.rule_category,
+        country_code=organisation_country(db, org_id),
+        on=on,
+    )
+    if resolved.status is RateStatus.UNAVAILABLE or resolved.rate_ppm is None:
+        raise ValueError(resolved.reference)
+    if len(resolved.components) > 1:
+        raise ValueError(
+            "this tax code resolves to multiple tax components; "
+            "multi-component document calculations are not supported yet"
+        )
+    return code, resolved.rate_ppm
+
+
 def register_bill(
     db: Session,
     *,
@@ -42,6 +81,8 @@ def register_bill(
     vat_treatment: VatTreatment | None = None,
     vat_rate_name: str | None = None,
     vat_rate_ppm: int | None = None,
+    vat_tax_code_id: uuid.UUID | None = None,
+    wht_tax_code_id: uuid.UUID | None = None,
     vat_minor: int = 0,
     wht_category: str | None = None,
     description: str | None = None,
@@ -58,21 +99,54 @@ def register_bill(
         raise ValueError("vat_minor cannot be negative")
     if due_date < bill_date:
         raise ValueError("due_date cannot be before bill_date")
-    rate_name, rate_ppm = resolve_vat(
-        treatment=vat_treatment,
-        country_code=organisation_country(db, org_id),
-        issue_date=bill_date,
-        rate_name=vat_rate_name,
-        rate_ppm=vat_rate_ppm,
-    )
-    if vat_treatment is not None:
+    rate_name: str | None
+    rate_ppm: int
+    if vat_tax_code_id is not None:
+        if vat_treatment is not None or vat_rate_name is not None or vat_rate_ppm is not None:
+            raise ValueError("choose a VAT tax code or a manual VAT treatment, not both")
+        vat_code, rate_ppm = _tax_code_rate(
+            db,
+            org_id=org_id,
+            tax_code_id=vat_tax_code_id,
+            expected_kind=TaxKind.VAT,
+            on=bill_date,
+        )
+        if vat_code.treatment not in {"standard", "zero_rated", "exempt"}:
+            raise ValueError("this VAT treatment isn't supported on bills yet")
+        vat_treatment = VatTreatment(vat_code.treatment)
+        rate_name = vat_code.name[:64]
         worked_out = compute_vat(amount_minor, rate_ppm)
         if vat_minor and vat_minor != worked_out:
-            raise ValueError(
-                "the VAT entered doesn't match the rate chosen; "
-                "leave it out and it is worked out from the rate"
-            )
+            raise ValueError("the VAT entered doesn't match the selected tax code")
         vat_minor = worked_out
+    else:
+        rate_name, rate_ppm = resolve_vat(
+            treatment=vat_treatment,
+            country_code=organisation_country(db, org_id),
+            issue_date=bill_date,
+            rate_name=vat_rate_name,
+            rate_ppm=vat_rate_ppm,
+        )
+        if vat_treatment is not None:
+            worked_out = compute_vat(amount_minor, rate_ppm)
+            if vat_minor and vat_minor != worked_out:
+                raise ValueError(
+                    "the VAT entered doesn't match the rate chosen; "
+                    "leave it out and it is worked out from the rate"
+                )
+            vat_minor = worked_out
+
+    if wht_tax_code_id is not None:
+        if wht_category is not None:
+            raise ValueError("choose a withholding-tax code or a manual WHT category, not both")
+        wht_code, _ = _tax_code_rate(
+            db,
+            org_id=org_id,
+            tax_code_id=wht_tax_code_id,
+            expected_kind=TaxKind.WHT,
+            on=bill_date,
+        )
+        wht_category = wht_code.rule_category
     _expense_account_or_raise(db, org_id=org_id, code=expense_account_code)
     if accounting_category_id is not None:
         validate_category_for_document(
@@ -95,6 +169,8 @@ def register_bill(
         expense_account_code=expense_account_code,
         accounting_category_id=accounting_category_id,
         amount_minor=amount_minor,
+        vat_tax_code_id=vat_tax_code_id,
+        wht_tax_code_id=wht_tax_code_id,
         vat_treatment=vat_treatment.value if vat_treatment is not None else None,
         vat_rate_name=rate_name,
         vat_rate_ppm=rate_ppm,

@@ -1,7 +1,7 @@
 """The organisation's tax code catalogue: list, create, deactivate, and the
 rate a code carries for a country and date. No rate is stored or entered
 here; see app.domain.accounting.tax_codes for where each one is read from.
-Bills and invoices don't use tax codes yet."""
+Bills and invoices resolve selected tax codes when a document is entered."""
 
 import uuid
 from datetime import UTC, date, datetime

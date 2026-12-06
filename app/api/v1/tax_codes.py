@@ -1,8 +1,7 @@
 """Tax codes (audit Phase 10): a catalogue of VAT and withholding-tax codes,
 each pointing at where its rate is kept rather than holding one. Read with
 accounting.view; created and deactivated with tax.settings.manage, the key
-that changes the organisation's tax settings. Bills and invoices don't use
-tax codes yet."""
+that changes the organisation's tax settings. Bills and invoices use the organisation's selected tax codes."""
 
 from datetime import date
 from uuid import UUID

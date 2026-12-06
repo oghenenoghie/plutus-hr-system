@@ -15,6 +15,8 @@ class BillCreate(BaseModel):
     due_date: date
     expense_account_code: str
     amount_minor: int
+    vat_tax_code_id: uuid.UUID | None = None
+    wht_tax_code_id: uuid.UUID | None = None
     # How VAT applies, as on an invoice; the VAT is then worked out from the
     # rate. Left out, the bill carries vat_minor as entered (none by default).
     vat_treatment: VatTreatment | None = None
@@ -38,6 +40,8 @@ class BillOut(BaseModel):
     due_date: date
     expense_account_code: str
     amount_minor: int
+    vat_tax_code_id: uuid.UUID | None
+    wht_tax_code_id: uuid.UUID | None
     vat_treatment: VatTreatment | None
     vat_rate_name: str | None
     vat_rate_ppm: int
