@@ -28,6 +28,9 @@ class DirectExpenditure(Base):
     bank_account_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("company_bank_accounts.id", ondelete="RESTRICT")
     )
+    department_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("departments.id", ondelete="RESTRICT")
+    )
     expense_account_code: Mapped[str] = mapped_column(String(64), nullable=False)
     payment_account_code: Mapped[str] = mapped_column(String(64), nullable=False)
     payment_method: Mapped[str] = mapped_column(String(16), nullable=False)
