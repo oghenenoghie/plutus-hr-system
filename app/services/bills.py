@@ -11,8 +11,8 @@ from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillPayment, BillStatus
-from app.models.department import Department
 from app.models.chart_account import AccountType, ChartAccount
+from app.models.department import Department
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.models.tax_code import TaxCode
