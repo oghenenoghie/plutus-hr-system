@@ -31,7 +31,7 @@ def _accounts(headers: dict[str, str]) -> dict[str, dict]:
 
 
 def _category(
-    headers: dict[str, str], *, code: str = "INTEREST", category_type: str = "income"
+    headers: dict[str, str], *, code: str = "INC-003", category_type: str = "income"
 ) -> dict:
     accounts = _accounts(headers)
     account = accounts["revenue"] if category_type == "income" else accounts["employee_expense"]
@@ -239,7 +239,7 @@ def test_receipt_journal_is_cancelled_from_its_receipt_not_reversed_directly() -
 
 def test_receipt_needs_an_active_income_category_of_the_organisation() -> None:
     headers = _headers()
-    expenditure = _category(headers, code="SUPPLIES", category_type="expenditure")
+    expenditure = _category(headers, code="EXP-011", category_type="expenditure")
     other = _category(_headers())
     income = _category(headers)
 
