@@ -71,10 +71,16 @@ def test_direct_cash_expenditure_posts_balanced_journal_and_is_listed() -> None:
         params={"account": "cash"},
     )
     assert entries_before.status_code == 200, entries_before.text
-    assert not any(row["description"].startswith("Direct expenditure:") for row in entries_before.json())
-    self_approval = client.post(f"/api/v1/direct-expenditures/{expenditure['id']}/approve", headers=headers)
+    assert not any(
+        row["description"].startswith("Direct expenditure:") for row in entries_before.json()
+    )
+    self_approval = client.post(
+        f"/api/v1/direct-expenditures/{expenditure['id']}/approve", headers=headers
+    )
     assert self_approval.status_code == 403, self_approval.text
-    approved = client.post(f"/api/v1/direct-expenditures/{expenditure['id']}/approve", headers=checker_headers)
+    approved = client.post(
+        f"/api/v1/direct-expenditures/{expenditure['id']}/approve", headers=checker_headers
+    )
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
 
@@ -169,7 +175,9 @@ def test_direct_bank_expenditure_credits_selected_company_bank_account() -> None
         params={"account": "operating_bank"},
     )
     assert no_journal_yet.status_code == 200, no_journal_yet.text
-    assert not any(row["description"].startswith("Direct expenditure:") for row in no_journal_yet.json())
+    assert not any(
+        row["description"].startswith("Direct expenditure:") for row in no_journal_yet.json()
+    )
 
     final_step = client.post(
         f"/api/v1/direct-expenditures/{expenditure['id']}/approve",
