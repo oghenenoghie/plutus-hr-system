@@ -93,9 +93,7 @@ def test_selected_tax_codes_calculate_and_snapshot_bill_and_invoice_tax() -> Non
 
 def test_document_tax_code_must_belong_to_the_organisation_and_be_active() -> None:
     headers = _headers("tax-code-document-validation@example.com")
-    vat = _tax_code(
-        headers, code="VAT-STD", name="Standard VAT", kind="vat", treatment="standard"
-    )
+    vat = _tax_code(headers, code="VAT-STD", name="Standard VAT", kind="vat", treatment="standard")
     inactive = client.post(f"/api/v1/tax-codes/{vat['id']}/deactivate", headers=headers)
     assert inactive.status_code == 200, inactive.text
 
