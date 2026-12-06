@@ -10,6 +10,7 @@ from app.models.company_bank_account import CompanyBankAccount
 from app.models.department import Department
 from app.models.direct_expenditure import DirectExpenditure
 from app.models.journal_entry import JournalSourceType
+from app.services.accounting_categories import validate_category_for_document
 from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.posting import post_journal
 
@@ -20,6 +21,7 @@ def create_direct_expenditure(
     org_id: uuid.UUID,
     actor_account_id: uuid.UUID,
     expense_account_id: uuid.UUID,
+    accounting_category_id: uuid.UUID | None = None,
     department_id: uuid.UUID | None = None,
     payment_method: str,
     bank_account_id: uuid.UUID | None,
@@ -52,6 +54,15 @@ def create_direct_expenditure(
     )
     if expense_account is None:
         raise ValueError("select an active posting expense account belonging to this organisation")
+
+    if accounting_category_id is not None:
+        validate_category_for_document(
+            db,
+            org_id=org_id,
+            category_id=accounting_category_id,
+            category_type="expenditure",
+            account_code=expense_account.code,
+        )
 
     department = None
     if department_id is not None:
@@ -94,6 +105,7 @@ def create_direct_expenditure(
     expenditure = DirectExpenditure(
         org_id=org_id,
         expense_account_id=expense_account.id,
+        accounting_category_id=accounting_category_id,
         bank_account_id=bank_account.id if bank_account else None,
         department_id=department.id if department else None,
         expense_account_code=expense_account.code,
