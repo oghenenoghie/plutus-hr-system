@@ -42,6 +42,7 @@ class DirectExpenditureOut(BaseModel):
     amount_minor: int
     expenditure_date: date
     created_by: uuid.UUID | None
+    status: str
     created_at: datetime
 
     model_config = {"from_attributes": True}
