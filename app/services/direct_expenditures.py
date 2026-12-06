@@ -140,7 +140,6 @@ def list_direct_expenditures(db: Session, *, org_id: uuid.UUID) -> list[DirectEx
     )
 
 
-
 def approve_direct_expenditure(
     db: Session,
     *,
