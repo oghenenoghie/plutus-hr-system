@@ -171,6 +171,7 @@ def test_direct_expenditure_is_restricted_to_accounting_roles() -> None:
     denied = client.get("/api/v1/direct-expenditures", headers=headers)
     assert denied.status_code == 403
 
+
 def test_direct_expenditure_uses_catalogue_category_and_enforces_account_mapping() -> None:
     headers = _headers()
     expense_id = _account_id(headers, "payroll_expense_gross")
@@ -204,9 +205,7 @@ def test_direct_expenditure_uses_catalogue_category_and_enforces_account_mapping
     assert created.json()["accounting_category_id"] == category.json()["id"]
     assert created.json()["category"] == "Office supplies"
 
-    other_expense_id = next(
-        row["id"] for row in accounts if row["code"] == "contractor_expense"
-    )
+    other_expense_id = next(row["id"] for row in accounts if row["code"] == "contractor_expense")
     mismatch = client.post(
         "/api/v1/direct-expenditures",
         headers=headers,
