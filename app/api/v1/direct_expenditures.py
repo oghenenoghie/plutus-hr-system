@@ -70,7 +70,6 @@ def create_expenditure(
     return expenditure
 
 
-
 def _get_expenditure_or_404(
     db: Session, expenditure_id: uuid.UUID, org_id: uuid.UUID
 ) -> DirectExpenditure:
@@ -111,9 +110,14 @@ def approve_expenditure(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
-        action="direct_expenditure.approve", entity_type="direct_expenditure",
-        entity_id=expenditure.id, metadata={"approval_status": instance.status.value},
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="direct_expenditure.approve",
+        entity_type="direct_expenditure",
+        entity_id=expenditure.id,
+        metadata={"approval_status": instance.status.value},
     )
     return expenditure
 
@@ -142,8 +146,13 @@ def reject_expenditure(
     expenditure.status = "rejected"
     db.add(expenditure)
     record_audit_event(
-        db, org_id=claims.org_id, account_id=claims.account_id, role=claims.role,
-        action="direct_expenditure.reject", entity_type="direct_expenditure",
-        entity_id=expenditure.id, metadata={"approval_status": instance.status.value},
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="direct_expenditure.reject",
+        entity_type="direct_expenditure",
+        entity_id=expenditure.id,
+        metadata={"approval_status": instance.status.value},
     )
     return expenditure
