@@ -83,14 +83,14 @@ def test_claim_filed_under_a_category_posts_to_its_mapped_account() -> None:
     manager = _manager_headers(org_id)
     employee = _employee_headers(org_id)
     travel_account = _expense_account(manager, "Travel expense")
-    travel = _category(manager, code="TRAVEL", name="Travel", chart_account_id=travel_account["id"])
+    travel = _category(manager, code="EXP-004", name="Travel", chart_account_id=travel_account["id"])
 
     # Employees can't read the accounting catalogue, but can list the
     # categories a claim can be filed under.
     assert client.get("/api/v1/accounting-categories", headers=employee).status_code == 403
     options = client.get("/api/v1/expenses/categories", headers=employee)
     assert options.status_code == 200, options.text
-    assert options.json() == [{"id": travel["id"], "code": "TRAVEL", "name": "Travel"}]
+    assert options.json() == [{"id": travel["id"], "code": "EXP-004", "name": "Travel"}]
 
     submitted = _claim(employee, accounting_category_id=travel["id"])
     assert submitted.status_code == 201, submitted.text
@@ -112,7 +112,7 @@ def test_claim_text_must_name_a_category_once_the_organisation_has_them() -> Non
     manager = _manager_headers(org_id)
     employee = _employee_headers(org_id)
     account = _expense_account(manager, "Meals expense")
-    meals = _category(manager, code="MEALS", name="Meals", chart_account_id=account["id"])
+    meals = _category(manager, code="EXP-006", name="Meals", chart_account_id=account["id"])
 
     # The old text field still works when it names a category, ignoring case.
     by_text = _claim(employee, category="  meals ")
@@ -133,7 +133,7 @@ def test_claim_category_must_be_an_active_expenditure_category_of_the_organisati
     manager = _manager_headers(org_id)
     employee = _employee_headers(org_id)
     account = _expense_account(manager, "Office expense")
-    office = _category(manager, code="OFFICE", name="Office", chart_account_id=account["id"])
+    office = _category(manager, code="EXP-007", name="Office", chart_account_id=account["id"])
     accounts = {
         row["code"]: row for row in client.get("/api/v1/chart-of-accounts", headers=manager).json()
     }
@@ -149,7 +149,7 @@ def test_claim_category_must_be_an_active_expenditure_category_of_the_organisati
     other_manager = _manager_headers(other_org)
     other_account = _expense_account(other_manager, "Other expense")
     foreign = _category(
-        other_manager, code="OFFICE", name="Office", chart_account_id=other_account["id"]
+        other_manager, code="EXP-007", name="Office", chart_account_id=other_account["id"]
     )
 
     for category_id in (income["id"], foreign["id"], str(uuid.uuid4())):
@@ -181,7 +181,7 @@ def test_approval_is_refused_when_the_category_account_can_no_longer_take_postin
     manager = _manager_headers(org_id)
     employee = _employee_headers(org_id)
     account = _expense_account(manager, "Training expense")
-    training = _category(manager, code="TRAINING", name="Training", chart_account_id=account["id"])
+    training = _category(manager, code="EXP-008", name="Training", chart_account_id=account["id"])
     submitted = _claim(employee, accounting_category_id=training["id"])
     assert submitted.status_code == 201, submitted.text
 
@@ -202,7 +202,7 @@ def test_category_policy_limit_caps_claims_and_is_shared_with_the_text_route() -
     manager = _manager_headers(org_id)
     employee = _employee_headers(org_id)
     account = _expense_account(manager, "Travel expense")
-    travel = _category(manager, code="TRAVEL", name="Travel", chart_account_id=account["id"])
+    travel = _category(manager, code="EXP-004", name="Travel", chart_account_id=account["id"])
 
     limit = client.put(
         f"/api/v1/expenses/policy-limits/categories/{travel['id']}",
@@ -216,7 +216,7 @@ def test_category_policy_limit_caps_claims_and_is_shared_with_the_text_route() -
     over_by_id = _claim(employee, 15_000_00, accounting_category_id=travel["id"])
     assert over_by_id.status_code == 400
     assert "capped at" in over_by_id.json()["detail"]
-    assert _claim(employee, 15_000_00, category="TRAVEL").status_code == 400
+    assert _claim(employee, 15_000_00, category="EXP-004").status_code == 400
     assert _claim(employee, 9_000_00, accounting_category_id=travel["id"]).status_code == 201
 
     # The text route names the same category, so it updates the same limit.
@@ -258,7 +258,7 @@ def test_text_limit_update_is_refused_when_the_name_now_points_at_another_catego
     org_id = create_org()
     manager = _manager_headers(org_id)
     account = _expense_account(manager, "Travel expense")
-    original = _category(manager, code="TRAVEL", name="Travel", chart_account_id=account["id"])
+    original = _category(manager, code="EXP-004", name="Travel", chart_account_id=account["id"])
     limit = client.put(
         "/api/v1/expenses/policy-limits/Travel",
         headers=manager,
@@ -275,7 +275,7 @@ def test_text_limit_update_is_refused_when_the_name_now_points_at_another_catego
         json={"name": "Business travel"},
     )
     assert renamed.status_code == 200, renamed.text
-    newcomer = _category(manager, code="TRAVEL2", name="Travel", chart_account_id=account["id"])
+    newcomer = _category(manager, code="EXP-005", name="Travel", chart_account_id=account["id"])
 
     refused = client.put(
         "/api/v1/expenses/policy-limits/Travel",
@@ -326,7 +326,7 @@ def test_text_limits_from_before_categories_keep_capping_claims() -> None:
     assert _claim(employee, 15_000_00, category="Travel").status_code == 400
 
     account = _expense_account(manager, "Travel expense")
-    travel = _category(manager, code="TRAVEL", name="Travel", chart_account_id=account["id"])
+    travel = _category(manager, code="EXP-004", name="Travel", chart_account_id=account["id"])
 
     # The unlinked limit with the category's exact name still caps claims
     # filed under the category ...
@@ -348,7 +348,7 @@ def test_auditor_cannot_change_category_limits() -> None:
     org_id = create_org()
     manager = _manager_headers(org_id)
     account = _expense_account(manager, "Travel expense")
-    travel = _category(manager, code="TRAVEL", name="Travel", chart_account_id=account["id"])
+    travel = _category(manager, code="EXP-004", name="Travel", chart_account_id=account["id"])
     email = f"expense-categories-auditor-{uuid.uuid4()}@example.com"
     auditor_id = create_account_with_membership(org_id, Role.AUDITOR, email=email)
     auditor = auth_headers(login_with_mfa(auditor_id, email, Role.AUDITOR)["access_token"])
