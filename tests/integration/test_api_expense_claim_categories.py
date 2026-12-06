@@ -83,7 +83,12 @@ def test_claim_filed_under_a_category_posts_to_its_mapped_account() -> None:
     manager = _manager_headers(org_id)
     employee = _employee_headers(org_id)
     travel_account = _expense_account(manager, "Travel expense")
-    travel = _category(manager, code="EXP-004", name="Travel", chart_account_id=travel_account["id"])
+    travel = _category(
+        manager,
+        code="EXP-004",
+        name="Travel",
+        chart_account_id=travel_account["id"],
+    )
 
     # Employees can't read the accounting catalogue, but can list the
     # categories a claim can be filed under.
