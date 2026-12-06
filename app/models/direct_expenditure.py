@@ -9,7 +9,7 @@ from app.models.base import Base
 
 
 class DirectExpenditure(Base):
-    """A business expense paid immediately from cash or a registered company bank account."""
+    """A direct business expenditure submitted for approval before ledger posting."""
 
     __tablename__ = "direct_expenditures"
     __table_args__ = (
@@ -46,5 +46,10 @@ class DirectExpenditure(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="SET NULL")
     )
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending_approval", server_default="pending_approval")
+    status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="pending_approval",
+        server_default="pending_approval",
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
