@@ -24,9 +24,7 @@ def test_accounting_category_accepts_type_specific_code(category_type: str, code
     ("category_type", "code"),
     [("income", "EXP-001"), ("expenditure", "INC-042"), ("income", "INC-1")],
 )
-def test_accounting_category_rejects_wrong_or_malformed_code(
-    category_type: str, code: str
-) -> None:
+def test_accounting_category_rejects_wrong_or_malformed_code(category_type: str, code: str) -> None:
     with pytest.raises(ValidationError):
         AccountingCategoryCreate(
             category_type=category_type,
