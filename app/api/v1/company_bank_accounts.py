@@ -156,9 +156,7 @@ def create_bank_account(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> CompanyBankAccount:
     try:
-        bank_account = register_company_bank_account(
-            db, org_id=claims.org_id, **body.model_dump()
-        )
+        bank_account = register_company_bank_account(db, org_id=claims.org_id, **body.model_dump())
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
