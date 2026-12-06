@@ -7,9 +7,9 @@ from app.core.deps import get_current_claims, get_tenant_db, require_permission
 from app.core.security import TokenClaims
 from app.domain.permissions import Permission
 from app.models.approval import ApprovalRequestType
-from app.services import approvals
 from app.models.direct_expenditure import DirectExpenditure
 from app.schemas.direct_expenditures import DirectExpenditureCreate, DirectExpenditureOut
+from app.services import approvals
 from app.services.audit import record_audit_event
 from app.services.direct_expenditures import (
     approve_direct_expenditure,
