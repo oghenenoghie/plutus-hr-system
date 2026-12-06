@@ -20,6 +20,22 @@ def _headers() -> dict[str, str]:
     return headers
 
 
+def _headers_pair() -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    org_id = create_org()
+    maker_email = f"direct-expenditure-maker-{uuid.uuid4()}@example.com"
+    checker_email = f"direct-expenditure-checker-{uuid.uuid4()}@example.com"
+    final_email = f"direct-expenditure-final-{uuid.uuid4()}@example.com"
+    create_account_with_membership(org_id, Role.ADMIN, email=maker_email)
+    create_account_with_membership(org_id, Role.ADMIN, email=checker_email)
+    create_account_with_membership(org_id, Role.PAYROLL_MANAGER, email=final_email)
+    maker = auth_headers(login(maker_email)["access_token"])
+    checker = auth_headers(login(checker_email)["access_token"])
+    final_approver = auth_headers(login(final_email)["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=maker)
+    assert seeded.status_code == 200, seeded.text
+    return maker, checker, final_approver
+
+
 def _account_id(headers: dict[str, str], code: str) -> str:
     accounts = client.get("/api/v1/chart-of-accounts", headers=headers)
     assert accounts.status_code == 200, accounts.text
@@ -27,7 +43,7 @@ def _account_id(headers: dict[str, str], code: str) -> str:
 
 
 def test_direct_cash_expenditure_posts_balanced_journal_and_is_listed() -> None:
-    headers = _headers()
+    headers, checker_headers, _ = _headers_pair()
     response = client.post(
         "/api/v1/direct-expenditures",
         headers=headers,
@@ -46,6 +62,21 @@ def test_direct_cash_expenditure_posts_balanced_journal_and_is_listed() -> None:
     expenditure = response.json()
     assert expenditure["payment_method"] == "cash"
     assert expenditure["payment_account_code"] == "cash"
+    assert expenditure["status"] == "pending_approval"
+
+    # Submission must not touch the ledger, and the maker cannot self-approve.
+    entries_before = client.get(
+        "/api/v1/general-ledger/entries",
+        headers=headers,
+        params={"account": "cash"},
+    )
+    assert entries_before.status_code == 200, entries_before.text
+    assert not any(row["description"].startswith("Direct expenditure:") for row in entries_before.json())
+    self_approval = client.post(f"/api/v1/direct-expenditures/{expenditure['id']}/approve", headers=headers)
+    assert self_approval.status_code == 403, self_approval.text
+    approved = client.post(f"/api/v1/direct-expenditures/{expenditure['id']}/approve", headers=checker_headers)
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
 
     entries = client.get(
         "/api/v1/general-ledger/entries",
@@ -74,7 +105,7 @@ def test_direct_cash_expenditure_posts_balanced_journal_and_is_listed() -> None:
 
 
 def test_direct_bank_expenditure_credits_selected_company_bank_account() -> None:
-    headers = _headers()
+    headers, checker_headers, final_headers = _headers_pair()
     bank_ledger = client.post(
         "/api/v1/chart-of-accounts",
         headers=headers,
@@ -110,6 +141,37 @@ def test_direct_bank_expenditure_credits_selected_company_bank_account() -> None
     expenditure = response.json()
     assert expenditure["bank_account_id"] == bank.json()["id"]
     assert expenditure["payment_account_code"] == "operating_bank"
+    assert expenditure["status"] == "pending_approval"
+
+    configured = client.put(
+        "/api/v1/approval-workflow-steps/direct_expenditure",
+        headers=headers,
+        json=[
+            {"eligibility_type": "role", "eligible_role": "admin"},
+            {"eligibility_type": "role", "eligible_role": "payroll_manager"},
+        ],
+    )
+    assert configured.status_code == 200, configured.text
+    first_step = client.post(
+        f"/api/v1/direct-expenditures/{expenditure['id']}/approve",
+        headers=checker_headers,
+    )
+    assert first_step.status_code == 200, first_step.text
+    assert first_step.json()["status"] == "pending_approval"
+    no_journal_yet = client.get(
+        "/api/v1/general-ledger/entries",
+        headers=headers,
+        params={"account": "operating_bank"},
+    )
+    assert no_journal_yet.status_code == 200, no_journal_yet.text
+    assert not any(row["description"].startswith("Direct expenditure:") for row in no_journal_yet.json())
+
+    final_step = client.post(
+        f"/api/v1/direct-expenditures/{expenditure['id']}/approve",
+        headers=final_headers,
+    )
+    assert final_step.status_code == 200, final_step.text
+    assert final_step.json()["status"] == "approved"
 
     entries = client.get(
         "/api/v1/general-ledger/entries",
@@ -225,3 +287,35 @@ def test_direct_expenditure_uses_active_expenditure_category_mapping() -> None:
     )
     assert rejected.status_code == 400
     assert "active expenditure category" in rejected.json()["detail"]
+
+
+def test_rejected_direct_expenditure_never_posts_a_journal() -> None:
+    maker_headers, checker_headers, _ = _headers_pair()
+    response = client.post(
+        "/api/v1/direct-expenditures",
+        headers=maker_headers,
+        json={
+            "expense_account_id": _account_id(maker_headers, "payroll_expense_gross"),
+            "payment_method": "cash",
+            "category": "Office supplies",
+            "description": "Rejected office supplies",
+            "amount_minor": 45_000,
+            "expenditure_date": "2026-12-02",
+        },
+    )
+    assert response.status_code == 201, response.text
+    expenditure = response.json()
+    rejected = client.post(
+        f"/api/v1/direct-expenditures/{expenditure['id']}/reject",
+        headers=checker_headers,
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+
+    entries = client.get(
+        "/api/v1/general-ledger/entries",
+        headers=maker_headers,
+        params={"account": "cash"},
+    )
+    assert entries.status_code == 200, entries.text
+    assert not any(row["description"].startswith("Direct expenditure:") for row in entries.json())
