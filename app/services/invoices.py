@@ -67,7 +67,6 @@ def _tax_code_rate(
     return code, resolved.rate_ppm
 
 
-
 INVOICE_NUMBER_PREFIX = "INV-"
 _INVOICE_NUMBER_DIGITS = 4
 
