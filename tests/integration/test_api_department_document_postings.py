@@ -10,7 +10,7 @@ from tests.integration.api_helpers import (
 )
 
 
-def _setup(email: str) -> tuple[dict[str, str], str, str]:
+def _setup(email: str) -> tuple[dict[str, str], str, str, str]:
     org_id = create_org()
     account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
     tokens = login_with_mfa(account_id, email, Role.ADMIN)
