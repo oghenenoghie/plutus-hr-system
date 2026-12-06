@@ -152,7 +152,12 @@ def register_bill(
     _expense_account_or_raise(db, org_id=org_id, code=expense_account_code)
     department = None
     if department_id is not None:
-        department = db.scalar(select(Department).where(Department.id == department_id, Department.org_id == org_id))
+        department = db.scalar(
+            select(Department).where(
+                Department.id == department_id,
+                Department.org_id == org_id,
+            )
+        )
         if department is None:
             raise ValueError("department not found in this organisation")
     if accounting_category_id is not None:
@@ -226,7 +231,9 @@ def approve_bill(
             account=resolve_default_posting_code(db, org_id=bill.org_id, default_code=leg.account),
             debit_minor=max(0, leg.amount_minor),
             credit_minor=max(0, -leg.amount_minor),
-            department_id=bill.department_id if leg.account == bill.expense_account_code else None,
+            department_id=(
+                bill.department_id if leg.account == bill.expense_account_code else None
+            ),
         )
         for leg in bill_legs(
             amount_minor=bill.amount_minor,
