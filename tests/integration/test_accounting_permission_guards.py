@@ -141,3 +141,52 @@ def test_every_permission_can_be_stored_as_an_override() -> None:
     finally:
         session.close()
     assert {permission.value for permission in Permission} <= stored
+
+
+def test_accounting_categories_are_readable_but_only_settings_managers_can_change_them() -> None:
+    org_id = create_org()
+    admin_email = f"category-permission-admin-{uuid.uuid4()}@example.com"
+    pm_email = f"category-permission-pm-{uuid.uuid4()}@example.com"
+    create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    pm_id = create_account_with_membership(org_id, Role.PAYROLL_MANAGER, email=pm_email)
+    admin_headers = auth_headers(login(admin_email)["access_token"])
+    pm_headers = auth_headers(login(pm_email)["access_token"])
+
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=admin_headers)
+    assert seeded.status_code == 200, seeded.text
+    accounts = client.get("/api/v1/chart-of-accounts", headers=admin_headers)
+    assert accounts.status_code == 200, accounts.text
+    expense = next(account for account in accounts.json() if account["code"] == "contractor_expense")
+
+    assert client.get("/api/v1/accounting-categories", headers=pm_headers).status_code == 200
+    denied_create = client.post(
+        "/api/v1/accounting-categories",
+        headers=pm_headers,
+        json={
+            "category_type": "expenditure",
+            "code": "EXP-PERMISSION-TEST",
+            "name": "Permission test",
+            "chart_account_id": expense["id"],
+        },
+    )
+    assert denied_create.status_code == 403
+    assert denied_create.json()["detail"] == "requires permission: accounting.settings.manage"
+
+    created = client.post(
+        "/api/v1/accounting-categories",
+        headers=admin_headers,
+        json={
+            "category_type": "expenditure",
+            "code": "EXP-PERMISSION-TEST",
+            "name": "Permission test",
+            "chart_account_id": expense["id"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    denied_update = client.patch(
+        f"/api/v1/accounting-categories/{created.json()['id']}",
+        headers=pm_headers,
+        json={"name": "Should not be changed"},
+    )
+    assert denied_update.status_code == 403
+    assert denied_update.json()["detail"] == "requires permission: accounting.settings.manage"
