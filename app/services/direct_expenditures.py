@@ -8,6 +8,7 @@ from app.domain.accounting.posting_rules import PostingLine
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.direct_expenditure import DirectExpenditure
+from app.models.department import Department
 from app.models.journal_entry import JournalSourceType
 from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.posting import post_journal
@@ -19,6 +20,7 @@ def create_direct_expenditure(
     org_id: uuid.UUID,
     actor_account_id: uuid.UUID,
     expense_account_id: uuid.UUID,
+    department_id: uuid.UUID | None = None,
     payment_method: str,
     bank_account_id: uuid.UUID | None,
     category: str,
@@ -51,6 +53,12 @@ def create_direct_expenditure(
     if expense_account is None:
         raise ValueError("select an active posting expense account belonging to this organisation")
 
+    department = None
+    if department_id is not None:
+        department = db.scalar(select(Department).where(Department.id == department_id, Department.org_id == org_id))
+        if department is None:
+            raise ValueError("department not found in this organisation")
+
     seed_default_chart_of_accounts(db, org_id=org_id)
     bank_account = None
     if payment_method == "bank":
@@ -82,6 +90,7 @@ def create_direct_expenditure(
         org_id=org_id,
         expense_account_id=expense_account.id,
         bank_account_id=bank_account.id if bank_account else None,
+        department_id=department.id if department else None,
         expense_account_code=expense_account.code,
         payment_account_code=payment_code,
         payment_method=payment_method,
@@ -106,7 +115,7 @@ def create_direct_expenditure(
         description=f"Direct expenditure: {category.strip()} — {description.strip()}",
         actor_account_id=actor_account_id,
         lines=[
-            PostingLine(expense_account.code, debit_minor=amount_minor),
+            PostingLine(expense_account.code, debit_minor=amount_minor, department_id=department.id if department else None),
             PostingLine(payment_code, credit_minor=amount_minor),
         ],
     )
