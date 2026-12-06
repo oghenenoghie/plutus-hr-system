@@ -185,7 +185,9 @@ def approve_direct_expenditure(
         )
     )
     if payment_account is None:
-        raise ValueError("the selected cash or bank ledger account is no longer active and postable")
+        raise ValueError(
+            "the selected cash or bank ledger account is no longer active and postable"
+        )
 
     if expenditure.bank_account_id is not None:
         bank_account = db.scalar(
@@ -194,7 +196,10 @@ def approve_direct_expenditure(
                 CompanyBankAccount.org_id == org_id,
             )
         )
-        if bank_account is None or bank_account.chart_account_code != expenditure.payment_account_code:
+        if (
+            bank_account is None
+            or bank_account.chart_account_code != expenditure.payment_account_code
+        ):
             raise ValueError("the selected company bank account is no longer valid")
 
     department = None
