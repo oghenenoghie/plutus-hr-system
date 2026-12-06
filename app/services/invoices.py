@@ -5,11 +5,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.accounting.posting_rules import PostingLine
+from app.domain.accounting.tax_codes import RateStatus, TaxKind, resolve_rate
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
+from app.models.tax_code import TaxCode
 from app.services.accounting_categories import validate_category_for_document
 from app.services.chart_accounts import seed_vat_accounts
 from app.services.credit_notes import total_credited
@@ -26,6 +28,46 @@ def _revenue_account_or_raise(db: Session, *, org_id: uuid.UUID, code: str) -> C
     if account is None or account.type != AccountType.REVENUE:
         raise ValueError(f"{code!r} is not a known revenue account")
     return account
+
+
+def _tax_code_rate(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    tax_code_id: uuid.UUID,
+    expected_kind: TaxKind,
+    on: date,
+) -> tuple[TaxCode, int]:
+    """Resolve an active tenant tax code for a transaction date.
+
+    The document stores the selected code and the resolved rate snapshot;
+    the catalogue itself never stores a rate.
+    """
+    code = db.scalar(
+        select(TaxCode).where(TaxCode.id == tax_code_id, TaxCode.org_id == org_id)
+    )
+    if code is None:
+        raise ValueError("tax code not found in this organisation")
+    if not code.is_active:
+        raise ValueError(f"tax code {code.code} is inactive")
+    if code.kind != expected_kind.value:
+        raise ValueError(f"select a {expected_kind.value.upper()} tax code")
+    resolved = resolve_rate(
+        expected_kind,
+        treatment=code.treatment,
+        rule_category=code.rule_category,
+        country_code=organisation_country(db, org_id),
+        on=on,
+    )
+    if resolved.status is RateStatus.UNAVAILABLE or resolved.rate_ppm is None:
+        raise ValueError(resolved.reference)
+    if len(resolved.components) > 1:
+        raise ValueError(
+            "this tax code resolves to multiple tax components; "
+            "multi-component document calculations are not supported yet"
+        )
+    return code, resolved.rate_ppm
+
 
 
 INVOICE_NUMBER_PREFIX = "INV-"
@@ -93,6 +135,7 @@ def register_invoice(
     vat_treatment: VatTreatment | None = None,
     vat_rate_name: str | None = None,
     vat_rate_ppm: int | None = None,
+    vat_tax_code_id: uuid.UUID | None = None,
     accounting_category_id: uuid.UUID | None = None,
 ) -> Invoice:
     """amount_minor is the net amount; VAT is worked out on it at the rate
@@ -110,13 +153,25 @@ def register_invoice(
             category_type="income",
             account_code=revenue_account_code,
         )
-    rate_name, rate_ppm = resolve_vat(
-        treatment=vat_treatment,
-        country_code=organisation_country(db, org_id),
-        issue_date=issue_date,
-        rate_name=vat_rate_name,
-        rate_ppm=vat_rate_ppm,
-    )
+    if vat_tax_code_id is not None:
+        if vat_treatment is not None or vat_rate_name is not None or vat_rate_ppm is not None:
+            raise ValueError("choose a VAT tax code or a manual VAT treatment, not both")
+        vat_code, rate_ppm = _tax_code_rate(
+            db, org_id=org_id, tax_code_id=vat_tax_code_id,
+            expected_kind=TaxKind.VAT, on=issue_date,
+        )
+        if vat_code.treatment not in {"standard", "zero_rated", "exempt"}:
+            raise ValueError("this VAT treatment isn't supported on invoices yet")
+        vat_treatment = VatTreatment(vat_code.treatment)
+        rate_name = vat_code.name
+    else:
+        rate_name, rate_ppm = resolve_vat(
+            treatment=vat_treatment,
+            country_code=organisation_country(db, org_id),
+            issue_date=issue_date,
+            rate_name=vat_rate_name,
+            rate_ppm=vat_rate_ppm,
+        )
     vat_minor = compute_vat(amount_minor, rate_ppm)
     invoice_number = (invoice_number or "").strip() or next_invoice_number(db, org_id=org_id)
 
@@ -129,6 +184,7 @@ def register_invoice(
         revenue_account_code=revenue_account_code,
         accounting_category_id=accounting_category_id,
         amount_minor=amount_minor,
+        vat_tax_code_id=vat_tax_code_id,
         vat_treatment=vat_treatment.value if vat_treatment is not None else None,
         vat_rate_name=rate_name,
         vat_rate_ppm=rate_ppm,
