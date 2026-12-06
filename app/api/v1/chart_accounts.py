@@ -52,7 +52,7 @@ def create_chart_account(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> ChartAccount:
     try:
-        return register_chart_account(db, org_id=claims.org_id, **body.model_dump())
+        account = register_chart_account(db, org_id=claims.org_id, **body.model_dump())
     except ChartAccountError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except IntegrityError as exc:
@@ -61,6 +61,21 @@ def create_chart_account(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="an account with this code or number already exists",
         ) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="chart_account.create",
+        entity_type="chart_account",
+        entity_id=account.id,
+        metadata={
+            "code": account.code,
+            "name": account.name,
+            "account_number": account.account_number,
+        },
+    )
+    return account
 
 
 @router.get("/next-number", response_model=NextAccountNumberOut)
@@ -144,7 +159,12 @@ def change_chart_account(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> ChartAccount:
     account = _get_account_or_404(db, account_id)
-    before = {"account_number": account.account_number, "category": account.category}
+    before = {
+        "account_number": account.account_number,
+        "category": account.category,
+        "name": account.name,
+        "is_active": account.is_active,
+    }
     try:
         account = update_chart_account(db, account, **body.model_dump(exclude_unset=True))
     except ChartAccountError as exc:
@@ -160,9 +180,24 @@ def change_chart_account(
         org_id=claims.org_id,
         account_id=claims.account_id,
         role=claims.role,
-        action="chart_account.update",
+        action=(
+            "chart_account.activate"
+            if body.is_active is True and before["is_active"] is False
+            else "chart_account.deactivate"
+            if body.is_active is False and before["is_active"] is True
+            else "chart_account.update"
+        ),
         entity_type="chart_account",
         entity_id=account.id,
-        metadata={"changes": body.model_dump(mode="json", exclude_unset=True), "before": before},
+        metadata={
+            "changes": body.model_dump(mode="json", exclude_unset=True),
+            "before": before,
+            "after": {
+                "account_number": account.account_number,
+                "category": account.category,
+                "name": account.name,
+                "is_active": account.is_active,
+            },
+        },
     )
     return account
