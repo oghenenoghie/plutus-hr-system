@@ -11,6 +11,7 @@ from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.domain.inventory.accounting import bill_legs
 from app.domain.payroll.wht import compute_wht
 from app.models.bill import Bill, BillPayment, BillStatus
+from app.models.department import Department
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
@@ -88,6 +89,7 @@ def register_bill(
     description: str | None = None,
     goods_receipt_id: uuid.UUID | None = None,
     accounting_category_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
 ) -> Bill:
     """A draft bill. With a VAT treatment, the VAT is worked out from the
     rate it gives (the country's standard rate on the bill date, exempt,
@@ -148,6 +150,11 @@ def register_bill(
         )
         wht_category = wht_code.rule_category
     _expense_account_or_raise(db, org_id=org_id, code=expense_account_code)
+    department = None
+    if department_id is not None:
+        department = db.scalar(select(Department).where(Department.id == department_id, Department.org_id == org_id))
+        if department is None:
+            raise ValueError("department not found in this organisation")
     if accounting_category_id is not None:
         validate_category_for_document(
             db,
@@ -168,6 +175,7 @@ def register_bill(
         due_date=due_date,
         expense_account_code=expense_account_code,
         accounting_category_id=accounting_category_id,
+        department_id=department.id if department else None,
         amount_minor=amount_minor,
         vat_tax_code_id=vat_tax_code_id,
         wht_tax_code_id=wht_tax_code_id,
@@ -218,6 +226,7 @@ def approve_bill(
             account=resolve_default_posting_code(db, org_id=bill.org_id, default_code=leg.account),
             debit_minor=max(0, leg.amount_minor),
             credit_minor=max(0, -leg.amount_minor),
+            department_id=bill.department_id if leg.account == bill.expense_account_code else None,
         )
         for leg in bill_legs(
             amount_minor=bill.amount_minor,
