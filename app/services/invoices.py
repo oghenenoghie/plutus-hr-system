@@ -8,8 +8,8 @@ from app.domain.accounting.posting_rules import PostingLine
 from app.domain.accounting.tax_codes import RateStatus, TaxKind, resolve_rate
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.models.chart_account import AccountType, ChartAccount
-from app.models.invoice import Invoice, InvoiceStatus
 from app.models.department import Department
+from app.models.invoice import Invoice, InvoiceStatus
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.models.tax_code import TaxCode
