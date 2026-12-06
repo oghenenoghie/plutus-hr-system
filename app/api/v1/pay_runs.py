@@ -586,7 +586,6 @@ def get_pay_run_disbursement_reconciliation(
         pay_run_disbursement_reconciliation(db, pay_run_id=pay_run_id)
     )
 
-
 @router.post(
     "/{pay_run_id}/payslips/{payslip_id}/disbursement-outcome",
     response_model=DisbursementOutcomeOut,
