@@ -60,6 +60,9 @@ class Invoice(Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("customers.id", ondelete="CASCADE"), nullable=False
     )
+    vat_tax_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("tax_codes.id", ondelete="RESTRICT")
+    )
     accounting_category_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("accounting_categories.id", ondelete="RESTRICT")
     )
