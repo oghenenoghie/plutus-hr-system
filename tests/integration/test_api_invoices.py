@@ -356,7 +356,7 @@ def test_invoice_can_be_classified_by_an_income_category() -> None:
         headers=headers,
         json={
             "category_type": "income",
-            "code": "CONSULTING_FEES",
+            "code": "INC-002",
             "name": "Consulting fees",
             "chart_account_id": revenue["id"],
         },
