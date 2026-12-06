@@ -640,7 +640,6 @@ def test_pay_run_disbursement_status_tracks_failed_attempt_and_retry() -> None:
     assert settled_row["latest_reference"] == "BANK-SETTLED-2"
 
 
-
 def test_disbursement_totals_include_failed_and_settled_payments() -> None:
     org_id = create_org()
     headers = _admin_headers(org_id, email="lifecycle-disbursement-reconciliation@example.com")
