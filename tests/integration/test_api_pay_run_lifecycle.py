@@ -641,7 +641,7 @@ def test_pay_run_disbursement_status_tracks_failed_attempt_and_retry() -> None:
 
 
 
-def test_pay_run_disbursement_reconciliation_summarises_settled_and_failed_payments() -> None:
+def test_pay_run_disbursement_totals_cover_settled_and_failed_payments() -> None:
     org_id = create_org()
     headers = _admin_headers(org_id, email="lifecycle-disbursement-reconciliation@example.com")
     create_employee(org_id, employee_number="EMP-RECON-1")
