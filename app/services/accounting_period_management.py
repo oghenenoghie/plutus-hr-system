@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.accounting_period import AccountingPeriod
 from app.models.accounting_settings import AccountingSettings
 from app.services.accounting_periods import PeriodLockedError
+from app.services.year_end_close import standing_closing_journal
 
 
 def generate_periods(
@@ -99,6 +100,9 @@ def reopen_period(
     actor_account_id: uuid.UUID,
     reason: str,
 ) -> AccountingPeriod:
+    """Reopens a closed period. Refused while its fiscal year's year-end
+    close stands: a posting into the reopened period would escape the
+    closing journal. Reopen the fiscal year first."""
     clean_reason = reason.strip()
     if len(clean_reason) < 5:
         raise ValueError("a reopening reason of at least 5 characters is required")
@@ -111,6 +115,10 @@ def reopen_period(
         raise ValueError("accounting period not found")
     if period.status != "closed":
         raise ValueError("only a closed accounting period can be reopened")
+    if standing_closing_journal(db, org_id=org_id, fiscal_year=period.fiscal_year) is not None:
+        raise ValueError(
+            f"fiscal year {period.fiscal_year} has been closed: reopen the fiscal year first"
+        )
     period.status = "open"
     period.reopened_at = datetime.now(UTC)
     period.reopened_by = actor_account_id

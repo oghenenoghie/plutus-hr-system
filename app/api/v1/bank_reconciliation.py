@@ -1,141 +1,103 @@
+"""The old ledger-account bank reconciliation, frozen (audit Phase 8, A16).
+
+Its write routes stay so existing clients get a clear answer: 410 Gone,
+pointing to the company-bank-account reconciliation. Its read routes keep the
+recorded lines visible as history. See app/services/ledger_reconciliation.py.
+"""
+
 import uuid
+from typing import NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.ledger_statement_line import LedgerStatementLine
-from app.models.membership import Role
 from app.schemas.bank_reconciliation import (
-    AutoMatchResultOut,
-    ImportLedgerStatementLinesRequest,
+    LedgerReconciliationAccountHistoryOut,
+    LedgerReconciliationHistoryOut,
     LedgerReconciliationStatusOut,
     LedgerStatementLineOut,
-    MatchLedgerStatementLineRequest,
 )
-from app.services.audit import record_audit_event
 from app.services.ledger_reconciliation import (
-    LedgerStatementLineImport,
-    auto_match_statement_lines,
-    import_statement_lines,
-    match_statement_line,
+    FROZEN_MESSAGE,
+    history_summary,
+    list_statement_lines,
     reconciliation_status,
-    unmatch_statement_line,
 )
 
 router = APIRouter(prefix="/bank-reconciliation", tags=["bank-reconciliation"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_BANKING_MANAGE)
+
+_FROZEN_RESPONSES: dict[int | str, dict[str, object]] = {
+    status.HTTP_410_GONE: {
+        "description": "Ledger-account reconciliation is read-only; use the "
+        "company-bank-account reconciliation."
+    }
+}
 
 
-def _get_line_or_404(db: Session, line_id: uuid.UUID) -> LedgerStatementLine:
-    line = db.get(LedgerStatementLine, line_id)
-    if line is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="statement line not found"
-        )
-    return line
+def _frozen() -> NoReturn:
+    raise HTTPException(status_code=status.HTTP_410_GONE, detail=FROZEN_MESSAGE)
+
+
+@router.post("/statement-lines", deprecated=True, response_model=None, responses=_FROZEN_RESPONSES)
+def create_statement_lines(_claims: TokenClaims = Depends(_MANAGE)) -> NoReturn:
+    _frozen()
+
+
+@router.post("/auto-match", deprecated=True, response_model=None, responses=_FROZEN_RESPONSES)
+def auto_match(_claims: TokenClaims = Depends(_MANAGE)) -> NoReturn:
+    _frozen()
 
 
 @router.post(
-    "/statement-lines",
-    response_model=list[LedgerStatementLineOut],
-    status_code=status.HTTP_201_CREATED,
+    "/statement-lines/{line_id}/match",
+    deprecated=True,
+    response_model=None,
+    responses=_FROZEN_RESPONSES,
 )
-def create_statement_lines(
-    body: ImportLedgerStatementLinesRequest,
+def match_line(line_id: uuid.UUID, _claims: TokenClaims = Depends(_MANAGE)) -> NoReturn:
+    _frozen()
+
+
+@router.post(
+    "/statement-lines/{line_id}/unmatch",
+    deprecated=True,
+    response_model=None,
+    responses=_FROZEN_RESPONSES,
+)
+def unmatch_line(line_id: uuid.UUID, _claims: TokenClaims = Depends(_MANAGE)) -> NoReturn:
+    _frozen()
+
+
+@router.get("/history", response_model=LedgerReconciliationHistoryOut)
+def get_history(
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> LedgerReconciliationHistoryOut:
+    return LedgerReconciliationHistoryOut(
+        notice=FROZEN_MESSAGE,
+        accounts=[
+            LedgerReconciliationAccountHistoryOut.model_validate(row)
+            for row in history_summary(db, claims.org_id)
+        ],
+    )
+
+
+@router.get("/statement-lines", response_model=list[LedgerStatementLineOut])
+def get_statement_lines(
+    account_code: str | None = None,
+    unmatched_only: bool = False,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> list[LedgerStatementLine]:
-    lines = [LedgerStatementLineImport(**line.model_dump()) for line in body.lines]
-    imported = import_statement_lines(
-        db, org_id=claims.org_id, account_code=body.account_code, lines=lines
+    return list_statement_lines(
+        db, claims.org_id, account_code=account_code, unmatched_only=unmatched_only
     )
-    record_audit_event(
-        db,
-        org_id=claims.org_id,
-        account_id=claims.account_id,
-        role=claims.role,
-        action="bank_reconciliation.import_statement_lines",
-        entity_type="ledger_statement_line",
-        metadata={
-            "account_code": body.account_code,
-            "imported": len(imported),
-            "submitted": len(lines),
-        },
-    )
-    return imported
-
-
-@router.post("/auto-match", response_model=AutoMatchResultOut)
-def auto_match(
-    account_code: str,
-    db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
-) -> dict[str, int]:
-    result = auto_match_statement_lines(
-        db, org_id=claims.org_id, account_code=account_code, matched_by=claims.account_id
-    )
-    record_audit_event(
-        db,
-        org_id=claims.org_id,
-        account_id=claims.account_id,
-        role=claims.role,
-        action="bank_reconciliation.auto_match",
-        entity_type="ledger_statement_line",
-        metadata={"account_code": account_code, **result},
-    )
-    return result
-
-
-@router.post("/statement-lines/{line_id}/match", response_model=LedgerStatementLineOut)
-def match_line(
-    line_id: uuid.UUID,
-    body: MatchLedgerStatementLineRequest,
-    db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
-) -> LedgerStatementLine:
-    line = _get_line_or_404(db, line_id)
-    try:
-        matched = match_statement_line(
-            db, line, ledger_entry_id=body.ledger_entry_id, matched_by=claims.account_id
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    record_audit_event(
-        db,
-        org_id=claims.org_id,
-        account_id=claims.account_id,
-        role=claims.role,
-        action="bank_reconciliation.match",
-        entity_type="ledger_statement_line",
-        entity_id=matched.id,
-    )
-    return matched
-
-
-@router.post("/statement-lines/{line_id}/unmatch", response_model=LedgerStatementLineOut)
-def unmatch_line(
-    line_id: uuid.UUID,
-    db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
-) -> LedgerStatementLine:
-    line = _get_line_or_404(db, line_id)
-    try:
-        unmatched = unmatch_statement_line(db, line)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    record_audit_event(
-        db,
-        org_id=claims.org_id,
-        account_id=claims.account_id,
-        role=claims.role,
-        action="bank_reconciliation.unmatch",
-        entity_type="ledger_statement_line",
-        entity_id=unmatched.id,
-    )
-    return unmatched
 
 
 @router.get("/status", response_model=LedgerReconciliationStatusOut)

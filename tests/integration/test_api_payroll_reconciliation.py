@@ -232,37 +232,53 @@ def test_payroll_reconciliation_exception_can_be_resolved_with_audit_note() -> N
     assert "payroll_reconciliation.exception_resolved" in audit_actions
     assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
 
-    audit_history = client.get(
-        f"/api/v1/company-bank-accounts/{bank_id}/payroll-audit-history",
-        headers=headers,
-    )
-    assert audit_history.status_code == 200, audit_history.text
-    audit_events = audit_history.json()
-    audit_actions = {entry["action"] for entry in audit_events}
-    assert "payroll_reconciliation.statement_line_classified" in audit_actions
-    assert "payroll_reconciliation.exception_resolved" in audit_actions
-    assert all(entry["event_metadata"]["bank_account_id"] == bank_id for entry in audit_events)
-
     operations = client.get(
-        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operations-report",
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report",
         headers=headers,
+        params={"start_date": "2026-12-01", "end_date": "2026-12-31"},
     )
     assert operations.status_code == 200, operations.text
     report = operations.json()
-    assert report["payroll_statement_line_count"] == 1
-    assert report["payroll_debit_minor"] == 125000
+    assert report["statement_line_count"] == 1
+    assert report["statement_amount_minor"] == 125000
     assert report["allocated_minor"] == 0
-    assert report["outstanding_minor"] == 125000
+    assert report["unallocated_minor"] == 125000
     assert report["open_exception_count"] == 0
     assert report["resolved_exception_count"] == 1
     assert report["resolved_exception_amount_minor"] == 125000
+    assert report["generated_at"]
+
+    # Resolved exceptions follow the statement line's date like everything else.
+    later_operations = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report",
+        headers=headers,
+        params={"start_date": "2026-12-03", "end_date": "2026-12-31"},
+    )
+    assert later_operations.status_code == 200, later_operations.text
+    assert later_operations.json()["resolved_exception_count"] == 0
 
     operations_export = client.get(
-        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operations-report/export",
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operational-report/export",
         headers=headers,
+        params={"start_date": "2026-12-01", "end_date": "2026-12-31"},
     )
     assert operations_export.status_code == 200, operations_export.text
-    assert "outstanding_minor,125000" in operations_export.text
+    assert "Payroll transfer awaiting allocation" in operations_export.text
+
+    history = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-audit-history",
+        headers=headers,
+    )
+    assert history.status_code == 200, history.text
+    assert "payroll_reconciliation.operational_report_exported" in {
+        entry["action"] for entry in history.json()
+    }
+
+    removed = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-operations-report",
+        headers=headers,
+    )
+    assert removed.status_code == 404
 
     report = client.get(
         f"/api/v1/company-bank-accounts/{bank_id}/payroll-exceptions/summary",

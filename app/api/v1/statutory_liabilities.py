@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.company_bank_account import CompanyBankAccount
-from app.models.membership import Role
 from app.models.statutory_liability import StatutoryLiability
 from app.schemas.statutory_liabilities import AnnualItfRequest, RemitRequest, StatutoryLiabilityOut
 from app.services.audit import record_audit_event
@@ -21,8 +21,8 @@ from app.services.statutory_liability import (
 
 router = APIRouter(prefix="/statutory-liabilities", tags=["statutory-liabilities"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
-_VIEW = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.AUDITOR)
+_MANAGE = require_permission(Permission.TAX_REMITTANCES_MANAGE)
+_VIEW = require_permission(Permission.ACCOUNTING_VIEW)
 
 
 def _get_or_404(db: Session, liability_id: uuid.UUID) -> StatutoryLiability:

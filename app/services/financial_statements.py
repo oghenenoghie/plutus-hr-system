@@ -12,6 +12,7 @@ from app.domain.accounting.numbering import (
     AccountCategory,
 )
 from app.models.chart_account import AccountType, ChartAccount
+from app.models.department import Department
 from app.models.fixed_asset import FixedAsset, FixedAssetStatus
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
@@ -21,7 +22,7 @@ from app.schemas.financial_statements import (
     StatementLine,
     StatementSection,
 )
-from app.services.posting import today_lagos
+from app.services.posting import excludes_year_end_close, today_lagos
 
 PROFIT_AND_LOSS_RESERVE = "profit_and_loss_reserve"
 UNCLASSIFIED = "unclassified"
@@ -81,12 +82,19 @@ def _accounting_date() -> ColumnElement[date]:
 
 
 def _debit_credit_totals(
-    db: Session, *, from_date: date | None, to_date: date | None
+    db: Session,
+    *,
+    from_date: date | None,
+    to_date: date | None,
+    department_id: uuid.UUID | None = None,
+    exclude_year_end_close: bool = False,
 ) -> dict[str, tuple[int, int]]:
     """Debits and credits per ledger account over the period, for every
     account posted to, whether or not it's in the chart. The period is the
     accounting date, so a charge dated 31 December lands in December however
-    early it was entered."""
+    early it was entered. Given a department, only the ledger lines carrying
+    that department count. `exclude_year_end_close` leaves out year-end
+    closing journals and their reversals, for profit and loss figures."""
     accounting_date = _accounting_date()
     stmt = (
         select(
@@ -101,7 +109,31 @@ def _debit_credit_totals(
         stmt = stmt.where(accounting_date >= from_date)
     if to_date is not None:
         stmt = stmt.where(accounting_date <= to_date)
+    if department_id is not None:
+        stmt = stmt.where(LedgerEntry.department_id == department_id)
+    if exclude_year_end_close:
+        stmt = stmt.where(excludes_year_end_close())
     return {account: (int(debit), int(credit)) for account, debit, credit in db.execute(stmt)}
+
+
+def profit_and_loss_balances(
+    db: Session, *, org_id: uuid.UUID, from_date: date, to_date: date
+) -> list[tuple[ChartAccount, int]]:
+    """Every revenue and expense account in the chart with a balance over
+    the period, leaving out year-end closing journals: what a year-end
+    close moves to retained earnings. Revenue balances are credit-normal and
+    expense balances debit-normal, as on the income statement."""
+    totals = _debit_credit_totals(
+        db, from_date=from_date, to_date=to_date, exclude_year_end_close=True
+    )
+    balances = []
+    for account in _chart(db, org_id=org_id):
+        if account.type not in (AccountType.REVENUE, AccountType.EXPENSE):
+            continue
+        balance = _balance(account, totals)
+        if balance:
+            balances.append((account, balance))
+    return balances
 
 
 def _balance(account: ChartAccount, totals: dict[str, tuple[int, int]]) -> int:
@@ -265,6 +297,8 @@ def balance_sheet(db: Session, *, org_id: uuid.UUID, as_of: date | None = None) 
                 )
             )
 
+    # Revenue and expenses not yet moved to retained earnings by a year-end
+    # close: a closed year's closing journal has zeroed its accounts.
     equity_lines = list(lines[AccountCategory.EQUITY])
     if profit:
         equity_lines.append(
@@ -328,12 +362,18 @@ def balance_sheet(db: Session, *, org_id: uuid.UUID, as_of: date | None = None) 
 
 
 def _assets_awaiting_depreciation(
-    db: Session, *, org_id: uuid.UUID, from_date: date | None, to_date: date | None
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    from_date: date | None,
+    to_date: date | None,
+    department_id: uuid.UUID | None = None,
 ) -> int:
     """Active assets, owned or leased, with something left to write off, that
     were held in the period but have no depreciation (or amortisation)
     posted in it. Depreciation reaches the profit and loss account only once
-    it's run, so the statement says when it hasn't been."""
+    it's run, so the statement says when it hasn't been. Given a department,
+    only that department's assets."""
     held = select(FixedAsset.id).where(
         FixedAsset.org_id == org_id,
         FixedAsset.status == FixedAssetStatus.ACTIVE,
@@ -345,6 +385,8 @@ def _assets_awaiting_depreciation(
         JournalEntry.source_type == JournalSourceType.FIXED_ASSET,
         JournalEntry.source_event.like(f"{_DEPRECIATED_EVENT_PREFIX}%"),
     )
+    if department_id is not None:
+        held = held.where(FixedAsset.department_id == department_id)
     if to_date is not None:
         held = held.where(FixedAsset.acquisition_date <= to_date)
         charged = charged.where(JournalEntry.entry_date <= to_date)
@@ -359,16 +401,39 @@ def _assets_awaiting_depreciation(
 
 
 def income_statement(
-    db: Session, *, org_id: uuid.UUID, from_date: date | None = None, to_date: date | None = None
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    department_id: uuid.UUID | None = None,
 ) -> IncomeStatementOut:
     """The profit and loss account for a period (all time if both dates are
-    omitted). Accounts with nothing on them in the period are left out."""
+    omitted). Accounts with nothing on them in the period are left out.
+
+    Given a department, only the ledger lines carrying that department
+    count: the department's share of payroll and of any journal line
+    allocated to it. Raises LookupError for a department the organisation
+    doesn't have."""
+    department = None
+    if department_id is not None:
+        department = db.get(Department, department_id)
+        if department is None or department.org_id != org_id:
+            raise LookupError("department not found")
     chart = [
         account
         for account in _chart(db, org_id=org_id)
         if account.type in (AccountType.REVENUE, AccountType.EXPENSE)
     ]
-    totals = _debit_credit_totals(db, from_date=from_date, to_date=to_date)
+    # A closed year still shows what it earned and spent: its closing
+    # journal (which zeroes these accounts into retained earnings) is left out.
+    totals = _debit_credit_totals(
+        db,
+        from_date=from_date,
+        to_date=to_date,
+        department_id=department_id,
+        exclude_year_end_close=True,
+    )
 
     lines: dict[AccountCategory, list[StatementLine]] = defaultdict(list)
     revenue: list[StatementLine] = []
@@ -392,6 +457,8 @@ def income_statement(
     return IncomeStatementOut(
         from_date=from_date,
         to_date=to_date,
+        department_id=department.id if department else None,
+        department_name=department.name if department else None,
         sales=sales,
         cost_of_sales=cost_of_sales,
         gross_profit_minor=sales.total_minor - cost_of_sales.total_minor,
@@ -403,6 +470,10 @@ def income_statement(
         total_expenses_minor=total_expenses,
         net_income_minor=total_revenue - total_expenses,
         assets_awaiting_depreciation=_assets_awaiting_depreciation(
-            db, org_id=org_id, from_date=from_date, to_date=to_date
+            db,
+            org_id=org_id,
+            from_date=from_date,
+            to_date=to_date,
+            department_id=department_id,
         ),
     )

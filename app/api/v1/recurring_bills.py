@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.bill import Bill
-from app.models.membership import Role
 from app.models.recurring_bill import RecurringBill
 from app.schemas.bills import BillOut
 from app.schemas.recurring_bills import RecurringBillCreate, RecurringBillOut, RecurringBillUpdate
@@ -16,7 +16,7 @@ from app.services.recurring_bills import generate_due_bills, register_recurring_
 
 router = APIRouter(prefix="/recurring-bills", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
 
 
 def _get_or_404(db: Session, template_id: uuid.UUID) -> RecurringBill:

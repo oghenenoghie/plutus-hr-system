@@ -4,18 +4,18 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.credit_note import CreditNote
 from app.models.invoice import Invoice
-from app.models.membership import Role
 from app.schemas.credit_notes import CreditNoteCreate, CreditNoteOut
 from app.services.audit import record_audit_event
 from app.services.credit_notes import issue_credit_note
 
 router = APIRouter(prefix="/invoices", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_RECEIVABLES_MANAGE)
 
 
 def _get_invoice_or_404(db: Session, invoice_id: uuid.UUID) -> Invoice:

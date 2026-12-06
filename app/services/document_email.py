@@ -8,6 +8,7 @@ entry.
 """
 
 from datetime import date
+from html import escape
 
 from app.models.bill import Bill
 from app.models.customer import Customer
@@ -127,10 +128,18 @@ def email_income_statement_pdf(
     *, organisation: Organisation, statement: IncomeStatementOut, to: str
 ) -> str:
     pdf_bytes = render_income_statement_pdf(organisation=organisation, statement=statement)
+    subject = f"Income Statement — {organisation.name}"
+    html_body = "<p>Please find attached the income statement.</p>"
+    if statement.department_name is not None:
+        subject += f" — {statement.department_name}"
+        html_body = (
+            "<p>Please find attached the income statement for the "
+            f"{escape(statement.department_name)} department.</p>"
+        )
     return send_email_with_attachment(
         to=to,
-        subject=f"Income Statement — {organisation.name}",
-        html_body="<p>Please find attached the income statement.</p>",
+        subject=subject,
+        html_body=html_body,
         attachment_bytes=pdf_bytes,
         attachment_filename="income-statement.pdf",
     )

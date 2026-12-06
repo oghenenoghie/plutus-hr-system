@@ -16,16 +16,18 @@ class LedgerStatementLine(Base):
     if it uses more than one cash-type ChartAccount code). amount_minor is
     signed the same way a cash-account ledger contribution is: positive
     for a deposit (an inflow, debit to cash), negative for a withdrawal.
-    Matching it to a LedgerEntry (see match_statement_line) is the
-    reconciliation act; unmatching just clears the link — mutable, not
-    append-only, since a wrong match needs to be undone rather than
-    superseded by a new row.
+    matched_ledger_entry_id, matched_at and matched_by record a match to a
+    LedgerEntry made while this reconciliation was still open.
 
     Named Ledger* (and kept at a distinct table from bank_statement_lines)
     because this is a separate, org-wide-by-account-code reconciliation
     feature from CompanyBankAccount's own per-bank-account statement lines
     (see app/models/bank_statement_line.py) — the two were built
     independently and happen to overlap in scope, not in schema.
+
+    Frozen (audit Phase 8, A16): the app no longer writes this table. Its
+    rows are kept and shown read-only (app/services/ledger_reconciliation.py)
+    so unmatched lines can be re-entered in the bank-account reconciliation.
     """
 
     __tablename__ = "ledger_statement_lines"

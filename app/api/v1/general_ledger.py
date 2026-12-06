@@ -16,17 +16,22 @@ from app.schemas.approvals import DecisionBody
 from app.schemas.general_ledger import (
     AccountLedgerOut,
     JournalEntryOut,
+    JournalReversalCreate,
     LedgerEntryOut,
     TrialBalanceLine,
+    TrialBalanceReport,
 )
 from app.schemas.manual_journals import ManualJournalDraftOut, ManualJournalSubmit
 from app.services import approvals
 from app.services.audit import record_audit_event
 from app.services.general_ledger import (
+    JournalReversalRefused,
     account_ledger,
     get_journal,
     list_ledger_entries,
+    reverse_manual_journal,
     trial_balance,
+    trial_balance_report,
 )
 from app.services.posting import post_journal
 
@@ -82,10 +87,20 @@ def get_account_ledger(
 
 @router.get("/trial-balance", response_model=list[TrialBalanceLine])
 def get_trial_balance(
+    as_of: date | None = None,
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> list[TrialBalanceLine]:
-    return trial_balance(db, org_id=claims.org_id)
+    return trial_balance(db, org_id=claims.org_id, as_of=as_of)
+
+
+@router.get("/trial-balance/report", response_model=TrialBalanceReport)
+def get_trial_balance_report(
+    as_of: date | None = None,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> TrialBalanceReport:
+    return trial_balance_report(db, org_id=claims.org_id, as_of=as_of)
 
 
 @router.get("/journals/{journal_entry_id}", response_model=JournalEntryOut)
@@ -283,3 +298,45 @@ def create_journal_entry_legacy() -> None:
         status_code=409,
         detail="direct journal posting is disabled; submit to /general-ledger/journal-drafts for approval",
     )
+
+
+@router.post("/journal-entries/{journal_entry_id}/reverse", response_model=JournalEntryOut)
+def reverse_journal_entry(
+    journal_entry_id: uuid.UUID,
+    body: JournalReversalCreate,
+    db: Session = Depends(get_tenant_db),
+    claims: TokenClaims = Depends(_MANAGE),
+) -> JournalEntryOut:
+    """Reverse an approved manual journal. Journals posted by a document
+    (bill, invoice, pay run, ...) are refused with where to correct them,
+    so the document and the ledger never disagree."""
+    try:
+        reversal = reverse_manual_journal(
+            db,
+            org_id=claims.org_id,
+            journal_entry_id=journal_entry_id,
+            reason=body.reason,
+            reversal_date=body.reversal_date,
+            actor_account_id=claims.account_id,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except JournalReversalRefused as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="journal.reverse",
+        entity_type="journal_entry",
+        entity_id=journal_entry_id,
+        metadata={
+            "reversal_journal_id": str(reversal.id),
+            "reversal_date": reversal.entry_date.isoformat(),
+            "reason": body.reason.strip(),
+        },
+    )
+    return get_journal(db, org_id=claims.org_id, journal_entry_id=reversal.id)

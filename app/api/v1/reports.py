@@ -5,10 +5,10 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.customer import Customer
-from app.models.membership import Role
 from app.models.organisation import Organisation
 from app.models.vendor import Vendor
 from app.schemas.reports import (
@@ -30,11 +30,12 @@ from app.services.statement_pdf import render_customer_statement_pdf, render_ven
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
-# Read-only reports/statements: same roles plus Auditor. The two
-# statement-email actions below stay on _MANAGE alone — sending mail on
-# an org's behalf is a mutation, not a read.
-_VIEW = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.AUDITOR)
+# Read-only reports and statements, which an auditor can read too. The two
+# statement-email actions below need the payables or receivables permission
+# instead: sending mail on an org's behalf is a mutation, not a read.
+_VIEW = require_permission(Permission.ACCOUNTING_VIEW)
+_PAYABLES = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
+_RECEIVABLES = require_permission(Permission.ACCOUNTING_RECEIVABLES_MANAGE)
 
 
 def _get_vendor_or_404(db: Session, vendor_id: uuid.UUID) -> Vendor:
@@ -129,7 +130,7 @@ def email_vendor_statement(
     from_date: date | None = None,
     to_date: date | None = None,
     db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
+    claims: TokenClaims = Depends(_PAYABLES),
 ) -> None:
     vendor = _get_vendor_or_404(db, vendor_id)
     organisation = _get_organisation(db, claims.org_id)
@@ -195,7 +196,7 @@ def email_customer_statement(
     from_date: date | None = None,
     to_date: date | None = None,
     db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
+    claims: TokenClaims = Depends(_RECEIVABLES),
 ) -> None:
     customer = _get_customer_or_404(db, customer_id)
     organisation = _get_organisation(db, claims.org_id)

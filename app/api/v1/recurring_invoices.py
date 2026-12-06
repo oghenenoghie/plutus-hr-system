@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.invoice import Invoice
-from app.models.membership import Role
 from app.models.recurring_invoice import RecurringInvoice
 from app.schemas.invoices import InvoiceOut
 from app.schemas.recurring_invoices import (
@@ -20,7 +20,7 @@ from app.services.recurring_invoices import generate_due_invoices, register_recu
 
 router = APIRouter(prefix="/recurring-invoices", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_RECEIVABLES_MANAGE)
 
 
 def _get_or_404(db: Session, template_id: uuid.UUID) -> RecurringInvoice:

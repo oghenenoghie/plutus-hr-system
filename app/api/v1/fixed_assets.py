@@ -5,14 +5,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_employee, get_tenant_db, require_roles
+from app.core.deps import get_current_employee, get_tenant_db, require_permission
 from app.core.security import TokenClaims
 from app.domain.accounting.depreciation import DepreciationMethod
+from app.domain.permissions import Permission
 from app.models.asset_category import AssetCategory
 from app.models.employee import Employee
 from app.models.fixed_asset import FixedAsset
 from app.models.fixed_asset_assignment import FixedAssetAssignment
-from app.models.membership import Role
 from app.schemas.fixed_assets import (
     AssetCategoryCreate,
     AssetCategoryOut,
@@ -49,7 +49,7 @@ from app.services.fixed_assets import (
 
 router = APIRouter(prefix="/fixed-assets", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_ASSETS_MANAGE)
 
 
 def _get_fixed_asset_or_404(db: Session, fixed_asset_id: uuid.UUID) -> FixedAsset:

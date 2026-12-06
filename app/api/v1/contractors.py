@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.company_bank_account import CompanyBankAccount
 from app.models.contractor import Contractor
 from app.models.contractor_invoice import ContractorInvoice
-from app.models.membership import Role
 from app.models.wht_payment import WhtPayment
 from app.schemas.contractors import (
     ContractorCreate,
@@ -34,7 +34,7 @@ from app.services.wht import MissingContractorTinError, record_contractor_paymen
 
 router = APIRouter(prefix="/contractors", tags=["contractors"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
 
 
 def _get_contractor_or_404(db: Session, contractor_id: uuid.UUID) -> Contractor:
