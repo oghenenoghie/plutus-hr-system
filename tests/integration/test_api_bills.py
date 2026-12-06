@@ -328,7 +328,7 @@ def test_bill_can_be_classified_by_an_expenditure_category() -> None:
         headers=headers,
         json={
             "category_type": "expenditure",
-            "code": "PROFESSIONAL_FEES",
+            "code": "EXP-009",
             "name": "Professional fees",
             "chart_account_id": expense["id"],
         },
@@ -362,7 +362,7 @@ def test_bill_rejects_category_when_expense_account_does_not_match() -> None:
         headers=headers,
         json={
             "category_type": "expenditure",
-            "code": "CONSULTING",
+            "code": "EXP-010",
             "name": "Consulting",
             "chart_account_id": contractor_expense["id"],
         },

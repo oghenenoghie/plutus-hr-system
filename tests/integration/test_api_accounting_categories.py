@@ -32,7 +32,7 @@ def test_income_and_expenditure_categories_map_to_matching_posting_accounts() ->
         headers=headers,
         json={
             "category_type": "expenditure",
-            "code": "OFFICE_SUPPLIES",
+            "code": "EXP-001",
             "name": "Office supplies",
             "description": "Consumables and stationery",
             "chart_account_id": accounts["employee_expense"]["id"],
@@ -47,7 +47,7 @@ def test_income_and_expenditure_categories_map_to_matching_posting_accounts() ->
         headers=headers,
         json={
             "category_type": "income",
-            "code": "SERVICE_FEES",
+            "code": "INC-001",
             "name": "Service fees",
             "chart_account_id": accounts["revenue"]["id"],
         },
@@ -61,7 +61,7 @@ def test_income_and_expenditure_categories_map_to_matching_posting_accounts() ->
         params={"category_type": "income"},
     )
     assert listed.status_code == 200, listed.text
-    assert [item["code"] for item in listed.json()] == ["SERVICE_FEES"]
+    assert [item["code"] for item in listed.json()] == ["INC-001"]
 
 
 def test_category_rejects_wrong_account_type_and_duplicate_code() -> None:
@@ -73,7 +73,7 @@ def test_category_rejects_wrong_account_type_and_duplicate_code() -> None:
         headers=headers,
         json={
             "category_type": "income",
-            "code": "WRONG_ACCOUNT",
+            "code": "EXP-002",
             "name": "Wrong account",
             "chart_account_id": accounts["cash"]["id"],
         },
@@ -83,7 +83,7 @@ def test_category_rejects_wrong_account_type_and_duplicate_code() -> None:
 
     payload = {
         "category_type": "expenditure",
-        "code": "ADMIN_COSTS",
+        "code": "EXP-003",
         "name": "Administrative costs",
         "chart_account_id": accounts["employee_expense"]["id"],
     }
@@ -102,7 +102,7 @@ def test_category_update_can_change_mapping_and_deactivate() -> None:
         headers=headers,
         json={
             "category_type": "expenditure",
-            "code": "TRAVEL",
+            "code": "EXP-004",
             "name": "Travel",
             "chart_account_id": accounts["employee_expense"]["id"],
         },

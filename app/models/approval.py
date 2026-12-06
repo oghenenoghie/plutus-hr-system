@@ -24,6 +24,7 @@ class ApprovalRequestType(str, enum.Enum):
     LOAN = "loan"
     BENEFIT_APPLICATION = "benefit_application"
     MANUAL_JOURNAL = "manual_journal"
+    DIRECT_EXPENDITURE = "direct_expenditure"
 
 
 class ApprovalStepEligibilityType(str, enum.Enum):

@@ -73,8 +73,8 @@ NOT_DETECTABLE = [
         "login, so they can't be matched to a person."
     ),
     (
-        "Direct expenditures are entered and paid in one step by design, so there is no "
-        "second step to compare."
+        "Direct expenditures created before maker-checker approval was introduced were "
+        "posted in one step and have no separate approval actor to compare."
     ),
     (
         "Customer invoices and receipts, fixed assets, inventory documents and HR requests "

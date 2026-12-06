@@ -33,6 +33,7 @@ REQUESTERLESS_REQUEST_TYPES = frozenset(
         ApprovalRequestType.STOCK_TRANSFER,
         ApprovalRequestType.STOCKTAKE,
         ApprovalRequestType.MANUAL_JOURNAL,
+        ApprovalRequestType.DIRECT_EXPENDITURE,
     }
 )
 
@@ -183,6 +184,14 @@ def decide(
         and instance.requester_account_id == claims.account_id
     ):
         raise PermissionError("the journal maker cannot approve or reject their own journal")
+    if (
+        request_type == ApprovalRequestType.DIRECT_EXPENDITURE
+        and instance.requester_account_id is not None
+        and instance.requester_account_id == claims.account_id
+    ):
+        raise PermissionError(
+            "the expenditure maker cannot approve or reject their own expenditure"
+        )
     if instance.status != ApprovalInstanceStatus.PENDING:
         raise ValueError(f"approval instance is {instance.status.value}, not pending")
 
