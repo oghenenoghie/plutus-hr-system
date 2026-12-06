@@ -2,6 +2,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,6 +40,11 @@ class AccountingSettings(Base):
     # app/services/posting.py or post_manual_journal_entry, and by the
     # inventory stock-posting engine. NULL means nothing is locked.
     lock_date: Mapped[date | None] = mapped_column(Date)
+
+    # Account-number ranges the organisation has changed, as
+    # {category: [from, to]}. Only categories that differ from the default
+    # in app/domain/accounting/numbering.py are stored; NULL means none do.
+    account_number_ranges: Mapped[dict[str, list[int]] | None] = mapped_column(JSONB)
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
