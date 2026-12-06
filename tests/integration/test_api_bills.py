@@ -448,3 +448,34 @@ def test_bill_number_is_unique_per_vendor_not_across_the_organisation() -> None:
     )
     assert same_number_for_other_vendor["bill_number"] == "SUPPLIER-INV-001"
     assert same_number_for_other_vendor["vendor_id"] == other_vendor.json()["id"]
+
+
+def test_bill_maker_cannot_approve_own_bill_when_workflow_is_configured() -> None:
+    org_id = create_org()
+    maker_email = f"bill-maker-{org_id}@example.com"
+    maker_headers = _admin_headers(org_id, email=maker_email)
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=maker_headers)
+    assert seeded.status_code == 200, seeded.text
+    vendor = client.post("/api/v1/vendors", headers=maker_headers, json={"name": "Workflow Vendor"})
+    assert vendor.status_code == 201, vendor.text
+
+    checker_email = f"bill-checker-{org_id}@example.com"
+    checker_account_id = create_account_with_membership(org_id, Role.ADMIN, email=checker_email)
+    checker_tokens = login_with_mfa(checker_account_id, checker_email, Role.ADMIN)
+    checker_headers = auth_headers(checker_tokens["access_token"])
+
+    configured = client.put(
+        "/api/v1/approval-workflow-steps/bill",
+        headers=maker_headers,
+        json=[{"eligibility_type": "role", "eligible_role": "admin"}],
+    )
+    assert configured.status_code == 200, configured.text
+
+    bill = _create_bill(maker_headers, vendor.json()["id"], bill_number="SOD-001")
+    self_approval = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=maker_headers)
+    assert self_approval.status_code == 403
+    assert "maker cannot approve" in self_approval.json()["detail"]
+
+    checker_approval = client.post(f"/api/v1/bills/{bill['id']}/approve", headers=checker_headers)
+    assert checker_approval.status_code == 200, checker_approval.text
+    assert checker_approval.json()["status"] == "approved"
