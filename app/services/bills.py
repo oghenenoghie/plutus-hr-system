@@ -99,6 +99,8 @@ def register_bill(
         raise ValueError("vat_minor cannot be negative")
     if due_date < bill_date:
         raise ValueError("due_date cannot be before bill_date")
+    rate_name: str | None
+    rate_ppm: int
     if vat_tax_code_id is not None:
         if vat_treatment is not None or vat_rate_name is not None or vat_rate_ppm is not None:
             raise ValueError("choose a VAT tax code or a manual VAT treatment, not both")
