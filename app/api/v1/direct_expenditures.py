@@ -11,7 +11,11 @@ from app.services import approvals
 from app.models.direct_expenditure import DirectExpenditure
 from app.schemas.direct_expenditures import DirectExpenditureCreate, DirectExpenditureOut
 from app.services.audit import record_audit_event
-from app.services.direct_expenditures import (\n    approve_direct_expenditure,\n    create_direct_expenditure,\n    list_direct_expenditures,\n)
+from app.services.direct_expenditures import (
+    approve_direct_expenditure,
+    create_direct_expenditure,
+    list_direct_expenditures,
+)
 
 router = APIRouter(prefix="/direct-expenditures", tags=["accounting"])
 _MANAGE = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
