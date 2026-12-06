@@ -46,4 +46,5 @@ class DirectExpenditure(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="SET NULL")
     )
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending_approval", server_default="pending_approval")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
