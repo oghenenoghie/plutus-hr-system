@@ -18,9 +18,7 @@ def _setup(email: str) -> tuple[dict[str, str], str, str, str]:
     seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
     assert seeded.status_code == 200, seeded.text
 
-    department = client.post(
-        "/api/v1/departments", headers=headers, json={"name": "Finance"}
-    )
+    department = client.post("/api/v1/departments", headers=headers, json={"name": "Finance"})
     assert department.status_code == 201, department.text
     vendor = client.post(
         "/api/v1/vendors", headers=headers, json={"name": "Department Test Vendor"}
