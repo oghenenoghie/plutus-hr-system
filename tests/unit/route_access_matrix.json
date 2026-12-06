@@ -1617,6 +1617,24 @@
     "manager",
     "payroll_manager"
   ],
+  "GET /api/v1/tax-codes": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/tax-codes/options": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/tax-codes/{tax_code_id}/rate": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
   "GET /api/v1/training-courses": [
     "accountant",
     "admin",
@@ -3044,6 +3062,12 @@
     "hr_manager",
     "manager",
     "payroll_manager"
+  ],
+  "POST /api/v1/tax-codes": [
+    "admin"
+  ],
+  "POST /api/v1/tax-codes/{tax_code_id}/deactivate": [
+    "admin"
   ],
   "POST /api/v1/training-courses": [
     "accountant",

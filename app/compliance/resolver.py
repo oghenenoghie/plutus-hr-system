@@ -26,3 +26,12 @@ def resolve_rule_version(country: str, on: date) -> RuleVersion:
 def has_rule_version(country: str) -> bool:
     """Whether any rule version has been encoded for the country at all."""
     return any(version.country == country for version in _ALL_VERSIONS)
+
+
+def wht_categories() -> tuple[str, ...]:
+    """Every withholding-tax category an encoded rule version names, in
+    alphabetical order. A category is only offered once a version sources
+    its rate; the rate itself is read from the version in force on the day."""
+    return tuple(
+        sorted({entry.category for version in _ALL_VERSIONS for entry in version.wht.categories})
+    )

@@ -30,6 +30,15 @@ STANDARD_VAT_RATES_PPM: dict[str, tuple[tuple[date, int], ...]] = {
     "NG": ((date(2020, 2, 1), 75_000),),
 }
 
+# Where each country's standard rates above come from, as shown next to a tax
+# code's rate (app.domain.accounting.tax_codes). Every country above needs one.
+STANDARD_VAT_RATE_SOURCES: dict[str, str] = {
+    "NG": (
+        "Value Added Tax Act as amended by the Finance Act 2019, in force from "
+        "1 February 2020 and kept by the Nigeria Tax Act 2025"
+    ),
+}
+
 TREATMENT_LABELS = {
     VatTreatment.STANDARD: "VAT",
     VatTreatment.EXEMPT: "VAT exempt",

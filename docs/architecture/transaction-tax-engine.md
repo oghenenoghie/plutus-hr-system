@@ -16,7 +16,7 @@ Plutus currently catalogues NG, GM, RW, KE, GH, and CI. The existing Nigeria pay
 ## Not yet implemented
 - Database persistence, migrations, immutable version storage, and admin review workflow.
 - API endpoints for creating, reviewing, publishing, or calculating transaction tax.
-- Integration with invoice/bill posting and general ledger.
+- Integration with invoice/bill posting and general ledger. Tax codes (`/api/v1/tax-codes`) resolve a standard VAT code's rate through `resolve_indirect_tax_rule_set` first, but no document uses a tax code yet.
 - Official return generation and country-specific statutory rule packs.
 - Frontend tax-rule administration.
 - Full backend and frontend regression execution.
