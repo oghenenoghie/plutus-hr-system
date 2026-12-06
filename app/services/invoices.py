@@ -9,6 +9,7 @@ from app.domain.accounting.tax_codes import RateStatus, TaxKind, resolve_rate
 from app.domain.accounting.vat import VatTreatment, compute_vat, resolve_vat
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.invoice import Invoice, InvoiceStatus
+from app.models.department import Department
 from app.models.journal_entry import JournalEntry, JournalSourceType
 from app.models.ledger import LedgerEntry
 from app.models.tax_code import TaxCode
@@ -134,6 +135,7 @@ def register_invoice(
     vat_rate_ppm: int | None = None,
     vat_tax_code_id: uuid.UUID | None = None,
     accounting_category_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
 ) -> Invoice:
     """amount_minor is the net amount; VAT is worked out on it at the rate
     the treatment gives (app.domain.accounting.vat) and stored with it."""
@@ -142,6 +144,11 @@ def register_invoice(
     if due_date < issue_date:
         raise ValueError("due_date cannot be before issue_date")
     _revenue_account_or_raise(db, org_id=org_id, code=revenue_account_code)
+    department = None
+    if department_id is not None:
+        department = db.scalar(select(Department).where(Department.id == department_id, Department.org_id == org_id))
+        if department is None:
+            raise ValueError("department not found in this organisation")
     if accounting_category_id is not None:
         validate_category_for_document(
             db,
@@ -185,6 +192,7 @@ def register_invoice(
         due_date=due_date,
         revenue_account_code=revenue_account_code,
         accounting_category_id=accounting_category_id,
+        department_id=department.id if department else None,
         amount_minor=amount_minor,
         vat_tax_code_id=vat_tax_code_id,
         vat_treatment=vat_treatment.value if vat_treatment is not None else None,
@@ -215,7 +223,7 @@ def send_invoice(
     )
     lines = [
         PostingLine(accounts_receivable, debit_minor=invoice.total_minor),
-        PostingLine(invoice.revenue_account_code, credit_minor=invoice.amount_minor),
+        PostingLine(invoice.revenue_account_code, credit_minor=invoice.amount_minor, department_id=invoice.department_id),
     ]
     if invoice.vat_minor:
         seed_vat_accounts(db, org_id=invoice.org_id)
