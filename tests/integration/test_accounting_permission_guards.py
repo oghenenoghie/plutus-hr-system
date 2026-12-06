@@ -1,5 +1,9 @@
 import uuid
 
+from sqlalchemy import text
+
+from app.core.db import get_session_factory
+from app.domain.permissions import Permission
 from app.models import Role
 from tests.integration.api_helpers import (
     auth_headers,
@@ -41,3 +45,83 @@ def test_accounting_access_honours_permission_overrides() -> None:
     assert revoked.status_code == 200, revoked.text
     denied_again = client.get("/api/v1/chart-of-accounts", headers=manager_headers)
     assert denied_again.status_code == 403
+
+
+def _override(
+    admin_headers: dict[str, str], membership_id: uuid.UUID, permission: str, granted: bool
+) -> None:
+    response = client.put(
+        f"/api/v1/memberships/{membership_id}/permissions/override",
+        headers=admin_headers,
+        json={"permission": permission, "granted": granted},
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_override_grants_a_converted_permission_to_a_role_without_it() -> None:
+    # Accounting periods were readable only by admin, payroll manager,
+    # accountant and auditor. Granting accounting.view lets one HR manager in
+    # without opening anything gated by another key.
+    org_id = create_org()
+    admin_email = f"grant-converted-admin-{uuid.uuid4()}@example.com"
+    hr_email = f"grant-converted-hr-{uuid.uuid4()}@example.com"
+    create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    hr_id = create_account_with_membership(org_id, Role.HR_MANAGER, email=hr_email)
+    admin_headers = auth_headers(login(admin_email)["access_token"])
+    hr_headers = auth_headers(login(hr_email)["access_token"])
+
+    assert client.get("/api/v1/accounting-periods", headers=hr_headers).status_code == 403
+
+    _override(admin_headers, get_membership_id(org_id, hr_id), "accounting.view", True)
+
+    allowed = client.get("/api/v1/accounting-periods", headers=hr_headers)
+    assert allowed.status_code == 200, allowed.text
+    assert client.get("/api/v1/budgets", headers=hr_headers).status_code == 403
+
+
+def test_override_revokes_a_converted_permission_from_a_role_with_it() -> None:
+    # A payroll manager manages vendors by default. Revoking
+    # accounting.payables.manage shuts them out of vendors only; customers
+    # sit under accounting.receivables.manage and stay open. Clearing the
+    # override restores the role default.
+    org_id = create_org()
+    admin_email = f"revoke-converted-admin-{uuid.uuid4()}@example.com"
+    pm_email = f"revoke-converted-pm-{uuid.uuid4()}@example.com"
+    create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    pm_id = create_account_with_membership(org_id, Role.PAYROLL_MANAGER, email=pm_email)
+    admin_headers = auth_headers(login(admin_email)["access_token"])
+    pm_headers = auth_headers(login(pm_email)["access_token"])
+    membership_id = get_membership_id(org_id, pm_id)
+
+    assert client.get("/api/v1/vendors", headers=pm_headers).status_code == 200
+
+    _override(admin_headers, membership_id, "accounting.payables.manage", False)
+
+    denied = client.get("/api/v1/vendors", headers=pm_headers)
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == "requires permission: accounting.payables.manage"
+    created = client.post("/api/v1/vendors", headers=pm_headers, json={"name": "Blocked Ltd"})
+    assert created.status_code == 403
+    assert client.get("/api/v1/customers", headers=pm_headers).status_code == 200
+
+    cleared = client.delete(
+        f"/api/v1/memberships/{membership_id}/permissions/override/accounting.payables.manage",
+        headers=admin_headers,
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert client.get("/api/v1/vendors", headers=pm_headers).status_code == 200
+
+
+def test_every_permission_can_be_stored_as_an_override() -> None:
+    # An override is stored in a PostgreSQL enum, so a permission added in
+    # code without a migration can't be granted or revoked.
+    session = get_session_factory()()
+    try:
+        stored = set(
+            session.scalars(
+                text("SELECT unnest(enum_range(NULL::membership_permission_override_permission))")
+            )
+        )
+    finally:
+        session.close()
+    assert {permission.value for permission in Permission} <= stored

@@ -5,16 +5,16 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
-from app.models.membership import Role
+from app.domain.permissions import Permission
 from app.models.vendor import Vendor
 from app.schemas.vendors import VendorCreate, VendorOut, VendorUpdate
 from app.services.vendors import register_vendor
 
 router = APIRouter(prefix="/vendors", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
 
 
 def _get_vendor_or_404(db: Session, vendor_id: uuid.UUID) -> Vendor:

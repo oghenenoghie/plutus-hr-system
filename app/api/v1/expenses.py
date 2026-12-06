@@ -4,8 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_claims, get_current_employee, get_tenant_db, require_roles
+from app.core.deps import (
+    get_current_claims,
+    get_current_employee,
+    get_tenant_db,
+    require_permission,
+)
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.accounting_category import AccountingCategory
 from app.models.approval import ApprovalRequestType
 from app.models.employee import Employee
@@ -36,11 +42,9 @@ from app.services.expenses import (
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
-_VIEW_LIST = require_roles(
-    Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.MANAGER, Role.AUDITOR
-)
-_REIMBURSE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
-_MANAGE_POLICY = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_VIEW_LIST = require_permission(Permission.EXPENSES_VIEW)
+_REIMBURSE = require_permission(Permission.EXPENSES_MANAGE)
+_MANAGE_POLICY = require_permission(Permission.EXPENSES_MANAGE)
 
 
 def _get_or_404(db: Session, expense_id: uuid.UUID) -> Expense:

@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
-from app.models.membership import Role
+from app.domain.permissions import Permission
 from app.schemas.posting_account_mappings import (
     PostingAccountMappingOut,
     PostingAccountMappingUpdate,
@@ -12,8 +12,8 @@ from app.services.audit import record_audit_event
 from app.services.posting_account_mappings import list_mappings, update_mapping
 
 router = APIRouter(prefix="/posting-account-mappings", tags=["accounting"])
-_VIEW = require_roles(Role.ADMIN, Role.ACCOUNTANT, Role.PAYROLL_MANAGER, Role.AUDITOR)
-_CHANGE = require_roles(Role.ADMIN, Role.ACCOUNTANT)
+_VIEW = require_permission(Permission.ACCOUNTING_VIEW)
+_CHANGE = require_permission(Permission.ACCOUNTING_SETTINGS_MANAGE)
 
 
 @router.get("", response_model=list[PostingAccountMappingOut])

@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
+from app.domain.permissions import Permission
 from app.models.budget import Budget
-from app.models.membership import Role
 from app.schemas.budgets import BudgetCreate, BudgetOut, BudgetVsActualOut
 from app.services.audit import record_audit_event
 from app.services.budgets import (
@@ -21,7 +21,7 @@ from app.services.budgets import (
 
 router = APIRouter(prefix="/budgets", tags=["accounting"])
 
-_MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
+_MANAGE = require_permission(Permission.ACCOUNTING_BUDGETS_MANAGE)
 
 
 def _get_budget_or_404(db: Session, budget_id: uuid.UUID) -> Budget:

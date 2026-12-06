@@ -124,8 +124,9 @@ def update_membership_role(
     toggles below adjust fine-grained access within a role, they never
     change the role itself. This is the only way to move someone (e.g. an
     EMPLOYEE) into ADMIN or another role after their login already exists.
-    Takes effect on their next login — require_roles() checks the role
-    embedded in the JWT at login time, same as every other role check."""
+    Routes gated by require_roles() see the new role at the member's next
+    login (they check the role embedded in the JWT); routes gated by
+    require_permission() read the membership, so they see it at once."""
     membership = _get_membership_or_404(db, claims.org_id, membership_id)
     old_role = membership.role.value
     try:

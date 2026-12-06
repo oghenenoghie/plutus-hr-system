@@ -3,9 +3,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_tenant_db, require_roles
+from app.core.deps import get_tenant_db, require_permission
 from app.core.security import TokenClaims
-from app.models.membership import Role
+from app.domain.permissions import Permission
 from app.schemas.segregation_of_duties import SegregationOfDutiesReportOut
 from app.services import report_export as export
 from app.services.audit import record_audit_event
@@ -13,9 +13,9 @@ from app.services.segregation_of_duties import segregation_of_duties_report
 
 router = APIRouter(prefix="/reports/segregation-of-duties", tags=["reports"])
 
-# The same readers as the other accounting reports (app/api/v1/reports.py
-# _VIEW): read-only, so the auditor sees it too.
-_VIEW = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.AUDITOR)
+# Read with the audit log: the same readers by default as the other
+# accounting reports, and read-only, so the auditor sees it too.
+_VIEW = require_permission(Permission.AUDIT_VIEW)
 
 
 def _report(
