@@ -121,25 +121,9 @@ def create_direct_expenditure(
     )
     db.add(expenditure)
     db.flush()
-    post_journal(
-        db,
-        org_id=org_id,
-        entry_date=expenditure_date,
-        source_type=JournalSourceType.EXPENDITURE,
-        source_id=expenditure.id,
-        source_event="direct_expenditure.paid",
-        reference=reference,
-        description=f"Direct expenditure: {category.strip()} — {description.strip()}",
-        actor_account_id=actor_account_id,
-        lines=[
-            PostingLine(
-                expense_account.code,
-                debit_minor=amount_minor,
-                department_id=department.id if department else None,
-            ),
-            PostingLine(payment_code, credit_minor=amount_minor),
-        ],
-    )
+    # Submission is deliberately non-posting. The journal is created only
+    # after the final approval decision.
+    expenditure.status = "pending_approval"
     db.flush()
     return expenditure
 
@@ -154,3 +138,96 @@ def list_direct_expenditures(db: Session, *, org_id: uuid.UUID) -> list[DirectEx
             )
         )
     )
+
+
+
+def approve_direct_expenditure(
+    db: Session,
+    *,
+    expenditure: DirectExpenditure,
+    org_id: uuid.UUID,
+    actor_account_id: uuid.UUID,
+) -> DirectExpenditure:
+    """Revalidate the accounting dimensions and post once after final approval."""
+    if expenditure.org_id != org_id:
+        raise ValueError("direct expenditure not found")
+    if expenditure.status != "pending_approval":
+        raise ValueError(f"direct expenditure is {expenditure.status}, not pending approval")
+
+    expense_account = db.scalar(
+        select(ChartAccount).where(
+            ChartAccount.id == expenditure.expense_account_id,
+            ChartAccount.org_id == org_id,
+            ChartAccount.type == AccountType.EXPENSE,
+            ChartAccount.is_active.is_(True),
+            ChartAccount.is_posting.is_(True),
+        )
+    )
+    if expense_account is None:
+        raise ValueError("the selected expense account is no longer active and postable")
+
+    if expenditure.accounting_category_id is not None:
+        validate_category_for_document(
+            db,
+            org_id=org_id,
+            category_id=expenditure.accounting_category_id,
+            category_type="expenditure",
+            account_code=expense_account.code,
+        )
+
+    payment_account = db.scalar(
+        select(ChartAccount).where(
+            ChartAccount.org_id == org_id,
+            ChartAccount.code == expenditure.payment_account_code,
+            ChartAccount.type == AccountType.ASSET,
+            ChartAccount.is_active.is_(True),
+            ChartAccount.is_posting.is_(True),
+        )
+    )
+    if payment_account is None:
+        raise ValueError("the selected cash or bank ledger account is no longer active and postable")
+
+    if expenditure.bank_account_id is not None:
+        bank_account = db.scalar(
+            select(CompanyBankAccount).where(
+                CompanyBankAccount.id == expenditure.bank_account_id,
+                CompanyBankAccount.org_id == org_id,
+            )
+        )
+        if bank_account is None or bank_account.chart_account_code != expenditure.payment_account_code:
+            raise ValueError("the selected company bank account is no longer valid")
+
+    department = None
+    if expenditure.department_id is not None:
+        department = db.scalar(
+            select(Department).where(
+                Department.id == expenditure.department_id,
+                Department.org_id == org_id,
+            )
+        )
+        if department is None:
+            raise ValueError("the expenditure department is no longer available")
+
+    post_journal(
+        db,
+        org_id=org_id,
+        entry_date=expenditure.expenditure_date,
+        source_type=JournalSourceType.EXPENDITURE,
+        source_id=expenditure.id,
+        source_event="direct_expenditure.paid",
+        reference=expenditure.reference,
+        description=f"Direct expenditure: {expenditure.category} — {expenditure.description}",
+        actor_account_id=actor_account_id,
+        lines=[
+            PostingLine(
+                expense_account.code,
+                debit_minor=expenditure.amount_minor,
+                department_id=department.id if department else None,
+            ),
+            PostingLine(payment_account.code, credit_minor=expenditure.amount_minor),
+        ],
+    )
+    expenditure.status = "approved"
+    db.add(expenditure)
+    db.flush()
+    return expenditure
