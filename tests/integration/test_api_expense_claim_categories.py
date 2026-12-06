@@ -139,7 +139,7 @@ def test_claim_category_must_be_an_active_expenditure_category_of_the_organisati
     }
     income = _category(
         manager,
-        code="FEES",
+        code="EXP-010",
         name="Fees",
         chart_account_id=accounts["revenue"]["id"],
         category_type="income",
