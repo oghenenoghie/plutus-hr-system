@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field, model_validator
 
 class DirectExpenditureCreate(BaseModel):
     expense_account_id: uuid.UUID
+    department_id: uuid.UUID | None
+    department_id: uuid.UUID | None = None
     payment_method: str = Field(pattern="^(cash|bank)$")
     bank_account_id: uuid.UUID | None = None
     category: str = Field(min_length=1, max_length=64)
