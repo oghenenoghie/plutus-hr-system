@@ -79,11 +79,9 @@ def test_override_grants_a_converted_permission_to_a_role_without_it() -> None:
     assert client.get("/api/v1/budgets", headers=hr_headers).status_code == 403
 
 
-def test_override_revokes_a_converted_permission_from_a_role_with_it() -> None:
-    # A payroll manager manages vendors by default. Revoking
-    # accounting.payables.manage shuts them out of vendors only; customers
-    # sit under accounting.receivables.manage and stay open. Clearing the
-    # override restores the role default.
+def test_override_revokes_payables_and_receivables_permissions_independently() -> None:
+    # Bills and vendors use accounting.payables.manage; invoices and customers
+    # use accounting.receivables.manage. Overrides must separate the two sides.
     org_id = create_org()
     admin_email = f"revoke-converted-admin-{uuid.uuid4()}@example.com"
     pm_email = f"revoke-converted-pm-{uuid.uuid4()}@example.com"
@@ -94,22 +92,40 @@ def test_override_revokes_a_converted_permission_from_a_role_with_it() -> None:
     membership_id = get_membership_id(org_id, pm_id)
 
     assert client.get("/api/v1/vendors", headers=pm_headers).status_code == 200
+    assert client.get("/api/v1/bills", headers=pm_headers).status_code == 200
+    assert client.get("/api/v1/customers", headers=pm_headers).status_code == 200
+    assert client.get("/api/v1/invoices", headers=pm_headers).status_code == 200
 
     _override(admin_headers, membership_id, "accounting.payables.manage", False)
 
-    denied = client.get("/api/v1/vendors", headers=pm_headers)
-    assert denied.status_code == 403
-    assert denied.json()["detail"] == "requires permission: accounting.payables.manage"
-    created = client.post("/api/v1/vendors", headers=pm_headers, json={"name": "Blocked Ltd"})
-    assert created.status_code == 403
+    denied_vendors = client.get("/api/v1/vendors", headers=pm_headers)
+    assert denied_vendors.status_code == 403
+    assert denied_vendors.json()["detail"] == "requires permission: accounting.payables.manage"
+    assert client.post("/api/v1/vendors", headers=pm_headers, json={"name": "Blocked Ltd"}).status_code == 403
+    assert client.get("/api/v1/bills", headers=pm_headers).status_code == 403
     assert client.get("/api/v1/customers", headers=pm_headers).status_code == 200
+    assert client.get("/api/v1/invoices", headers=pm_headers).status_code == 200
 
-    cleared = client.delete(
+    cleared_payables = client.delete(
         f"/api/v1/memberships/{membership_id}/permissions/override/accounting.payables.manage",
         headers=admin_headers,
     )
-    assert cleared.status_code == 200, cleared.text
+    assert cleared_payables.status_code == 200, cleared_payables.text
     assert client.get("/api/v1/vendors", headers=pm_headers).status_code == 200
+    assert client.get("/api/v1/bills", headers=pm_headers).status_code == 200
+
+    _override(admin_headers, membership_id, "accounting.receivables.manage", False)
+    assert client.get("/api/v1/customers", headers=pm_headers).status_code == 403
+    assert client.get("/api/v1/invoices", headers=pm_headers).status_code == 403
+    assert client.get("/api/v1/vendors", headers=pm_headers).status_code == 200
+
+    cleared_receivables = client.delete(
+        f"/api/v1/memberships/{membership_id}/permissions/override/accounting.receivables.manage",
+        headers=admin_headers,
+    )
+    assert cleared_receivables.status_code == 200, cleared_receivables.text
+    assert client.get("/api/v1/customers", headers=pm_headers).status_code == 200
+    assert client.get("/api/v1/invoices", headers=pm_headers).status_code == 200
 
 
 def test_every_permission_can_be_stored_as_an_override() -> None:
