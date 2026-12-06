@@ -71,7 +71,9 @@ def create_expenditure(
 
 
 
-def _get_expenditure_or_404(\n    db: Session, expenditure_id: uuid.UUID, org_id: uuid.UUID\n) -> DirectExpenditure:
+def _get_expenditure_or_404(
+    db: Session, expenditure_id: uuid.UUID, org_id: uuid.UUID
+) -> DirectExpenditure:
     expenditure = db.get(DirectExpenditure, expenditure_id)
     if expenditure is None or expenditure.org_id != org_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="direct expenditure not found")
