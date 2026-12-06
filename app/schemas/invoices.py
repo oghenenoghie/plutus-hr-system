@@ -17,6 +17,7 @@ class InvoiceCreate(BaseModel):
     revenue_account_code: str
     # The net amount, before VAT.
     amount_minor: int
+    vat_tax_code_id: uuid.UUID | None = None
     description: str | None = None
     # How VAT applies; left out, no VAT is charged. "other" needs the rate's
     # name and the rate (ppm: 150_000 is 15%); the others set the rate.
@@ -40,6 +41,7 @@ class InvoiceOut(BaseModel):
     due_date: date
     revenue_account_code: str
     amount_minor: int  # net, before VAT
+    vat_tax_code_id: uuid.UUID | None
     vat_treatment: VatTreatment | None
     vat_rate_name: str | None
     vat_rate_ppm: int
