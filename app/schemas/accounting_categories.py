@@ -18,7 +18,9 @@ class AccountingCategoryCreate(BaseModel):
     def validate_code_prefix(self) -> "AccountingCategoryCreate":
         expected_prefix = "INC-" if self.category_type == "income" else "EXP-"
         if not self.code.startswith(expected_prefix):
-            raise ValueError(f"{self.category_type} category codes must start with {expected_prefix}")
+            raise ValueError(
+                f"{self.category_type} category codes must start with {expected_prefix}"
+            )
         return self
 
 
