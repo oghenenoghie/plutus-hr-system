@@ -1,10 +1,11 @@
 """Tax-code-driven tax calculation on vendor bills and customer invoices."""
 
+from datetime import date
+
 from app.compliance.versions.ng_2026_1 import NG_2026_1
 from app.domain.accounting.vat import standard_vat_rate_ppm
 from app.domain.payroll.wht import compute_wht
 from app.models import Role
-from app.services.posting import today_lagos
 from tests.integration.api_helpers import (
     auth_headers,
     client,
@@ -44,7 +45,7 @@ def test_selected_tax_codes_calculate_and_snapshot_bill_and_invoice_tax() -> Non
     )
 
     amount = 100_000_00
-    vat_rate = standard_vat_rate_ppm("NG", today_lagos())
+    vat_rate = standard_vat_rate_ppm("NG", date(2026, 9, 1))
     assert vat_rate is not None
     bill_response = client.post(
         "/api/v1/bills",
