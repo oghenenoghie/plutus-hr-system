@@ -221,4 +221,3 @@ def test_direct_expenditure_uses_catalogue_category_and_enforces_account_mapping
     )
     assert mismatch.status_code == 400
     assert "match" in mismatch.json()["detail"]
-
