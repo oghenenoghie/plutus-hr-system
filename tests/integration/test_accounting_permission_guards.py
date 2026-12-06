@@ -86,7 +86,7 @@ def test_override_revokes_payables_and_receivables_permissions_independently() -
     admin_email = f"revoke-converted-admin-{uuid.uuid4()}@example.com"
     pm_email = f"revoke-converted-pm-{uuid.uuid4()}@example.com"
     create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
-    pm_id = create_account_with_membership(org_id, Role.PAYROLL_MANAGER, email=pm_email)
+    create_account_with_membership(org_id, Role.PAYROLL_MANAGER, email=pm_email)
     admin_headers = auth_headers(login(admin_email)["access_token"])
     pm_headers = auth_headers(login(pm_email)["access_token"])
     membership_id = get_membership_id(org_id, pm_id)
