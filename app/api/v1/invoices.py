@@ -43,7 +43,7 @@ from app.services.vat_options import vat_options
 
 router = APIRouter(prefix="/invoices", tags=["accounting"])
 
-_MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
+_MANAGE = require_permission(Permission.ACCOUNTING_RECEIVABLES_MANAGE)
 
 
 def _invoice_response(db: Session, invoice: Invoice) -> InvoiceOut:
