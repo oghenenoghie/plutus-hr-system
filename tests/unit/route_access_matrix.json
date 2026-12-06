@@ -113,6 +113,12 @@
     "auditor",
     "payroll_manager"
   ],
+  "GET /api/v1/accounting-settings/account-number-ranges": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
   "GET /api/v1/analytics/access": [
     "accountant",
     "admin",
@@ -459,6 +465,12 @@
   "GET /api/v1/chart-of-accounts/next-number": [
     "accountant",
     "admin",
+    "payroll_manager"
+  ],
+  "GET /api/v1/chart-of-accounts/template": [
+    "accountant",
+    "admin",
+    "auditor",
     "payroll_manager"
   ],
   "GET /api/v1/chart-of-accounts/{account_id}": [
@@ -3067,6 +3079,10 @@
     "accountant",
     "admin",
     "payroll_manager"
+  ],
+  "PUT /api/v1/accounting-settings/account-number-ranges": [
+    "accountant",
+    "admin"
   ],
   "PUT /api/v1/approval-workflow-steps/{request_type}": [
     "admin"

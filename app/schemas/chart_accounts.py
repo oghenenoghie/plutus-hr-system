@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.domain.accounting.chart_template import TemplateAccountKind
 from app.domain.accounting.numbering import CATEGORY_LABELS, AccountCategory
 from app.models.chart_account import AccountType
 
@@ -24,6 +25,11 @@ class ChartAccountCreate(BaseModel):
 class ChartAccountUpdate(BaseModel):
     name: str | None = None
     is_active: bool | None = None
+    # Renumbering or moving category; the code never changes (audit A2). A
+    # changed number or category is checked against the organisation's
+    # range; leaving both as they are skips the check.
+    account_number: str | None = Field(default=None, max_length=20)
+    category: AccountCategory | None = None
 
 
 class ChartAccountOut(BaseModel):
@@ -62,3 +68,33 @@ class NextAccountNumberOut(BaseModel):
     account_number: str
     range_from: int
     range_to: int
+
+
+class TemplateAccountOut(BaseModel):
+    account_number: str
+    name: str
+    type: AccountType
+    category: AccountCategory
+    is_posting: bool
+    code: str
+    kind: TemplateAccountKind
+    note: str | None
+    # The organisation already has an account with this code.
+    in_chart: bool
+    # The code of a different account already holding this number.
+    number_in_use_by: str | None
+    # The number is inside the organisation's range for the category.
+    in_range: bool
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def category_label(self) -> str:
+        return CATEGORY_LABELS[self.category]
+
+
+class ChartTemplateOut(BaseModel):
+    # Always "pending_accountant_review" until a qualified accountant has
+    # reviewed the template (audit A27); it is a preview and never applied.
+    review_status: str
+    review_note: str
+    accounts: list[TemplateAccountOut]
