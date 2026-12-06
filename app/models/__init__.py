@@ -151,6 +151,7 @@ from app.models.shift_roster_entry import ShiftRosterEntry
 from app.models.statutory_liability import LiabilityScheme, LiabilityStatus, StatutoryLiability
 from app.models.subscription import Subscription, SubscriptionStatus
 from app.models.task import Task, TaskPriority, TaskStatus
+from app.models.tax_code import TaxCode
 from app.models.training_course import TrainingCourse
 from app.models.training_course_attachment import TrainingCourseAttachment
 from app.models.training_enrollment import TrainingEnrollment, TrainingEnrollmentStatus
@@ -330,6 +331,7 @@ __all__ = [
     "Task",
     "TaskPriority",
     "TaskStatus",
+    "TaxCode",
     "TrainingCourse",
     "TrainingCourseAttachment",
     "TrainingEnrollment",
