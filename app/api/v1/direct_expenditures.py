@@ -76,7 +76,9 @@ def _get_expenditure_or_404(
 ) -> DirectExpenditure:
     expenditure = db.get(DirectExpenditure, expenditure_id)
     if expenditure is None or expenditure.org_id != org_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="direct expenditure not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="direct expenditure not found"
+        )
     return expenditure
 
 
