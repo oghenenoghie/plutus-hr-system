@@ -170,3 +170,58 @@ def test_direct_expenditure_is_restricted_to_accounting_roles() -> None:
     headers = auth_headers(login(email)["access_token"])
     denied = client.get("/api/v1/direct-expenditures", headers=headers)
     assert denied.status_code == 403
+
+
+def test_direct_expenditure_uses_active_expenditure_category_mapping() -> None:
+    headers = _headers()
+    expense_account_id = _account_id(headers, "payroll_expense_gross")
+    category_response = client.post(
+        "/api/v1/accounting-categories",
+        headers=headers,
+        json={
+            "category_type": "expenditure",
+            "code": "EXP-001",
+            "name": "Office supplies",
+            "chart_account_id": expense_account_id,
+        },
+    )
+    assert category_response.status_code == 201, category_response.text
+    category = category_response.json()
+
+    response = client.post(
+        "/api/v1/direct-expenditures",
+        headers=headers,
+        json={
+            "expense_account_id": expense_account_id,
+            "accounting_category_id": category["id"],
+            "payment_method": "cash",
+            "category": category["name"],
+            "description": "Printer paper and toner",
+            "amount_minor": 125_000,
+            "expenditure_date": "2026-12-01",
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["accounting_category_id"] == category["id"]
+
+    deactivated = client.patch(
+        f"/api/v1/accounting-categories/{category['id']}",
+        headers=headers,
+        json={"is_active": False},
+    )
+    assert deactivated.status_code == 200, deactivated.text
+    rejected = client.post(
+        "/api/v1/direct-expenditures",
+        headers=headers,
+        json={
+            "expense_account_id": expense_account_id,
+            "accounting_category_id": category["id"],
+            "payment_method": "cash",
+            "category": category["name"],
+            "description": "Should not post against an inactive category",
+            "amount_minor": 100,
+            "expenditure_date": "2026-12-01",
+        },
+    )
+    assert rejected.status_code == 400
+    assert "active expenditure category" in rejected.json()["detail"]
