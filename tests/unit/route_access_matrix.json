@@ -1716,8 +1716,7 @@
   ],
   "PATCH /api/v1/accounting-categories/{category_id}": [
     "accountant",
-    "admin",
-    "payroll_manager"
+    "admin"
   ],
   "PATCH /api/v1/accounting-settings": [
     "accountant",
@@ -1852,8 +1851,7 @@
   ],
   "POST /api/v1/accounting-categories": [
     "accountant",
-    "admin",
-    "payroll_manager"
+    "admin"
   ],
   "POST /api/v1/accounting-periods/fiscal-years/{fiscal_year}/close": [
     "accountant",
