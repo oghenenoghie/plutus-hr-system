@@ -101,7 +101,10 @@ def test_override_revokes_payables_and_receivables_permissions_independently() -
     denied_vendors = client.get("/api/v1/vendors", headers=pm_headers)
     assert denied_vendors.status_code == 403
     assert denied_vendors.json()["detail"] == "requires permission: accounting.payables.manage"
-    assert client.post("/api/v1/vendors", headers=pm_headers, json={"name": "Blocked Ltd"}).status_code == 403
+    assert (
+        client.post("/api/v1/vendors", headers=pm_headers, json={"name": "Blocked Ltd"}).status_code
+        == 403
+    )
     assert client.get("/api/v1/bills", headers=pm_headers).status_code == 403
     assert client.get("/api/v1/customers", headers=pm_headers).status_code == 200
     assert client.get("/api/v1/invoices", headers=pm_headers).status_code == 200
@@ -156,7 +159,9 @@ def test_accounting_categories_are_readable_but_only_settings_managers_can_chang
     assert seeded.status_code == 200, seeded.text
     accounts = client.get("/api/v1/chart-of-accounts", headers=admin_headers)
     assert accounts.status_code == 200, accounts.text
-    expense = next(account for account in accounts.json() if account["code"] == "contractor_expense")
+    expense = next(
+        account for account in accounts.json() if account["code"] == "contractor_expense"
+    )
 
     assert client.get("/api/v1/accounting-categories", headers=pm_headers).status_code == 200
     denied_create = client.post(
