@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from app.domain.accounting.posting_rules import PostingLine
 from app.models.chart_account import AccountType, ChartAccount
 from app.models.company_bank_account import CompanyBankAccount
-from app.models.direct_expenditure import DirectExpenditure
 from app.models.department import Department
+from app.models.direct_expenditure import DirectExpenditure
 from app.models.journal_entry import JournalSourceType
 from app.services.chart_accounts import seed_default_chart_of_accounts
 from app.services.posting import post_journal
