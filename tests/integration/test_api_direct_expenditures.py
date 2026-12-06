@@ -152,6 +152,11 @@ def test_direct_bank_expenditure_credits_selected_company_bank_account() -> None
         ],
     )
     assert configured.status_code == 200, configured.text
+    maker_self_approval = client.post(
+        f"/api/v1/direct-expenditures/{expenditure['id']}/approve",
+        headers=headers,
+    )
+    assert maker_self_approval.status_code == 403, maker_self_approval.text
     first_step = client.post(
         f"/api/v1/direct-expenditures/{expenditure['id']}/approve",
         headers=checker_headers,
@@ -235,7 +240,7 @@ def test_direct_expenditure_is_restricted_to_accounting_roles() -> None:
 
 
 def test_direct_expenditure_uses_active_expenditure_category_mapping() -> None:
-    headers = _headers()
+    headers, checker_headers, _ = _headers_pair()
     expense_account_id = _account_id(headers, "payroll_expense_gross")
     category_response = client.post(
         "/api/v1/accounting-categories",
@@ -272,6 +277,16 @@ def test_direct_expenditure_uses_active_expenditure_category_mapping() -> None:
         json={"is_active": False},
     )
     assert deactivated.status_code == 200, deactivated.text
+    approval_blocked = client.post(
+        f"/api/v1/direct-expenditures/{response.json()['id']}/approve",
+        headers=checker_headers,
+    )
+    assert approval_blocked.status_code == 400, approval_blocked.text
+    assert "active expenditure category" in approval_blocked.json()["detail"]
+    still_pending = client.get("/api/v1/direct-expenditures", headers=headers)
+    assert still_pending.status_code == 200, still_pending.text
+    pending_row = next(row for row in still_pending.json() if row["id"] == response.json()["id"])
+    assert pending_row["status"] == "pending_approval"
     rejected = client.post(
         "/api/v1/direct-expenditures",
         headers=headers,
