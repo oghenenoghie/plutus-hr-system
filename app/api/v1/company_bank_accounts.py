@@ -156,7 +156,7 @@ def create_bank_account(
     claims: TokenClaims = Depends(_MANAGE),
 ) -> CompanyBankAccount:
     try:
-        return register_company_bank_account(db, org_id=claims.org_id, **body.model_dump())
+        bank_account = register_company_bank_account(db, org_id=claims.org_id, **body.model_dump())
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
@@ -165,6 +165,22 @@ def create_bank_account(
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    record_audit_event(
+        db,
+        org_id=claims.org_id,
+        account_id=claims.account_id,
+        role=claims.role,
+        action="company_bank_account.create",
+        entity_type="company_bank_account",
+        entity_id=bank_account.id,
+        metadata={
+            "bank_name": bank_account.bank_name,
+            "account_name": bank_account.account_name,
+            "chart_account_code": bank_account.chart_account_code,
+            "account_number_last4": bank_account.account_number[-4:],
+        },
+    )
+    return bank_account
 
 
 @router.get("", response_model=list[CompanyBankAccountOut])

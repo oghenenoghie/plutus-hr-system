@@ -10,6 +10,7 @@ from app.models.bill import BillStatus
 class BillCreate(BaseModel):
     vendor_id: uuid.UUID
     accounting_category_id: uuid.UUID | None = None
+    department_id: uuid.UUID | None = None
     bill_number: str
     bill_date: date
     due_date: date
@@ -35,6 +36,7 @@ class BillOut(BaseModel):
     org_id: uuid.UUID
     vendor_id: uuid.UUID
     accounting_category_id: uuid.UUID | None
+    department_id: uuid.UUID | None
     bill_number: str
     bill_date: date
     due_date: date
