@@ -55,7 +55,12 @@ def create_direct_expenditure(
 
     department = None
     if department_id is not None:
-        department = db.scalar(select(Department).where(Department.id == department_id, Department.org_id == org_id))
+        department = db.scalar(
+            select(Department).where(
+                Department.id == department_id,
+                Department.org_id == org_id,
+            )
+        )
         if department is None:
             raise ValueError("department not found in this organisation")
 
@@ -115,7 +120,11 @@ def create_direct_expenditure(
         description=f"Direct expenditure: {category.strip()} — {description.strip()}",
         actor_account_id=actor_account_id,
         lines=[
-            PostingLine(expense_account.code, debit_minor=amount_minor, department_id=department.id if department else None),
+            PostingLine(
+                expense_account.code,
+                debit_minor=amount_minor,
+                department_id=department.id if department else None,
+            ),
             PostingLine(payment_code, credit_minor=amount_minor),
         ],
     )
