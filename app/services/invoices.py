@@ -146,7 +146,12 @@ def register_invoice(
     _revenue_account_or_raise(db, org_id=org_id, code=revenue_account_code)
     department = None
     if department_id is not None:
-        department = db.scalar(select(Department).where(Department.id == department_id, Department.org_id == org_id))
+        department = db.scalar(
+            select(Department).where(
+                Department.id == department_id,
+                Department.org_id == org_id,
+            )
+        )
         if department is None:
             raise ValueError("department not found in this organisation")
     if accounting_category_id is not None:
@@ -223,7 +228,11 @@ def send_invoice(
     )
     lines = [
         PostingLine(accounts_receivable, debit_minor=invoice.total_minor),
-        PostingLine(invoice.revenue_account_code, credit_minor=invoice.amount_minor, department_id=invoice.department_id),
+        PostingLine(
+            invoice.revenue_account_code,
+            credit_minor=invoice.amount_minor,
+            department_id=invoice.department_id,
+        ),
     ]
     if invoice.vat_minor:
         seed_vat_accounts(db, org_id=invoice.org_id)
