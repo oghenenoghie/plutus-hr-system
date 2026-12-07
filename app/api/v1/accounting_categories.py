@@ -16,14 +16,17 @@ from app.services.accounting_categories import create_category, list_categories,
 from app.services.audit import record_audit_event
 
 router = APIRouter(prefix="/accounting-categories", tags=["accounting"])
-_MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
+# Anyone who keeps the books can read the catalogue (documents pick from it),
+# but changing it is an accounting-settings change.
+_READ = require_permission(Permission.ACCOUNTING_MANAGE)
+_MANAGE = require_permission(Permission.ACCOUNTING_SETTINGS_MANAGE)
 
 
 @router.get("", response_model=list[AccountingCategoryOut])
 def get_categories(
     category_type: str | None = None,
     db: Session = Depends(get_tenant_db),
-    claims: TokenClaims = Depends(_MANAGE),
+    claims: TokenClaims = Depends(_READ),
 ) -> list[AccountingCategoryOut]:
     if category_type not in (None, "income", "expenditure"):
         raise HTTPException(status_code=400, detail="category_type must be income or expenditure")
