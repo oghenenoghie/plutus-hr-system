@@ -30,6 +30,19 @@ def _get_or_404(db: Session, overtime_id: uuid.UUID) -> Overtime:
 
 
 def _requester_can_decide(db: Session, claims: TokenClaims, overtime: Overtime) -> None:
+    # Nobody decides their own entry; an admin is the one exception, and
+    # decides entries from the payroll managers and accountants who would
+    # otherwise have approved themselves (app/services/approvals.py).
+    claimant = db.get(Employee, overtime.employee_id)
+    if (
+        claimant is not None
+        and claimant.account_id == claims.account_id
+        and claims.role != Role.ADMIN.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="you cannot approve or reject your own overtime; an admin decides it",
+        )
     # Deciding an entry is a write action — Auditor (strictly read-only)
     # is deliberately excluded here even though it can view this router.
     if claims.role in (Role.ADMIN.value, Role.PAYROLL_MANAGER.value, Role.ACCOUNTANT.value):

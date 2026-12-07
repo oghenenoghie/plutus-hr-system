@@ -16,7 +16,7 @@ from app.models.approval import (
 )
 from app.models.department import Department
 from app.models.employee import Employee
-from app.models.membership import Role
+from app.models.membership import Membership, Role
 from app.schemas.approvals import ApprovalWorkflowStepInput
 
 # direct_manager/department_head steps have no meaning for a request type
@@ -40,6 +40,49 @@ REQUESTERLESS_REQUEST_TYPES = frozenset(
 
 def _resolve_employee_for_account(db: Session, account_id: uuid.UUID) -> Employee | None:
     return db.scalar(select(Employee).where(Employee.account_id == account_id))
+
+
+def _requester_account_ids(
+    db: Session, instance: ApprovalInstance, requester_employee_id: uuid.UUID | None
+) -> set[uuid.UUID]:
+    """The login of the employee a request is for (an expense claim, loan,
+    leave request, benefit application or stock issue), who must not decide
+    it. Requests with no employee behind them (bills, journals, direct
+    expenditures, purchase orders, ...) keep their own maker-checker rules
+    in decide()."""
+    employee_id = instance.requester_employee_id or requester_employee_id
+    if employee_id is None:
+        return set()
+    employee = db.get(Employee, employee_id)
+    if employee is None or employee.account_id is None:
+        return set()
+    return {employee.account_id}
+
+
+def _requester_could_decide(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    step: ApprovalWorkflowStep | None,
+    requester_accounts: set[uuid.UUID],
+    requester_employee_id: uuid.UUID | None,
+) -> bool:
+    """Whether the requester would be an eligible approver of this step of
+    their own request, judged by their role in this organisation."""
+    for account_id in requester_accounts:
+        role = db.scalar(
+            select(Membership.role).where(
+                Membership.account_id == account_id, Membership.org_id == org_id
+            )
+        )
+        if role is None:
+            continue
+        requester_claims = TokenClaims(account_id=account_id, org_id=org_id, role=role.value)
+        if is_eligible_approver(
+            db, step=step, claims=requester_claims, requester_employee_id=requester_employee_id
+        ):
+            return True
+    return False
 
 
 def get_configured_steps(
@@ -192,6 +235,16 @@ def decide(
         raise PermissionError(
             "the expenditure maker cannot approve or reject their own expenditure"
         )
+    # Nobody decides a request made for themselves. An admin, who answers
+    # for the organisation's accounts, is the one exception, and also
+    # decides any step the requester would otherwise have decided
+    # themselves (below), so a claim from the only payroll manager goes to
+    # an admin rather than nowhere. The maker-checker rules above and below
+    # (journals, direct expenditures, bills under a configured workflow)
+    # bind admins too.
+    requester_accounts = _requester_account_ids(db, instance, requester_employee_id)
+    if claims.account_id in requester_accounts and claims.role != Role.ADMIN.value:
+        raise PermissionError("you cannot approve or reject your own request; an admin decides it")
     if instance.status != ApprovalInstanceStatus.PENDING:
         raise ValueError(f"approval instance is {instance.status.value}, not pending")
 
@@ -207,9 +260,25 @@ def decide(
         next((s for s in steps if s.step_order == instance.current_step), None) if steps else None
     )
 
-    if not is_eligible_approver(
+    eligible = is_eligible_approver(
         db, step=current_step, claims=claims, requester_employee_id=requester_employee_id
+    )
+    if (
+        not eligible
+        and claims.role == Role.ADMIN.value
+        and claims.account_id not in requester_accounts
+        and _requester_could_decide(
+            db,
+            org_id=claims.org_id,
+            step=current_step,
+            requester_accounts=requester_accounts,
+            requester_employee_id=requester_employee_id,
+        )
     ):
+        # The requester is the approver this step names; they can't decide
+        # their own request, so an admin decides it in their place.
+        eligible = True
+    if not eligible:
         raise PermissionError("not authorised to decide this request at its current step")
 
     db.add(
