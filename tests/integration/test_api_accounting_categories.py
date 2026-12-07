@@ -73,7 +73,7 @@ def test_category_rejects_wrong_account_type_and_duplicate_code() -> None:
         headers=headers,
         json={
             "category_type": "income",
-            "code": "EXP-002",
+            "code": "INC-002",
             "name": "Wrong account",
             "chart_account_id": accounts["cash"]["id"],
         },
