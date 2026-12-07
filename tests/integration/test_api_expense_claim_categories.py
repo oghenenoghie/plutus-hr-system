@@ -15,9 +15,11 @@ from tests.integration.api_helpers import (
 
 
 def _manager_headers(org_id: uuid.UUID) -> dict[str, str]:
+    # An accountant: they manage expenses like a payroll manager and can also
+    # maintain the category catalogue (accounting.settings.manage).
     email = f"expense-categories-manager-{uuid.uuid4()}@example.com"
-    account_id = create_account_with_membership(org_id, Role.PAYROLL_MANAGER, email=email)
-    return auth_headers(login_with_mfa(account_id, email, Role.PAYROLL_MANAGER)["access_token"])
+    account_id = create_account_with_membership(org_id, Role.ACCOUNTANT, email=email)
+    return auth_headers(login_with_mfa(account_id, email, Role.ACCOUNTANT)["access_token"])
 
 
 def _employee_headers(org_id: uuid.UUID) -> dict[str, str]:

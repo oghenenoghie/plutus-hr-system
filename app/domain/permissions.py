@@ -50,10 +50,10 @@ class Permission(str, enum.Enum):
     ACCOUNTING_VIEW = "accounting.view"
     # Balance sheet and income statement: view, PDF and email.
     ACCOUNTING_FINANCIAL_STATEMENTS_VIEW = "accounting.financial_statements.view"
-    # Vendors, recurring bills, direct expenditure, contractors and their
-    # payments, emailing vendor statements.
+    # Vendors, bills, recurring bills, direct expenditure, contractors and
+    # their payments, emailing vendor statements.
     ACCOUNTING_PAYABLES_MANAGE = "accounting.payables.manage"
-    # Customers, recurring invoices, credit notes, direct receipts,
+    # Customers, invoices, recurring invoices, credit notes, direct receipts,
     # emailing customer statements.
     ACCOUNTING_RECEIVABLES_MANAGE = "accounting.receivables.manage"
     # Company bank accounts, statement lines and bank reconciliation.
@@ -62,7 +62,8 @@ class Permission(str, enum.Enum):
     ACCOUNTING_BUDGETS_MANAGE = "accounting.budgets.manage"
     # Generate, close and reopen accounting periods and fiscal years.
     ACCOUNTING_CLOSE_PERIOD = "accounting.close_period"
-    # Change accounting settings and posting account mappings.
+    # Change accounting settings, posting account mappings and the income
+    # and expenditure category catalogue.
     ACCOUNTING_SETTINGS_MANAGE = "accounting.settings.manage"
     TAX_SETTINGS_MANAGE = "tax.settings.manage"  # change the tax settings
     # Statutory liabilities: raise the annual ITF liability, file, remit.

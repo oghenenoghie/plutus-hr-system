@@ -56,7 +56,7 @@ from app.services.vat_options import vat_options
 
 router = APIRouter(prefix="/bills", tags=["accounting"])
 
-_MANAGE = require_permission(Permission.ACCOUNTING_MANAGE)
+_MANAGE = require_permission(Permission.ACCOUNTING_PAYABLES_MANAGE)
 
 
 def _get_bill_or_404(db: Session, bill_id: uuid.UUID) -> Bill:
