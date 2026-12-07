@@ -29,6 +29,11 @@ def allocate_payroll_statement_line(
     )
     if line is None:
         raise ValueError("statement line not found")
+    # Reconciliation totals, exceptions and suggestions only look at lines
+    # classified as payroll, so an allocation from any other line would
+    # settle a payslip invisibly.
+    if not line.is_payroll:
+        raise ValueError("statement line must be classified as payroll before allocation")
     if line.amount_minor >= 0:
         raise ValueError("payroll allocations require an outgoing bank statement line")
     if line.matched_ledger_entry_id is not None:
