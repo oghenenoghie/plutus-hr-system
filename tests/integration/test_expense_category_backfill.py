@@ -56,11 +56,11 @@ def test_backfill_links_only_unambiguous_name_matches() -> None:
         limits[text_value] = response.json()["id"]
 
     account = _expense_account(manager, "General expense")
-    travel = _category(manager, code="TRAVEL", name="Travel", chart_account_id=account["id"])
-    meals = _category(manager, code="MEALS", name="Meals", chart_account_id=account["id"])
+    travel = _category(manager, code="EXP-001", name="Travel", chart_account_id=account["id"])
+    meals = _category(manager, code="EXP-002", name="Meals", chart_account_id=account["id"])
     # Two categories whose names differ only in case: ambiguous.
-    _category(manager, code="FUEL", name="Fuel", chart_account_id=account["id"])
-    _category(manager, code="FUEL2", name="FUEL", chart_account_id=account["id"])
+    _category(manager, code="EXP-003", name="Fuel", chart_account_id=account["id"])
+    _category(manager, code="EXP-004", name="FUEL", chart_account_id=account["id"])
     revenue = next(
         row
         for row in client.get("/api/v1/chart-of-accounts", headers=manager).json()
@@ -68,7 +68,7 @@ def test_backfill_links_only_unambiguous_name_matches() -> None:
     )
     # An income category is never an expense claim's category.
     _category(
-        manager, code="FEES", name="Fees", chart_account_id=revenue["id"], category_type="income"
+        manager, code="INC-001", name="Fees", chart_account_id=revenue["id"], category_type="income"
     )
 
     migration = _migration()
