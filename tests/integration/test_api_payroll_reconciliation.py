@@ -107,6 +107,70 @@ def test_payroll_statement_allocations_support_partial_settlement_and_prevent_ov
     assert body["lines"][0]["allocations"] and len(body["lines"][0]["allocations"]) == 2
 
 
+def test_payroll_allocation_requires_the_line_to_be_classified_as_payroll() -> None:
+    org_id = create_org()
+    email = "payroll-reconcile-unclassified-allocation@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=email)
+    tokens = login_with_mfa(account_id, email, Role.ADMIN)
+    headers = auth_headers(tokens["access_token"])
+    seeded = client.post("/api/v1/chart-of-accounts/seed-defaults", headers=headers)
+    assert seeded.status_code == 200, seeded.text
+    create_employee(org_id, employee_number="PAY-REC-UNCL")
+    run = create_and_lock_pay_run(headers)
+    payslip = client.get(f"/api/v1/pay-runs/{run['id']}/payslips", headers=headers).json()[0]
+    net_minor = payslip["net_minor"]
+
+    bank = client.post(
+        "/api/v1/company-bank-accounts",
+        headers=headers,
+        json={
+            "bank_name": "First Bank",
+            "account_number": "0112233447",
+            "account_name": "Payroll Account",
+            "chart_account_code": "cash",
+        },
+    )
+    assert bank.status_code == 201, bank.text
+    bank_id = bank.json()["id"]
+    line = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines",
+        headers=headers,
+        json={
+            "statement_date": "2026-12-01",
+            "description": "Transfer PAY-REC-UNCL",
+            "amount_minor": -net_minor,
+        },
+    )
+    assert line.status_code == 201, line.text
+    line_id = line.json()["id"]
+    allocations_url = (
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/payroll-allocations"
+    )
+    allocation = {"payslip_id": payslip["id"], "allocated_minor": net_minor}
+
+    refused = client.post(allocations_url, headers=headers, json=allocation)
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == (
+        "statement line must be classified as payroll before allocation"
+    )
+
+    classified = client.post(
+        f"/api/v1/company-bank-accounts/{bank_id}/statement-lines/{line_id}/classify-payroll",
+        headers=headers,
+    )
+    assert classified.status_code == 200, classified.text
+    allowed = client.post(allocations_url, headers=headers, json=allocation)
+    assert allowed.status_code == 201, allowed.text
+
+    summary = client.get(
+        f"/api/v1/company-bank-accounts/{bank_id}/payroll-reconciliation",
+        headers=headers,
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["allocated_minor"] == net_minor
+    assert summary.json()["unallocated_minor"] == 0
+
+
 def test_payroll_reconciliation_does_not_expose_unclassified_bank_debits() -> None:
     org_id = create_org()
     email = "payroll-reconcile-classification@example.com"
