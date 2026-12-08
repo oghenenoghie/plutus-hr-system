@@ -28,35 +28,62 @@ class EmployeeImportResult:
 def bulk_import_employees(
     db: Session, *, org_id: uuid.UUID, csv_content: str
 ) -> EmployeeImportResult:
-    """Parses csv_content (a header row plus one row per employee, column
-    names matching EmployeeCreate's field names) and creates one Employee
-    per valid row.
+    """Import each valid CSV row independently.
 
-    Per-row, not all-or-nothing: each row is attempted in its own
-    savepoint, so a single bad row (a validation failure, a duplicate
-    employee_number, or a login-code collision) is skipped and reported
-    without losing the rows already created in the same call. The product
-    skill calls bulk import "the single most important adoption feature"
-    for onboarding a few hundred staff at once — forcing a full re-upload
-    over one typo would defeat that.
+    Headers are matched case-insensitively after trimming whitespace and a
+    possible UTF-8 BOM. Only non-empty supplied cells are passed to
+    EmployeeCreate, so absent optional fields stay unset and model defaults
+    apply only where the employee schema explicitly defines them.
+
+    The database requires employee_number, full_name, state_of_residence,
+    employment_type, date_of_joining and the basic/housing/transport pay
+    components for a new employee. Those values must be present in the source;
+    the importer never fabricates identity, employment or salary data.
     """
-    reader = csv.DictReader(io.StringIO(csv_content))
+    reader = csv.DictReader(io.StringIO(csv_content.lstrip("\\ufeff")))
     created: list[Employee] = []
     row_errors: list[EmployeeImportRowError] = []
 
-    for index, raw_row in enumerate(reader, start=2):  # header is row 1
+    if not reader.fieldnames:
+        return EmployeeImportResult(created=[], row_errors=[
+            EmployeeImportRowError(row=1, employee_number=None, error="CSV header row is missing")
+        ])
+
+    normalized_headers = [
+        (header or "").strip().lower() for header in reader.fieldnames
+    ]
+    if any(not header for header in normalized_headers):
+        return EmployeeImportResult(created=[], row_errors=[
+            EmployeeImportRowError(row=1, employee_number=None, error="Every column must have a header")
+        ])
+    if len(set(normalized_headers)) != len(normalized_headers):
+        return EmployeeImportResult(created=[], row_errors=[
+            EmployeeImportRowError(row=1, employee_number=None, error="Duplicate column headers are not allowed")
+        ])
+
+    reader.fieldnames = normalized_headers
+
+    for index, raw_row in enumerate(reader, start=2):
         employee_number = (raw_row.get("employee_number") or "").strip() or None
-        # An empty cell means "not provided" for every optional column —
-        # pydantic would otherwise reject e.g. an empty manager_id as an
-        # invalid UUID rather than treating it as absent.
-        cleaned = {k: v.strip() for k, v in raw_row.items() if k and v and v.strip()}
+        # Empty cells mean "not supplied". This is especially important for
+        # optional UUID/date fields, which should not fail validation merely
+        # because a spreadsheet cell is blank.
+        cleaned = {
+            key: value.strip()
+            for key, value in raw_row.items()
+            if key and value is not None and value.strip()
+        }
 
         try:
             parsed = EmployeeCreate.model_validate(cleaned)
         except ValidationError as exc:
+            first_error = exc.errors()[0]
+            field = ".".join(str(part) for part in first_error.get("loc", ()))
+            message = first_error["msg"]
+            error = f"{field}: {message}" if field else message
             row_errors.append(
                 EmployeeImportRowError(
-                    row=index, employee_number=employee_number, error=exc.errors()[0]["msg"]
+                    row=index, employee_number=employee_number, error=error
                 )
             )
             continue
@@ -71,7 +98,7 @@ def bulk_import_employees(
                 EmployeeImportRowError(
                     row=index,
                     employee_number=employee_number,
-                    error="employee_number already exists in this org",
+                    error="Employee number already exists in this organisation",
                 )
             )
             continue
@@ -81,7 +108,7 @@ def bulk_import_employees(
                 EmployeeImportRowError(
                     row=index,
                     employee_number=employee_number,
-                    error="could not assign a unique login code",
+                    error="Could not assign a unique login code",
                 )
             )
             continue
