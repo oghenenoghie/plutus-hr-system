@@ -40,26 +40,39 @@ def bulk_import_employees(
     components for a new employee. Those values must be present in the source;
     the importer never fabricates identity, employment or salary data.
     """
-    reader = csv.DictReader(io.StringIO(csv_content.lstrip("\\ufeff")))
+    reader = csv.DictReader(io.StringIO(csv_content.removeprefix("\ufeff")))
     created: list[Employee] = []
     row_errors: list[EmployeeImportRowError] = []
 
     if not reader.fieldnames:
-        return EmployeeImportResult(created=[], row_errors=[
-            EmployeeImportRowError(row=1, employee_number=None, error="CSV header row is missing")
-        ])
+        return EmployeeImportResult(
+            created=[],
+            row_errors=[
+                EmployeeImportRowError(
+                    row=1, employee_number=None, error="CSV header row is missing"
+                )
+            ],
+        )
 
-    normalized_headers = [
-        (header or "").strip().lower() for header in reader.fieldnames
-    ]
+    normalized_headers = [(header or "").strip().lower() for header in reader.fieldnames]
     if any(not header for header in normalized_headers):
-        return EmployeeImportResult(created=[], row_errors=[
-            EmployeeImportRowError(row=1, employee_number=None, error="Every column must have a header")
-        ])
+        return EmployeeImportResult(
+            created=[],
+            row_errors=[
+                EmployeeImportRowError(
+                    row=1, employee_number=None, error="Every column must have a header"
+                )
+            ],
+        )
     if len(set(normalized_headers)) != len(normalized_headers):
-        return EmployeeImportResult(created=[], row_errors=[
-            EmployeeImportRowError(row=1, employee_number=None, error="Duplicate column headers are not allowed")
-        ])
+        return EmployeeImportResult(
+            created=[],
+            row_errors=[
+                EmployeeImportRowError(
+                    row=1, employee_number=None, error="Duplicate column headers are not allowed"
+                )
+            ],
+        )
 
     reader.fieldnames = normalized_headers
 
@@ -82,9 +95,7 @@ def bulk_import_employees(
             message = first_error["msg"]
             error = f"{field}: {message}" if field else message
             row_errors.append(
-                EmployeeImportRowError(
-                    row=index, employee_number=employee_number, error=error
-                )
+                EmployeeImportRowError(row=index, employee_number=employee_number, error=error)
             )
             continue
 
