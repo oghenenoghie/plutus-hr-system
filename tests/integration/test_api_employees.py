@@ -605,6 +605,86 @@ def test_bulk_import_reports_duplicate_employee_number_as_a_row_error() -> None:
     assert body["row_errors"][0]["employee_number"] == "EMP-DUP"
 
 
+def test_bulk_import_accepts_bom_untidy_headers_and_blank_optional_cells() -> None:
+    org_id = create_org()
+    admin_email = "bulk-import-bom-admin@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    tokens = login_with_mfa(account_id, admin_email, Role.ADMIN)
+
+    # Excel's "CSV UTF-8" export starts with a byte-order mark; headers may
+    # carry stray spaces or capitals, and optional columns may be left blank.
+    csv_content = (
+        "﻿ Employee_Number ,FULL_NAME,state_of_residence,employment_type,date_of_joining,"
+        "basic_minor,housing_minor,transport_minor,email,manager_id,contract_end_date\n"
+        "EMP-C01,Funke Bello,Lagos,permanent,2026-01-01,30000000,15000000,5000000,,,\n"
+        "EMP-C02,Emeka Obi,Enugu,permanent,2026-03-01,20000000,8000000,3000000,"
+        "emeka@example.com,,\n"
+    )
+
+    response = client.post(
+        "/api/v1/employees/bulk-import",
+        headers=auth_headers(tokens["access_token"]),
+        json={"csv_content": csv_content},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["row_errors"] == []
+    created = {e["employee_number"]: e for e in body["created"]}
+    assert set(created) == {"EMP-C01", "EMP-C02"}
+    assert created["EMP-C01"]["full_name"] == "Funke Bello"
+    assert created["EMP-C01"]["email"] is None
+    assert created["EMP-C01"]["manager_id"] is None
+
+
+def test_bulk_import_rejects_duplicate_headers_before_creating_anyone() -> None:
+    org_id = create_org()
+    admin_email = "bulk-import-dupe-header-admin@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    tokens = login_with_mfa(account_id, admin_email, Role.ADMIN)
+
+    csv_content = (
+        "employee_number,full_name,Full_Name,state_of_residence,employment_type,"
+        "date_of_joining,basic_minor,housing_minor,transport_minor\n"
+        "EMP-D01,One,Two,Lagos,permanent,2026-01-01,30000000,15000000,5000000\n"
+    )
+
+    response = client.post(
+        "/api/v1/employees/bulk-import",
+        headers=auth_headers(tokens["access_token"]),
+        json={"csv_content": csv_content},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["created"] == []
+    assert len(body["row_errors"]) == 1
+    assert body["row_errors"][0]["row"] == 1
+    assert "duplicate" in body["row_errors"][0]["error"].lower()
+
+
+def test_bulk_import_row_error_names_the_failing_field() -> None:
+    org_id = create_org()
+    admin_email = "bulk-import-field-admin@example.com"
+    account_id = create_account_with_membership(org_id, Role.ADMIN, email=admin_email)
+    tokens = login_with_mfa(account_id, admin_email, Role.ADMIN)
+
+    csv_content = (
+        "employee_number,full_name,state_of_residence,employment_type,date_of_joining,"
+        "basic_minor,housing_minor,transport_minor\n"
+        "EMP-E01,Bad Date,Lagos,permanent,not-a-date,30000000,15000000,5000000\n"
+    )
+
+    response = client.post(
+        "/api/v1/employees/bulk-import",
+        headers=auth_headers(tokens["access_token"]),
+        json={"csv_content": csv_content},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["created"] == []
+    assert body["row_errors"][0]["employee_number"] == "EMP-E01"
+    assert body["row_errors"][0]["error"].startswith("date_of_joining:")
+
+
 def test_employee_role_cannot_bulk_import() -> None:
     org_id = create_org()
     email = "bulk-import-employee@example.com"
