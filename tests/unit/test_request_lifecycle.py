@@ -38,6 +38,9 @@ def test_request_id_middleware_sets_and_propagates_header() -> None:
     generated = client.get("/api/v1/health")
     assert generated.status_code == 200
     assert generated.headers.get("X-Request-ID")
+    assert generated.headers.get("X-Content-Type-Options") == "nosniff"
+    assert generated.headers.get("X-Frame-Options") == "DENY"
+    assert generated.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
 
     propagated = client.get("/api/v1/health", headers={"X-Request-ID": "req-test-123"})
     assert propagated.status_code == 200

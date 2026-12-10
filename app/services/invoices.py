@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.domain.accounting.posting_rules import PostingLine
@@ -187,7 +187,15 @@ def register_invoice(
             rate_ppm=vat_rate_ppm,
         )
     vat_minor = compute_vat(amount_minor, rate_ppm)
-    invoice_number = (invoice_number or "").strip() or next_invoice_number(db, org_id=org_id)
+    cleaned_number = (invoice_number or "").strip()
+    if cleaned_number:
+        invoice_number = cleaned_number
+    else:
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"invoice_number:{org_id}"},
+        )
+        invoice_number = next_invoice_number(db, org_id=org_id)
 
     invoice = Invoice(
         org_id=org_id,
