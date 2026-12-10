@@ -748,7 +748,7 @@ def get_payroll_exception_summary(
 ) -> PayrollReconciliationExceptionSummaryOut:
     if start_date and end_date and start_date > end_date:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="start_date must be on or before end_date",
         )
     bank_account = _get_bank_account_or_404(db, bank_account_id)
@@ -772,7 +772,7 @@ def export_payroll_exceptions(
 ) -> Response:
     if start_date and end_date and start_date > end_date:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="start_date must be on or before end_date",
         )
     bank_account = _get_bank_account_or_404(db, bank_account_id)
@@ -970,7 +970,7 @@ def get_payroll_operational_report(
 ) -> PayrollOperationalReportOut:
     if start_date > end_date:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="start_date must be on or before end_date",
         )
     bank_account = _get_bank_account_or_404(db, bank_account_id)
@@ -994,7 +994,7 @@ def export_payroll_operational_report(
 ) -> Response:
     if start_date > end_date:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="start_date must be on or before end_date",
         )
     bank_account = _get_bank_account_or_404(db, bank_account_id)

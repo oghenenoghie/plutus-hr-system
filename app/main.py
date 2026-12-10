@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Request, status
+from fastapi.dependencies.models import Dependant
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from fastapi.routing import APIRoute, iter_route_contexts
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -95,6 +97,7 @@ from app.compliance.multicountry import TaxConfigurationError
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.core.db_roles import check_app_connection
+from app.core.deps import get_tenant_db, get_untenanted_db
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
 from app.core.rate_limit import limiter
@@ -255,7 +258,27 @@ def create_app() -> FastAPI:
     app.include_router(inventory_operations_router, prefix="/api/v1")
     app.include_router(inventory_accounting_router, prefix="/api/v1")
     app.include_router(inventory_control_router, prefix="/api/v1")
+    _scope_db_dependencies_to_function(app)
     return app
+
+
+def _scope_db_dependencies_to_function(app: FastAPI) -> None:
+    """Force DB session yield-dependencies onto FastAPI's function exit stack so
+    session.commit() always completes before the HTTP response is sent to the
+    client (preventing read-after-write 404 races on immediate follow-up calls).
+    """
+    db_deps = {get_tenant_db, get_untenanted_db}
+
+    def _visit(dependant: Dependant) -> None:
+        if dependant.call in db_deps:
+            dependant.scope = "function"
+        for sub in dependant.dependencies:
+            _visit(sub)
+
+    for context in iter_route_contexts(app.routes):
+        if isinstance(context.original_route, APIRoute):
+            _visit(context.dependant)
+            _visit(context.original_route.dependant)
 
 
 app = create_app()

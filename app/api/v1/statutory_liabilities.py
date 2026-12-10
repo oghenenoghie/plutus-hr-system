@@ -47,11 +47,11 @@ def create_annual_itf_liability(
 ) -> StatutoryLiability | None:
     if body.year < 2000 or body.year > 2100:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="year is out of range"
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="year is out of range"
         )
     if body.annual_payroll_minor < 0:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="annual payroll cannot be negative",
         )
     try:
