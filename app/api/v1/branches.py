@@ -16,7 +16,13 @@ router = APIRouter(prefix="/branches", tags=["branches"])
 
 _MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT)
 _VIEW_LIST = require_roles(
-    Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.MANAGER, Role.AUDITOR
+    Role.ADMIN,
+    Role.PAYROLL_MANAGER,
+    Role.ACCOUNTANT,
+    Role.HR_MANAGER,
+    Role.MANAGER,
+    Role.DEPARTMENT_MANAGER,
+    Role.AUDITOR,
 )
 
 

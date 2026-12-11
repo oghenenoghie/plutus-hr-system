@@ -346,6 +346,7 @@
   "GET /api/v1/benefits/employees/{employee_id}": [
     "accountant",
     "admin",
+    "auditor",
     "hr_manager",
     "payroll_manager"
   ],
@@ -378,6 +379,7 @@
   "GET /api/v1/benefits/plans": [
     "accountant",
     "admin",
+    "auditor",
     "hr_manager",
     "payroll_manager"
   ],
@@ -425,6 +427,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -432,6 +436,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -631,6 +637,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -638,6 +646,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -1146,6 +1156,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -1153,6 +1165,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -1227,6 +1241,7 @@
   "GET /api/v1/loans": [
     "accountant",
     "admin",
+    "auditor",
     "manager",
     "payroll_manager"
   ],
@@ -1243,6 +1258,7 @@
   "GET /api/v1/loans/{loan_id}": [
     "accountant",
     "admin",
+    "auditor",
     "manager",
     "payroll_manager"
   ],
@@ -1336,6 +1352,12 @@
     "payroll_manager"
   ],
   "GET /api/v1/pay-runs/{pay_run_id}/disbursement": [
+    "accountant",
+    "admin",
+    "auditor",
+    "payroll_manager"
+  ],
+  "GET /api/v1/pay-runs/{pay_run_id}/disbursement-reconciliation": [
     "accountant",
     "admin",
     "auditor",
@@ -1584,6 +1606,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -1591,6 +1615,8 @@
     "accountant",
     "admin",
     "auditor",
+    "department_manager",
+    "hr_manager",
     "manager",
     "payroll_manager"
   ],
@@ -2181,6 +2207,26 @@
   "POST /api/v1/direct-expenditures": [
     "accountant",
     "admin",
+    "payroll_manager"
+  ],
+  "POST /api/v1/direct-expenditures/{expenditure_id}/approve": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
+    "payroll_manager"
+  ],
+  "POST /api/v1/direct-expenditures/{expenditure_id}/reject": [
+    "accountant",
+    "admin",
+    "auditor",
+    "department_manager",
+    "employee",
+    "hr_manager",
+    "manager",
     "payroll_manager"
   ],
   "POST /api/v1/direct-receipts": [

@@ -44,6 +44,9 @@ from app.services.benefits import (
 router = APIRouter(prefix="/benefits", tags=["benefits"])
 
 _MANAGE = require_roles(Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.HR_MANAGER)
+_VIEW = require_roles(
+    Role.ADMIN, Role.PAYROLL_MANAGER, Role.ACCOUNTANT, Role.HR_MANAGER, Role.AUDITOR
+)
 
 
 @router.post("/plans", response_model=BenefitPlanOut, status_code=status.HTTP_201_CREATED)
@@ -85,7 +88,7 @@ def create_plan(
 
 @router.get("/plans", response_model=list[BenefitPlanOut])
 def list_plans(
-    db: Session = Depends(get_tenant_db), _claims: TokenClaims = Depends(_MANAGE)
+    db: Session = Depends(get_tenant_db), _claims: TokenClaims = Depends(_VIEW)
 ) -> list[BenefitPlan]:
     return list(db.scalars(select(BenefitPlan).order_by(BenefitPlan.name)))
 
@@ -144,7 +147,7 @@ def assign_employee_benefit(
 def list_employee_benefits(
     employee_id: uuid.UUID,
     db: Session = Depends(get_tenant_db),
-    _claims: TokenClaims = Depends(_MANAGE),
+    _claims: TokenClaims = Depends(_VIEW),
 ) -> list[Benefit]:
     return list(db.scalars(select(Benefit).where(Benefit.employee_id == employee_id)))
 

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.domain.recurrence import add_months
@@ -18,13 +19,21 @@ def get_or_create_subscription(
     if subscription is not None:
         return subscription
 
-    subscription = Subscription(
-        org_id=org_id,
-        plan_code=default_plan,
-        current_period_end=add_months(as_of, 1),
+    stmt = (
+        pg_insert(Subscription)
+        .values(
+            id=uuid.uuid4(),
+            org_id=org_id,
+            plan_code=default_plan,
+            status=SubscriptionStatus.ACTIVE,
+            current_period_end=add_months(as_of, 1),
+        )
+        .on_conflict_do_nothing(index_elements=[Subscription.org_id])
     )
-    db.add(subscription)
+    db.execute(stmt)
     db.flush()
+    subscription = db.scalar(select(Subscription).where(Subscription.org_id == org_id))
+    assert subscription is not None
     return subscription
 
 

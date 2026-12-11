@@ -81,3 +81,25 @@ def test_non_admin_cannot_manage_subscription() -> None:
     headers = auth_headers(login(email)["access_token"])
     denied = client.get("/api/v1/subscription", headers=headers)
     assert denied.status_code == 403
+
+
+def test_concurrent_first_subscription_and_usage_requests_do_not_collide() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    org_id = create_org()
+    headers = _admin_headers(org_id, email="sub-admin-race@example.com")
+
+    def _fetch(path: str) -> tuple[int, dict[str, object]]:
+        res = client.get(path, headers=headers)
+        return res.status_code, res.json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_sub = pool.submit(_fetch, "/api/v1/subscription")
+        f_usage = pool.submit(_fetch, "/api/v1/subscription/usage")
+        sub_status, sub_body = f_sub.result()
+        usage_status, usage_body = f_usage.result()
+
+    assert sub_status == 200, sub_body
+    assert usage_status == 200, usage_body
+    assert sub_body["plan_code"] == "free"
+    assert usage_body["plan_code"] == "free"
