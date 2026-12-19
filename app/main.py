@@ -109,7 +109,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Tenant isolation at the database: warn (or, with
     # REQUIRE_RLS_ENFORCED, refuse to start) when the application's role
     # ignores row-level security.
-    enforce = get_settings().require_rls_enforced
+    settings = get_settings()
+    settings.assert_production_safe()
+    enforce = settings.require_rls_enforced
     try:
         with get_engine().connect() as connection:
             check_app_connection(connection, enforce=enforce)

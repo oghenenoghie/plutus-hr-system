@@ -47,6 +47,28 @@ class Settings(BaseSettings):
     def cors_allowed_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
 
+    def assert_production_safe(self) -> None:
+        """Reject known unsafe defaults before serving production traffic."""
+        if self.environment.strip().lower() not in {"prod", "production"}:
+            return
+
+        unsafe_secret = "change-me-in-every-real-environment-32-bytes-min"
+        if len(self.jwt_secret) < 32 or self.jwt_secret == unsafe_secret:
+            raise RuntimeError("Production requires a unique JWT_SECRET of at least 32 characters.")
+        if (
+            len(self.object_storage_signing_secret) < 32
+            or self.object_storage_signing_secret == unsafe_secret
+        ):
+            raise RuntimeError(
+                "Production requires a unique OBJECT_STORAGE_SIGNING_SECRET "
+                "of at least 32 characters."
+            )
+        if not self.require_rls_enforced:
+            raise RuntimeError(
+                "Production requires REQUIRE_RLS_ENFORCED=true after provisioning "
+                "an ordinary PostgreSQL application role."
+            )
+
     # Object storage for employee photos (and, later, other uploaded
     # bytes) — see app/core/storage.py. S3-compatible (Cloudflare R2, or
     # AWS S3 itself) via these four; when any is unset (dev/test), storage
