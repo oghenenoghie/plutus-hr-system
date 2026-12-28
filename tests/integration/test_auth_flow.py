@@ -88,7 +88,9 @@ def test_admin_can_enroll_totp_then_login() -> None:
 
     bootstrap_token = create_access_token(account_id, org_id, Role.ADMIN.value)
     setup = client.post(
-        "/api/v1/auth/totp/setup", headers={"Authorization": f"Bearer {bootstrap_token}"}
+        "/api/v1/auth/totp/setup",
+        json={"password": "s3cret-pass"},
+        headers={"Authorization": f"Bearer {bootstrap_token}"},
     )
     assert setup.status_code == 200
     secret = setup.json()["secret"]
@@ -134,7 +136,9 @@ def test_admin_login_without_totp_code_gets_structured_totp_required_error() -> 
 
     bootstrap_token = create_access_token(account_id, org_id, Role.ADMIN.value)
     setup = client.post(
-        "/api/v1/auth/totp/setup", headers={"Authorization": f"Bearer {bootstrap_token}"}
+        "/api/v1/auth/totp/setup",
+        json={"password": "s3cret-pass"},
+        headers={"Authorization": f"Bearer {bootstrap_token}"},
     )
     secret = setup.json()["secret"]
     client.post(

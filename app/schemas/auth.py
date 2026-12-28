@@ -24,6 +24,12 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class TotpSetupRequest(BaseModel):
+    # The account's password, asked again: a session alone, which a stolen
+    # token is, must not be enough to enrol an authenticator.
+    password: str
+
+
 class TotpSetupResponse(BaseModel):
     secret: str
     provisioning_uri: str

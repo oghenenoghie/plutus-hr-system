@@ -96,7 +96,11 @@ def login_with_mfa(
     assert org_id is not None
 
     bootstrap_token = create_access_token(account_id, org_id, role.value)
-    setup = client.post("/api/v1/auth/totp/setup", headers=auth_headers(bootstrap_token))
+    setup = client.post(
+        "/api/v1/auth/totp/setup",
+        json={"password": password},
+        headers=auth_headers(bootstrap_token),
+    )
     assert setup.status_code == 200, setup.text
     secret = setup.json()["secret"]
     # Computed once and reused below: two separate TOTP.now() calls can
