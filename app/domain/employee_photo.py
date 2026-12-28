@@ -63,7 +63,7 @@ def process_employee_photo(raw: bytes) -> ProcessedPhoto:
     try:
         with Image.open(BytesIO(raw)) as probe:
             probe.verify()
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
         raise InvalidPhotoError("file is not a valid image") from exc
 
     try:
@@ -78,7 +78,7 @@ def process_employee_photo(raw: bytes) -> ProcessedPhoto:
             clean = _strip_metadata(cropped)
             full_webp = _encode_webp(clean, size=PHOTO_SIZE)
             thumbnail_webp = _encode_webp(clean, size=THUMBNAIL_SIZE)
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
         raise InvalidPhotoError("file is not a valid image") from exc
 
     return ProcessedPhoto(full_webp=full_webp, thumbnail_webp=thumbnail_webp)

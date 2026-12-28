@@ -491,6 +491,28 @@ def test_import_xlsx_bank_statement() -> None:
     assert response.json()["lines"][0]["description"] == "Excel customer deposit"
 
 
+def test_import_refuses_an_out_of_range_cell_reference() -> None:
+    # The route turns an oversized cell reference into a clean 400.
+    headers = _setup("bankrecon-xlsx-bomb@example.com")
+    bank_account = _create_bank_account(headers)
+    workbook = BytesIO()
+    sheet = (
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<sheetData><row r="1"><c r="ZZZZZZZZZZZZ1" t="inlineStr"><is><t>x</t></is></c>'
+        "</row></sheetData></worksheet>"
+    )
+    with ZipFile(workbook, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", sheet)
+
+    response = client.post(
+        f"/api/v1/company-bank-accounts/{bank_account['id']}/statement-lines/import",
+        headers=headers,
+        files={"file": ("statement.xlsx", workbook.getvalue(), "application/octet-stream")},
+    )
+    assert response.status_code == 400, response.text
+    assert "invalid spreadsheet cell reference" in response.json()["detail"]
+
+
 def test_split_allocation_matches_multiple_ledger_entries_atomically() -> None:
     headers = _setup("bankrecon-split-allocation@example.com")
     bank_account = _create_bank_account(headers)
