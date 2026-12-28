@@ -69,6 +69,13 @@ The embedded cluster's own user `plutus` is a superuser. On every launch,
 
 An Electron shell older than Phase 5 passes no app password. Its API serves as `plutus` and logs the warning.
 
+### 1.3 Rate limits and the client's address
+
+Login, token refresh and sign-up are rate-limited per client address (`app/core/rate_limit.py`).
+On Railway the address is the `X-Real-IP` header, which Railway's edge sets to the connecting client. The API knows it is on Railway from `RAILWAY_ENVIRONMENT_ID`, which Railway provides, so there is nothing to configure.
+
+`CLIENT_IP_HEADER` overrides it: name another proxy's header (for example `CF-Connecting-IP`), or set it empty to turn it off. Never use `X-Forwarded-For` for this. The client writes its leftmost entry, and uvicorn started with `--forwarded-allow-ips '*'` takes that one.
+
 ---
 
 ## 2. Releasing
