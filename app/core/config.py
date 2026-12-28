@@ -11,6 +11,16 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/plutus"
 
+    # The request header in which a proxy in front of the API reports the
+    # client's own address, for rate limits. The client can't forge it: the
+    # proxy sets it. Unset, it is X-Real-IP on Railway (whose edge sets it)
+    # and none elsewhere; an empty value turns it off. With none, limits key
+    # on the address uvicorn reports, which follows X-Forwarded-For from any
+    # proxy uvicorn trusts, so a client could choose it.
+    client_ip_header: str | None = None
+    # Set by Railway on every deployment; only its presence is read.
+    railway_environment_id: str | None = None
+
     # Database roles (see app/core/db_roles.py and docs/operations/runbook.md).
     # The application connects through database_url, which should name an
     # ordinary role so row-level security applies. Migrations need the role
@@ -42,6 +52,12 @@ class Settings(BaseSettings):
     # production), so without this every browser request — including the
     # CORS preflight OPTIONS itself — is refused before auth ever runs.
     cors_allowed_origins: str = "http://localhost:3000,http://localhost:3100"
+
+    @property
+    def trusted_client_ip_header(self) -> str | None:
+        if self.client_ip_header is not None:
+            return self.client_ip_header.strip() or None
+        return "X-Real-IP" if self.railway_environment_id else None
 
     @property
     def cors_allowed_origins_list(self) -> list[str]:
