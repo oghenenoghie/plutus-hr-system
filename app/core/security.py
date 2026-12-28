@@ -53,6 +53,16 @@ def verify_totp(secret: str, code: str) -> bool:
     return pyotp.totp.TOTP(secret).verify(code)
 
 
+def totp_time_step(secret: str, code: str, *, for_time: datetime | None = None) -> int | None:
+    """The 30-second time step for which `code` is the current code, or None
+    if it isn't. Callers refuse a step already used, so a code works once."""
+    totp = pyotp.totp.TOTP(secret)
+    when = for_time or datetime.now(UTC)
+    if not totp.verify(code, for_time=when):
+        return None
+    return totp.timecode(when)
+
+
 @dataclass(frozen=True)
 class TokenClaims:
     account_id: uuid.UUID

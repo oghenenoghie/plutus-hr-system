@@ -1,6 +1,8 @@
+import uuid
+
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.compliance.multicountry import get_country_profile
@@ -13,6 +15,7 @@ from app.core.security import (
     decode_token,
     generate_totp_secret,
     totp_provisioning_uri,
+    totp_time_step,
     verify_password,
     verify_totp,
 )
@@ -23,6 +26,7 @@ from app.schemas.auth import (
     MeResponse,
     RefreshRequest,
     TokenResponse,
+    TotpSetupRequest,
     TotpSetupResponse,
     TotpVerifyRequest,
 )
@@ -50,6 +54,22 @@ def _resolve_account(db: Session, identifier: str) -> Account | None:
     if login_code_row is None:
         return None
     return db.get(Account, login_code_row.account_id)
+
+
+def _claim_totp_step(db: Session, account_id: uuid.UUID, step: int) -> bool:
+    """Record `step` as the account's last used code, unless that code or a
+    later one has already been used. One conditional UPDATE, so two logins
+    racing with the same code can't both succeed."""
+    claimed = db.scalar(
+        update(Account)
+        .where(
+            Account.id == account_id,
+            or_(Account.totp_last_used_step.is_(None), Account.totp_last_used_step < step),
+        )
+        .values(totp_last_used_step=step)
+        .returning(Account.id)
+    )
+    return claimed is not None
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -99,7 +119,8 @@ def login(
                     "message": "enter your authenticator code to continue",
                 },
             )
-        if not verify_totp(account.totp_secret or "", body.totp_code):
+        step = totp_time_step(account.totp_secret or "", body.totp_code)
+        if step is None or not _claim_totp_step(db, account.id, step):
             raise _authentication_error("invalid TOTP code")
 
     return TokenResponse(
@@ -141,16 +162,26 @@ def refresh(
 
 
 @router.post("/totp/setup", response_model=TotpSetupResponse)
+@limiter.limit("10/minute")
 def totp_setup(
-    claims: TokenClaims = Depends(get_current_claims), db: Session = Depends(get_untenanted_db)
+    request: Request,
+    body: TotpSetupRequest,
+    claims: TokenClaims = Depends(get_current_claims),
+    db: Session = Depends(get_untenanted_db),
 ) -> TotpSetupResponse:
     account = db.get(Account, claims.account_id)
     if account is None:
         raise _authentication_error("account not found")
+    # A session alone, which is all a stolen token gives, can't enrol an
+    # authenticator: the account's password is asked again.
+    if not verify_password(body.password, account.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="password is incorrect")
 
+    # The new secret waits until /auth/totp/verify confirms it. MFA already
+    # on keeps using the current one meanwhile, so starting a reset neither
+    # turns MFA off nor locks the owner out if it is abandoned.
     secret = generate_totp_secret()
-    account.totp_secret = secret
-    account.totp_enabled = False
+    account.totp_pending_secret = secret
     db.add(account)
     db.flush()
 
@@ -160,18 +191,30 @@ def totp_setup(
 
 
 @router.post("/totp/verify", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
 def totp_verify(
+    request: Request,
     body: TotpVerifyRequest,
     claims: TokenClaims = Depends(get_current_claims),
     db: Session = Depends(get_untenanted_db),
 ) -> None:
     account = db.get(Account, claims.account_id)
-    if account is None or not account.totp_secret:
+    if account is None:
         raise _authentication_error("no pending TOTP setup for this account")
-    if not verify_totp(account.totp_secret, body.code):
+    pending = account.totp_pending_secret
+    if pending is None and account.totp_secret and not account.totp_enabled:
+        # A setup started before secrets were held apart.
+        pending = account.totp_secret
+    if pending is None:
+        raise _authentication_error("no pending TOTP setup for this account")
+    if not verify_totp(pending, body.code):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid TOTP code")
 
+    account.totp_secret = pending
+    account.totp_pending_secret = None
     account.totp_enabled = True
+    # A new secret's codes have nothing to do with the old one's.
+    account.totp_last_used_step = None
     db.add(account)
 
 
