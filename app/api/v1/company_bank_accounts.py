@@ -386,14 +386,16 @@ def unmatch(
     "/{bank_account_id}/statement-lines/import",
     response_model=BankStatementImportResult,
 )
-async def import_bank_statement(
+def import_bank_statement(
     bank_account_id: uuid.UUID,
     file: UploadFile = File(...),
     db: Session = Depends(get_tenant_db),
     claims: TokenClaims = Depends(_MANAGE),
 ) -> BankStatementImportResult:
+    # A plain def: FastAPI runs it in a worker thread, so parsing a large
+    # file never holds up other organisations' requests.
     bank_account = _get_bank_account_or_404(db, bank_account_id)
-    content = await file.read(10 * 1024 * 1024 + 1)
+    content = file.file.read(10 * 1024 * 1024 + 1)
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,

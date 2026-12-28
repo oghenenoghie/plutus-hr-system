@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.deps import get_current_claims, get_current_employee, get_tenant_db, require_roles
 from app.core.security import TokenClaims
-from app.domain.employee_photo import InvalidPhotoError
+from app.domain.employee_photo import MAX_UPLOAD_BYTES, InvalidPhotoError
 from app.domain.nuban import NIGERIAN_BANKS
 from app.domain.payroll.pension import pension_rule_for
 from app.domain.salary_masking import mask_compensation
@@ -538,7 +538,9 @@ def _upload_photo(
     employee: Employee, *, file: UploadFile, consent: bool, db: Session, request: Request
 ) -> EmployeeOut:
     try:
-        set_employee_photo(db, employee, raw_bytes=file.file.read(), consent=consent)
+        set_employee_photo(
+            db, employee, raw_bytes=file.file.read(MAX_UPLOAD_BYTES + 1), consent=consent
+        )
     except PhotoConsentRequiredError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except InvalidPhotoError as exc:
